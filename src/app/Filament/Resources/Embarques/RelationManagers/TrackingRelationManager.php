@@ -7,6 +7,7 @@ use App\Actions\Booking\Tracking\FillTrackingPhrase;
 use App\Actions\Booking\Tracking\RemoveAgentContact;
 use App\Actions\Booking\Tracking\SaveTracking;
 use App\Actions\Booking\Tracking\TrackingRecipients;
+use App\Actions\Booking\Tracking\TrackingText;
 use App\Filament\Support\ReportFields;
 use App\Models\Embarque;
 use App\Models\FraseTransborda;
@@ -96,7 +97,7 @@ class TrackingRelationManager extends RelationManager
                 TextColumn::make('descr')
                     ->label('Descrição')
                     ->html()
-                    ->formatStateUsing(fn (?string $state) => nl2br(e($state)))
+                    ->formatStateUsing(fn (?string $state) => TrackingText::html((string) $state))
                     ->wrap(),
                 TextColumn::make('author.nome')
                     ->label('Usuário'),

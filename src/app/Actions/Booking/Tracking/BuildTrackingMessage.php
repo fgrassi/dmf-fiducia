@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * TransbordaEmail::setCorpoTransborda / setCorpoTransbordaTxt (legado): assunto e corpo (HTML ou texto) do e-mail de
  * rastreamento, sempre em inglês. O HTML traz os dados da reserva e a mensagem; se o cliente quer o histórico completo
- * (pessoa.histCompleto diferente de "false"), todas as mensagens da reserva. Diferença do legado: o texto da mensagem
- * sai escapado (HTML digitado à mão deixa de valer), só os destaques de ETA/ETD e o aviso de NOR são HTML.
+ * (pessoa.histCompleto diferente de "false"), todas as mensagens da reserva. Diferença do legado: texto sem tags sai
+ * escapado, e o das mensagens em HTML passa por limpeza (TrackingText).
  */
 class BuildTrackingMessage
 {
@@ -142,12 +142,12 @@ class BuildTrackingMessage
     {
         $full = DB::table('pessoa')->where('pessoa_id', $booking->cliente_id)->value('histCompleto') !== 'false';
         $format = function (string $text): string {
-            $text = e($text);
+            $text = TrackingText::html($text);
             foreach (self::HIGHLIGHTED as $phrase) {
                 $text = str_replace(e($phrase), '<font style="background-color: yellow">'.e($phrase).'</font>', $text);
             }
 
-            return nl2br($text);
+            return $text;
         };
 
         if (! $full) {
@@ -163,8 +163,9 @@ class BuildTrackingMessage
     private function plainText(object $data, array $rows, string $description): string
     {
         $line = str_repeat('*', 66);
+        $status = TrackingText::plain($description);
         $fields = collect($rows)->map(fn (array $row) => "{$row[0]}: {$row[1]}")->implode("\n");
 
-        return "{$line}\nDMF Logistics do Brasil\n\nTracking System: Plain Text Version\n\n{$line}\n{$fields}\n\nStatus:\n{$description}\n\n{$line}\n\nFor more informations, please contact us at dmf@dmflog.com.br\nDMF Logistics do Brasil - www.dmflog.com.br\n";
+        return "{$line}\nDMF Logistics do Brasil\n\nTracking System: Plain Text Version\n\n{$line}\n{$fields}\n\nStatus:\n{$status}\n\n{$line}\n\nFor more informations, please contact us at dmf@dmflog.com.br\nDMF Logistics do Brasil - www.dmflog.com.br\n";
     }
 }
