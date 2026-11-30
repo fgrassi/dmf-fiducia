@@ -91,6 +91,30 @@ class BookingPdfsTest extends TestCase
         $this->assertSame($short + 1, $long);
     }
 
+    public function test_register_texts_keep_only_plain_formatting_in_the_pdf(): void
+    {
+        $dirty = '<p style="x">Texto <strong onclick="a">forte</strong> &amp; 2 < 3</p><img src="/etc/passwd"><a href="http://interno">link</a>'
+            .'<tcpdf method="Image" params="x" /><br/><b data-x="<img src=y>">fim</b>';
+
+        $clean = app(BookingConfirmationPdf::class)->safeMarkup($dirty);
+
+        $this->assertStringContainsString('<p>Texto <strong>forte</strong> &amp; 2 &lt; 3</p>', $clean);
+        $this->assertStringContainsString('link<br/>', $clean);
+        $this->assertDoesNotMatchRegularExpression('/<[^>]*(src|href|style|onclick|data-)|<(img|a|tcpdf)\b/i', $clean);
+    }
+
+    public function test_the_dangerous_cargo_warning_comes_from_the_goods(): void
+    {
+        $booking = $this->booking('e', 'm');
+        $service = app(BookingConfirmationPdf::class);
+        DB::table('mercadoria')->insert(['embarque_id' => $booking->getKey(), 'quimico' => 1, 'carga_perigosa' => 0]);
+        $this->assertFalse($service->flagsDangerousCargo($booking));
+
+        DB::table('mercadoria')->insert(['embarque_id' => $booking->getKey(), 'quimico' => 0, 'carga_perigosa' => 1]);
+
+        $this->assertTrue($service->flagsDangerousCargo($booking));
+    }
+
     public function test_the_draft_recipients_are_the_marked_contacts_and_who_receives_documents(): void
     {
         $booking = $this->booking('i', 'm', ['trading_id' => 4, 'cliente_id' => 9]);

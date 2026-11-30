@@ -38,6 +38,9 @@ class BookingConfirmationPdf
     /** País de destino (EUA) que, com fechamento na origem e sem BL direto, chama o número de NRA. */
     private const NRA_COUNTRY = 4;
 
+    /** Formatação aceita nos textos de cadastro que o PDF interpreta como HTML. */
+    private const MARKUP = ['p', 'br', 'b', 'i', 'u', 'strong', 'em', 'ul', 'ol', 'li'];
+
     private const BILLING = ['c' => 'CC', 'p' => 'PP', 'a' => 'PA', 'f' => 'PA', 's' => 'SEG'];
 
     /** Quem recebe documentos, por parte da reserva. */
@@ -143,9 +146,7 @@ class BookingConfirmationPdf
         $pdf->SetFont('Helvetica', 'BI', 8);
         $pdf->MultiCell(190, 5, 'According to your information, we confirm your booking / Conforme suas informações, confirmamos sua reserva de praça:', 0, 'C', false, 1, 10, 25);
 
-        $dangerous = DB::table('mercadoria')->where('embarque_id', $booking->getKey())->where('carga_perigosa', 1)->exists();
-
-        if ($booking->carga_imo && $dangerous) {
+        if ($this->flagsDangerousCargo($booking)) {
             $pdf->SetFont('Helvetica', 'BU', 16);
             $pdf->MultiCell(190, 8, 'CARGA PERIGOSA', 0, 'R', false, 1, 10, 29, true);
         }
@@ -215,6 +216,12 @@ class BookingConfirmationPdf
         }
     }
 
+    /** O aviso "CARGA PERIGOSA" pede mercadoria química e marcada como perigosa. */
+    public function flagsDangerousCargo(Embarque $booking): bool
+    {
+        return $booking->hasChemicalGoods() && $booking->hasDangerousGoods();
+    }
+
     private function goods(TCPDF $pdf, Embarque $booking): void
     {
         $pdf->SetFont('Helvetica', '', 7);
@@ -260,7 +267,7 @@ class BookingConfirmationPdf
         $pdf->SetTextColor(0, 0, 0);
         $pdf->SetFont('Helvetica', '', 8);
         $pdf->MultiCell(45, $height, $days($booking->free_time_detention), 0, 'L', false, 1, 15, $y + 4, true);
-        $pdf->MultiCell(145, $height, $note, 0, 'L', false, 1, 55, $y + 4, true, 0, true);
+        $pdf->MultiCell(145, $height, $this->safeMarkup($note), 0, 'L', false, 1, 55, $y + 4, true, 0, true);
 
         if ($export && ($booking->free_time || filled($booking->obs_free_time_destino))) {
             $note = (string) $booking->obs_free_time_destino;
@@ -447,7 +454,7 @@ class BookingConfirmationPdf
     private function conditions(TCPDF $pdf, Embarque $booking): void
     {
         $this->conditionsPage($pdf, 6);
-        $pdf->writeHTMLCell(190, 4, '', '', nl2br((string) DB::table('config_pdf')->where('config_pdf_id', 1)->value('observacao')), 1);
+        $pdf->writeHTMLCell(190, 4, '', '', nl2br($this->safeMarkup((string) DB::table('config_pdf')->where('config_pdf_id', 1)->value('observacao'))), 1);
 
         // As condições podem ter virado a página: o cursor volta para a primeira delas, e a próxima sobrescreveria a sobra.
         $pdf->lastPage();
@@ -455,6 +462,18 @@ class BookingConfirmationPdf
         // Agente que usa o próprio BL dispensa o texto das NRAs.
         $ownBl = (bool) DB::table('pessoa')->where('pessoa_id', $booking->pessoa_id_representante)->value('usar_bl_agente');
         $pdf->MultiCell(190, 4, ($ownBl ? '' : self::NRA_TERMS."\n\n").self::LATE_FEES, 1, 'L', false, 1);
+    }
+
+    /**
+     * O TCPDF busca o que estiver em src e href (arquivo do servidor ou endereço interno), então só passam as tags de formatação,
+     * sem nenhum atributo; o resto vira texto.
+     */
+    public function safeMarkup(string $html): string
+    {
+        $allowed = implode('|', self::MARKUP);
+        $text = htmlspecialchars(strip_tags($html, self::MARKUP), ENT_NOQUOTES, 'UTF-8', false);
+
+        return preg_replace("#&lt;(/?)({$allowed})(?![a-z0-9])(?:(?!&gt;|&lt;).)*?(/?)&gt;#is", '<$1$2$3>', $text);
     }
 
     private function conditionsPage(TCPDF $pdf, float $fontSize): void

@@ -214,6 +214,18 @@ class Embarque extends Model
         return $this->incoterm_id ? (string) DB::table('incoterm')->where('incoterm_id', $this->incoterm_id)->value('nome') : '';
     }
 
+    /** Embarque::getCargaImo (legado): alguma mercadoria é química. Não é coluna da reserva. */
+    public function hasChemicalGoods(): bool
+    {
+        return DB::table('mercadoria')->where('embarque_id', $this->getKey())->where('quimico', 1)->exists();
+    }
+
+    /** Embarque::getCargaPerigosa (legado): alguma mercadoria é carga perigosa. */
+    public function hasDangerousGoods(): bool
+    {
+        return DB::table('mercadoria')->where('embarque_id', $this->getKey())->where('carga_perigosa', 1)->exists();
+    }
+
     /** Embarque::getListaEmbarque (legado): o texto do prazo de IMO e, sem ele, a data dead_line_imo. */
     public function imoDeadlineText(): string
     {
