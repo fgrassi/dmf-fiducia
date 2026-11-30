@@ -39,7 +39,7 @@ class BookingConfirmationPdf
     private const NRA_COUNTRY = 4;
 
     /** Formatação aceita nos textos de cadastro que o PDF interpreta como HTML. */
-    private const MARKUP = ['p', 'br', 'b', 'i', 'u', 'strong', 'em', 'ul', 'ol', 'li'];
+    public const MARKUP = ['p', 'br', 'b', 'i', 'u', 'strong', 'em', 'ul', 'ol', 'li'];
 
     private const BILLING = ['c' => 'CC', 'p' => 'PP', 'a' => 'PA', 'f' => 'PA', 's' => 'SEG'];
 
