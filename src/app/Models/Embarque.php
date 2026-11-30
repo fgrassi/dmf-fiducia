@@ -204,6 +204,15 @@ class Embarque extends Model
         return $this->hasMany(EmbEmbarqueFile::class, 'ref_embarque', 'embarque_id');
     }
 
+    /**
+     * Embarque::getIncotermEmb (legado): o nome do incoterm_id. A coluna incoterm_emb, de mesmo nome do método, não é mais
+     * preenchida.
+     */
+    public function incotermName(): string
+    {
+        return $this->incoterm_id ? (string) DB::table('incoterm')->where('incoterm_id', $this->incoterm_id)->value('nome') : '';
+    }
+
     /** Arquivos da instrução de embarque ao agente (ctr_instr = 1). */
     public function instructionFiles(): HasMany
     {

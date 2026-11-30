@@ -64,7 +64,7 @@ class BillingInstruction
             'goods' => $this->goods($booking),
             'inland' => self::INLAND[(int) $booking->inland] ?? '',
             'closing' => self::CLOSING[$booking->tipo_fechamento] ?? '',
-            'incoterm' => (string) $booking->incoterm_emb,
+            'incoterm' => $booking->incotermName(),
             'invoice' => (string) $booking->invoice,
             'customer_ref' => (string) $booking->customer_ref,
             'quotation' => $this->quotation($booking, $export),

@@ -116,7 +116,7 @@ class ShippingInstructionPdf
             'destination' => (string) DB::table('porto')->where('porto_id', $booking->porto_destino_id)->value('nome'),
             'carrier' => (string) ($air ? DB::table('cia_aerea')->where('id', $booking->ref_cia_aerea)->value('name') : DB::table('armador')->where('armador_id', $booking->armador_id)->value('nome')),
             'freightStatus' => (string) $booking->observacaoint,
-            'incoterm' => (string) $booking->incoterm_emb,
+            'incoterm' => $booking->incotermName(),
             'shipper' => (string) DB::table('pessoa')->where('pessoa_id', $booking->pessoa_id_cliente)->value('nome'),
             'contacts' => $contacts,
             'consignee' => $party($booking->pessoa_id_importador),

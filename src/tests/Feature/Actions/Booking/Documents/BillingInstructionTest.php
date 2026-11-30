@@ -129,11 +129,14 @@ class BillingInstructionTest extends TestCase
         DB::table('despachante_contato')->insert([['id' => 1, 'ref_despachante' => 2, 'name' => 'Fulano', 'email' => 'fulano@desp.com', 'status' => 1], ['id' => 2, 'ref_despachante' => 2, 'name' => 'Inativo', 'email' => 'x@desp.com', 'status' => 0]]);
         DB::table('pessoa_contato_despachante')->insert([['pessoa_id' => 1, 'despachante_id' => 2, 'despachante_contato_id' => 1], ['pessoa_id' => 1, 'despachante_id' => 2, 'despachante_contato_id' => 2]]);
 
+        // A coluna incoterm_emb fica vazia no banco real: o nome vem do cadastro.
+        DB::table('incoterm')->insert(['incoterm_id' => 9, 'nome' => 'FOB']);
+
         $id = DB::table('embarque')->insertGetId([
             'booking' => 'EXP1', 'impor_expor' => 'e', 'tipo_embarque' => 'm', 'de' => 'Ana DMF', 'vendedor_id' => 1, 'loading_type' => 'f',
             'pessoa_id_importador' => 2, 'pessoa_id_notify' => 3, 'pessoa_id_cliente' => 1, 'cliente_id' => 1, 'pessoa_id_representante' => 4,
             'porto_origem_id' => 1, 'porto_destino_id' => 2, 'destino_final_id' => 1, 'armador_id' => 1, 'coloader_id' => 2, 'free_time' => 12,
-            'inland' => 2, 'tipo_fechamento' => 'o', 'incoterm_emb' => 'FOB', 'invoice' => 'INV1', 'customer_ref' => 'REF1', 'cotacao_expo_id' => 1,
+            'inland' => 2, 'tipo_fechamento' => 'o', 'incoterm_id' => 9, 'invoice' => 'INV1', 'customer_ref' => 'REF1', 'cotacao_expo_id' => 1,
             'embarque_obs' => 'Obs da reserva', 'garantee' => 's', 'insurance' => 'n', 'despachante_dmf_id' => 1, 'despachante_id' => 2,
         ]);
         DB::table('mercadoria')->insert([
