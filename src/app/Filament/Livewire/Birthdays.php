@@ -11,6 +11,7 @@ use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\View\View;
@@ -42,7 +43,7 @@ class Birthdays extends Component implements HasActions, HasSchemas
             ->icon(Heroicon::OutlinedCake)
             ->iconButton()
             // Vermelho quando alguém faz aniversário hoje.
-            ->color(fn () => $this->people()->contains(fn (User $user) => $this->isToday($user)) ? 'danger' : 'gray')
+            ->color(fn () => $this->birthdaysToday()->isNotEmpty() ? 'danger' : 'gray')
             ->visible(fn () => self::canView())
             ->slideOver()
             ->modalHeading('Aniversários')
@@ -69,7 +70,7 @@ class Birthdays extends Component implements HasActions, HasSchemas
                                 default => null,
                             }),
                         TextEntry::make('nome')
-                            ->formatStateUsing(fn (string $state) => mb_convert_case($state, MB_CASE_TITLE)),
+                            ->formatStateUsing(fn (string $state) => $this->titleCase($state)),
                         // Vendedor ativo mostra o celular; os demais, o ramal (sem o prefixo da central).
                         TextEntry::make('contact')
                             ->state(fn (User $record) => $record->has_seller
@@ -78,6 +79,40 @@ class Birthdays extends Component implements HasActions, HasSchemas
                             ->placeholder('—'),
                     ]),
             ]);
+    }
+
+    /** Abre o pop-up de quem faz aniversário hoje uma única vez por login (o logout descarta a sessão). */
+    public function greet(): void
+    {
+        $key = 'birthdays_greeted.'.auth()->id();
+
+        if (! self::canView() || session()->has($key) || $this->birthdaysToday()->isEmpty()) {
+            return;
+        }
+
+        session()->put($key, true);
+        $this->mountAction('birthdayGreeting');
+    }
+
+    public function birthdayGreetingAction(): Action
+    {
+        return Action::make('birthdayGreeting')
+            ->visible(fn () => self::canView())
+            ->modalIcon(Heroicon::OutlinedCake)
+            ->modalHeading(fn () => $this->isOwnBirthday() ? 'Parabéns, '.$this->titleCase(auth()->user()->nome).'!' : 'Aniversário hoje')
+            ->modalDescription(function (): string {
+                $others = $this->birthdaysToday()
+                    ->reject(fn (User $user) => $user->getKey() === auth()->id())
+                    ->map(fn (User $user) => $this->titleCase($user->nome));
+
+                return implode(' ', array_filter([
+                    $this->isOwnBirthday() ? 'Hoje é o seu aniversário. Desejamos um ótimo dia e muitas felicidades!' : null,
+                    $others->isNotEmpty() ? ($this->isOwnBirthday() ? 'Hoje também é' : 'Hoje é').' aniversário de '.$others->join(', ', ' e ').'.' : null,
+                ]));
+            })
+            ->modalAlignment(Alignment::Center)
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Fechar');
     }
 
     public function render(): View
@@ -98,6 +133,22 @@ class Birthdays extends Component implements HasActions, HasSchemas
             ->orderByRaw('SUBSTR(aniversario, 6)')
             ->orderBy('nome')
             ->get();
+    }
+
+    /** @return Collection<int, User> */
+    private function birthdaysToday(): Collection
+    {
+        return $this->people()->filter(fn (User $user) => $this->isToday($user));
+    }
+
+    private function isOwnBirthday(): bool
+    {
+        return $this->birthdaysToday()->contains(fn (User $user) => $user->getKey() === auth()->id());
+    }
+
+    private function titleCase(string $name): string
+    {
+        return mb_convert_case($name, MB_CASE_TITLE);
     }
 
     private function isToday(User $user): bool

@@ -117,6 +117,31 @@ class DashboardTest extends TestCase
         Livewire::test(Birthdays::class)->assertActionHasColor('birthdays', 'danger');
     }
 
+    public function test_birthday_popup_opens_once_per_login_and_congratulates_the_birthday_user(): void
+    {
+        $this->travelTo('2026-06-15 10:00:00');
+        $viewer = $this->user();
+        DB::table('pessoa_usuario')->insert(['pessoa_id' => 2, 'usuario_id' => $viewer->getKey()]);
+        $this->actingAs($viewer);
+
+        Livewire::test(Birthdays::class)->call('greet')->assertActionNotMounted();
+
+        $colleague = DB::table('usuario')->insertGetId(['nome' => 'MARIA SOUZA', 'login' => 'maria', 'senha' => 'x', 'status' => 1, 'aniversario' => '1985-06-15']);
+        DB::table('pessoa_usuario')->insert(['pessoa_id' => 2, 'usuario_id' => $colleague]);
+
+        $popup = Livewire::test(Birthdays::class)->call('greet')->assertActionMounted('birthdayGreeting')->instance()->getMountedAction();
+        $this->assertSame('Aniversário hoje', $popup->getModalHeading());
+        $this->assertSame('Hoje é aniversário de Maria Souza.', $popup->getModalDescription());
+        Livewire::test(Birthdays::class)->call('greet')->assertActionNotMounted();
+
+        session()->flush();
+        DB::table('usuario')->where('usuario_id', $viewer->getKey())->update(['aniversario' => '1990-06-15']);
+
+        $popup = Livewire::test(Birthdays::class)->call('greet')->assertActionMounted('birthdayGreeting')->instance()->getMountedAction();
+        $this->assertStringStartsWith('Parabéns, ', $popup->getModalHeading());
+        $this->assertStringEndsWith('Hoje também é aniversário de Maria Souza.', $popup->getModalDescription());
+    }
+
     public function test_birthdays_are_visible_only_to_staff_of_the_dmf_companies(): void
     {
         $user = $this->user('booking');
