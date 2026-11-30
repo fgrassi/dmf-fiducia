@@ -3,11 +3,16 @@
 namespace App\Filament\Resources\Embarques\Pages;
 
 use App\Actions\Booking\ChangeStatus;
+use App\Actions\Booking\Creation\QuotationPrefill;
 use App\Actions\Booking\DeleteBooking;
 use App\Actions\Booking\Documents\BillingInstructionPdf;
 use App\Actions\Booking\Documents\ExpenseStatement;
 use App\Actions\Booking\Documents\ExpenseStatementPdf;
 use App\Actions\Booking\DuplicateBooking;
+use App\Actions\Booking\ExportQuotationReferences;
+use App\Actions\Booking\ImportQuotationCosts;
+use App\Actions\Booking\Quotation\LinkQuotation;
+use App\Actions\Booking\Quotation\UnlinkExportQuotation;
 use App\Actions\Booking\ReleaseShipment;
 use App\Actions\Booking\UpdateEtd;
 use App\Actions\Seguro\AllowInsuranceCharge;
@@ -23,12 +28,14 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Resources\RelationManagers\RelationGroup;
 use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 
@@ -100,6 +107,8 @@ class ViewEmbarque extends ViewRecord
                     ->color('danger')
                     ->visible(fn (Embarque $record) => $record->finalizado !== ChangeStatus::CANCELLED),
                 $this->etdAction(),
+                $this->quotationAction(),
+                $this->unlinkQuotationAction(),
                 $this->releaseAction(),
                 $this->linkQuotationAction(),
                 $this->allowInsuranceChargeAction(),
@@ -232,6 +241,112 @@ class ViewEmbarque extends ViewRecord
 
                 Notification::make()->title('Embarque liberado')->success()->send();
             });
+    }
+
+    /** atualizaCotacaoImpo, atualizaCotacaoImpoAereo e atualizaCotacaoExpo (legado): some depois da primeira cobrança. */
+    private function quotationAction(): Action
+    {
+        return Action::make('vincularCotacao')
+            ->label('Vincular cotação')
+            ->icon(Heroicon::OutlinedLink)
+            ->visible(fn (Embarque $record) => LinkQuotation::allows($record, auth()->user()))
+            ->modalHeading('Vincular cotação')
+            ->modalDescription(fn (Embarque $record) => $this->quotationEffects($record))
+            ->modalSubmitActionLabel('Vincular')
+            ->schema(fn (Embarque $record): array => [
+                Select::make('cotacao_id')
+                    ->label('Cotação')
+                    ->required()
+                    ->live()
+                    ->searchable()
+                    ->helperText($record->impor_expor === 'e' ? 'Busque pelo número da cotação.' : 'Busque pela referência.')
+                    ->options(fn () => $this->quotationOptions($record))
+                    ->getSearchResultsUsing(fn (string $search) => $this->quotationOptions($record, $search))
+                    ->getOptionLabelUsing(fn ($value) => app(LinkQuotation::class)->reference($record, (int) $value)),
+                TextEntry::make('porto_diferente')
+                    ->hiddenLabel()
+                    ->color('danger')
+                    ->state(fn (Get $get) => $this->portDifference($record, $get('cotacao_id')))
+                    ->visible(fn (Get $get) => $this->portDifference($record, $get('cotacao_id')) !== null),
+                Textarea::make('justificativa')
+                    ->label('Justificativa para vincular com porto diferente')
+                    ->required()
+                    ->rows(3)
+                    ->visible(fn (Get $get) => $record->impor_expor === 'i' && $this->portDifference($record, $get('cotacao_id')) !== null),
+            ])
+            ->action(function (Embarque $record, array $data) {
+                try {
+                    app(LinkQuotation::class)($record, (int) $data['cotacao_id'], auth()->user(), $data['justificativa'] ?? null);
+                } catch (DomainException $e) {
+                    return Notification::make()->title($e->getMessage())->danger()->persistent()->send();
+                }
+
+                Notification::make()->title('Cotação vinculada. Confira as despesas da reserva.')->success()->send();
+
+                $this->redirect(EmbarqueResource::getUrl('view', ['record' => $record]));
+            });
+    }
+
+    /** removeCotacaoExpo (legado): só a exportação desvincula. */
+    private function unlinkQuotationAction(): Action
+    {
+        return Action::make('desvincularCotacao')
+            ->label('Desvincular cotação')
+            ->icon(Heroicon::OutlinedLinkSlash)
+            ->visible(fn (Embarque $record) => UnlinkExportQuotation::allows($record, auth()->user()))
+            ->requiresConfirmation()
+            ->modalDescription('Os dados e as despesas que vieram da cotação continuam na reserva.')
+            ->action(function (Embarque $record) {
+                try {
+                    app(UnlinkExportQuotation::class)($record, auth()->user());
+                } catch (DomainException $e) {
+                    return Notification::make()->title($e->getMessage())->danger()->send();
+                }
+
+                Notification::make()->title('Cotação desvinculada')->success()->send();
+
+                $this->redirect(EmbarqueResource::getUrl('view', ['record' => $record]));
+            });
+    }
+
+    /** O que o vínculo muda, com o aviso dos documentos que usam as despesas que a importação apaga. */
+    private function quotationEffects(Embarque $booking): string
+    {
+        if ($booking->impor_expor === 'e') {
+            return 'Atualiza armador, free time, validade, vendedor, portos, transbordo, responsável, place of receipt e destino final. As despesas da cotação são atualizadas ou incluídas.';
+        }
+
+        $fields = $booking->tipo_embarque === 'a'
+            ? 'cia aérea, agente, validade, vendedor, portos e via'
+            : 'armador, coloader, agente, incoterm, free time, validade, vendedor, portos e transbordo';
+
+        return trim("Atualiza {$fields}. Todas as despesas da reserva são apagadas e recriadas a partir da cotação. ".app(ImportQuotationCosts::class)->warning($booking));
+    }
+
+    private function portDifference(Embarque $booking, int|string|null $quotationId): ?string
+    {
+        return $quotationId ? app(LinkQuotation::class)->portDifference($booking, (int) $quotationId) : null;
+    }
+
+    /** A importação busca pela referência; a de exportação não é gravada, então busca pelo número. @return array<int, string> */
+    private function quotationOptions(Embarque $booking, ?string $search = null): array
+    {
+        [$table, $column] = QuotationPrefill::source($booking->impor_expor, $booking->tipo_embarque);
+        $export = $booking->impor_expor === 'e';
+
+        $ids = DB::table($table)
+            ->when(filled($search), fn ($query) => $export
+                ? $query->where($column, (int) preg_replace('/\D/', '', $search))
+                : $query->where('referencia', 'like', "%{$search}%"))
+            ->orderByDesc($column)
+            ->limit(30)
+            ->pluck($export ? $column : 'referencia', $column);
+
+        $references = $export ? app(ExportQuotationReferences::class)($ids->keys()->all()) : $ids->all();
+
+        return $ids->keys()
+            ->mapWithKeys(fn (int $id) => [$id => ($references[$id] ?? null) ?: "Cotação {$id}"])
+            ->all();
     }
 
     /** seguro/atualizaCotacaoSeguro (legado): some depois da primeira cobrança. */

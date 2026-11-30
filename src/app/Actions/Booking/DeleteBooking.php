@@ -2,6 +2,7 @@
 
 namespace App\Actions\Booking;
 
+use App\Actions\Booking\Quotation\SyncExportQuotationStatus;
 use App\Enums\Alert;
 use App\Models\Embarque;
 use App\Models\User;
@@ -70,6 +71,8 @@ class DeleteBooking
     /** Onde o legado procura o arquivo, nesta ordem. */
     private const FILE_DIRECTORIES = ['docs_emb', 'creditNotes', 'debitNotes'];
 
+    public function __construct(private SyncExportQuotationStatus $syncQuotation) {}
+
     /** Todos os tipos (o seguro, o desembaraço e o correio do legado usam a mesma exclusão), dentro da operação do usuário. */
     public static function allows(Embarque $booking, User $user): bool
     {
@@ -98,7 +101,7 @@ class DeleteBooking
             $files = $this->deleteFileRecords($id);
             $booking->delete();
 
-            $this->syncQuotation($booking->cotacao_expo_id);
+            ($this->syncQuotation)($booking->cotacao_expo_id);
 
             DB::afterCommit(function () use ($booking, $justification, $user, $files) {
                 foreach (self::WITHOUT_ROLLBACK as $table => $column) {
@@ -173,21 +176,6 @@ class DeleteBooking
                 $path && $disk->delete($path);
             });
         }
-    }
-
-    /** CotacaoExpo::syncStatusFromEmbarques: sem reserva nenhuma, volta a "Criada", a não ser que já esteja finalizada. */
-    private function syncQuotation(?int $quotationId): void
-    {
-        if (! $quotationId) {
-            return;
-        }
-
-        $hasBookings = DB::table('embarque')->where('cotacao_expo_id', $quotationId)->exists();
-
-        DB::table('cotacao_expo')
-            ->where('cotacao_expo_id', $quotationId)
-            ->when(! $hasBookings, fn (Builder $q) => $q->where(fn (Builder $q) => $q->whereNull('status')->orWhere('status', '<>', 2)))
-            ->update(['status' => $hasBookings ? 1 : 0]);
     }
 
     private function notify(Embarque $booking, string $justification, User $user): void
