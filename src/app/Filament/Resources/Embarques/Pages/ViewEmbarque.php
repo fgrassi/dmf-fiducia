@@ -18,6 +18,7 @@ use App\Actions\Booking\MarkPriority;
 use App\Actions\Booking\Quotation\LinkQuotation;
 use App\Actions\Booking\Quotation\UnlinkExportQuotation;
 use App\Actions\Booking\ReleaseShipment;
+use App\Actions\Booking\RemoveSpecialInstruction;
 use App\Actions\Booking\ShippingInstruction\ShippingInstructionPdf;
 use App\Actions\Booking\Tracking\SendBookingMade;
 use App\Actions\Booking\Tracking\SendDeadlineUpdate;
@@ -87,9 +88,16 @@ class ViewEmbarque extends ViewRecord
         ]);
     }
 
+    /** Os avisos do alto da reserva: a prioridade e a caixa em que o processo está arquivado. */
     public function getSubheading(): ?string
     {
-        return (int) $this->getRecord()->flag_prioritario === 1 ? 'Embarque prioritário' : null;
+        $booking = $this->getRecord();
+        $boxes = $booking->archiveBoxes();
+
+        return implode(' · ', array_filter([
+            (int) $booking->flag_prioritario === 1 ? 'Embarque prioritário' : null,
+            $boxes === [] ? null : 'O processo está arquivado na caixa: '.implode(', ', $boxes),
+        ])) ?: null;
     }
 
     protected function getHeaderActions(): array
@@ -136,6 +144,7 @@ class ViewEmbarque extends ViewRecord
                     ->visible(fn (Embarque $record) => $record->finalizado !== ChangeStatus::CANCELLED),
                 $this->etdAction(),
                 $this->priorityAction(),
+                $this->removeSpecialInstructionAction(),
                 $this->quotationAction(),
                 $this->unlinkQuotationAction(),
                 $this->releaseAction(),
@@ -148,6 +157,36 @@ class ViewEmbarque extends ViewRecord
                 ->icon(Heroicon::OutlinedCog6Tooth)
                 ->button(),
         ];
+    }
+
+    /** removerInstrucaoEspecial (legado): incluir e alterar ficam na edição. */
+    private function removeSpecialInstructionAction(): Action
+    {
+        return Action::make('removerInstrucaoEspecial')
+            ->label('Remover instrução especial')
+            ->icon(Heroicon::OutlinedTrash)
+            ->visible(fn (Embarque $record) => RemoveSpecialInstruction::allows($record, auth()->user()))
+            ->modalHeading('Remover instrução especial')
+            ->modalDescription(fn (Embarque $record) => $record->specialInstruction()?->instrucao)
+            ->modalSubmitActionLabel('Remover')
+            ->schema([
+                Textarea::make('justificativa')
+                    ->label('Justificativa')
+                    ->helperText('Fica registrada na rastreabilidade da reserva.')
+                    ->required()
+                    ->rows(3),
+            ])
+            ->action(function (Embarque $record, array $data) {
+                try {
+                    app(RemoveSpecialInstruction::class)($record, $data['justificativa'], auth()->user());
+                } catch (DomainException $e) {
+                    return Notification::make()->title($e->getMessage())->danger()->send();
+                }
+
+                Notification::make()->title('Instrução especial removida')->success()->send();
+
+                $this->redirect(EmbarqueResource::getUrl('view', ['record' => $record]));
+            });
     }
 
     /** A estrela da reserva (booking/_favorito do legado): favorita para quem clicou. */

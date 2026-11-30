@@ -20,6 +20,7 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\IconSize;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 
 class EmbarqueInfolist
@@ -29,6 +30,7 @@ class EmbarqueInfolist
         return $schema
             ->columns(2)
             ->components([
+                self::specialInstruction(),
                 Grid::make(3)
                     ->columnSpanFull()
                     ->schema([
@@ -412,6 +414,23 @@ class EmbarqueInfolist
             ->label($label)
             ->dateTime($withTime ? 'd/m/Y H:i' : 'd/m/Y')
             ->placeholder('N/D');
+    }
+
+    /** O legado mostra a instrução especial em vermelho no alto da reserva. */
+    private static function specialInstruction(): Section
+    {
+        return Section::make('Instrução especial')
+            ->icon(Heroicon::OutlinedExclamationTriangle)
+            ->iconColor('danger')
+            ->columnSpanFull()
+            ->visible(fn (Embarque $record) => $record->specialInstruction() !== null)
+            ->schema([
+                TextEntry::make('special_instruction')
+                    ->hiddenLabel()
+                    ->color('danger')
+                    ->state(fn (Embarque $record) => $record->specialInstruction()?->instrucao)
+                    ->extraAttributes(['class' => 'whitespace-pre-line']),
+            ]);
     }
 
     private static function multiline(string $field, string $label): TextEntry

@@ -214,6 +214,26 @@ class Embarque extends Model
         return $this->incoterm_id ? (string) DB::table('incoterm')->where('incoterm_id', $this->incoterm_id)->value('nome') : '';
     }
 
+    /** A instrução especial que o legado mostra na reserva: a primeira lançada (instrucao_especial_embarque). */
+    public function specialInstruction(): ?object
+    {
+        return DB::table('instrucao_especial_embarque')->where('embarque_id', $this->getKey())->orderBy('instrucao_especial_embarque_id')->first();
+    }
+
+    /** As caixas de arquivo em que o processo está guardado, "número - nome". @return list<string> */
+    public function archiveBoxes(): array
+    {
+        return DB::table('controle_caixa_embarque as e')
+            ->join('controle_caixa as c', 'c.controle_caixa_id', '=', 'e.controle_caixa_id')
+            ->where('e.embarque_id', $this->getKey())
+            ->orderBy('c.controle_caixa_id')
+            ->get(['c.controle_caixa_id as id', 'c.nome_caixa'])
+            ->map(fn (object $box) => "{$box->id} - {$box->nome_caixa}")
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     /** Embarque::getCargaImo (legado): alguma mercadoria é química. Não é coluna da reserva. */
     public function hasChemicalGoods(): bool
     {
