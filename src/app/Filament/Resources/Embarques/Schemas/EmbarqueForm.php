@@ -49,7 +49,7 @@ class EmbarqueForm
     private const YES_NO = ['s' => 'SIM', 'n' => 'NÃO'];
 
     /** vendedor/ajax (legado): vendedores de sistema, que não entram na busca. */
-    private const HIDDEN_SELLERS = [155, 28, 37, 80, 125, 177];
+    public const HIDDEN_SELLERS = [155, 28, 37, 80, 125, 177];
 
     /** DMF Logistics do Brasil como agente: sempre na lista da exportação e com BL direto. */
     private const DMF_AGENT = 3198;

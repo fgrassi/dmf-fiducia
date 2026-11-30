@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\CotacoesImpo;
 
+use App\Filament\Resources\CotacoesImpo\Pages\CreateCotacaoImpo;
 use App\Filament\Resources\CotacoesImpo\Pages\ListCotacoesImpo;
 use App\Filament\Resources\CotacoesImpo\Pages\ViewCotacaoImpo;
 use App\Filament\Resources\CotacoesImpo\RelationManagers\ItemsRelationManager;
+use App\Filament\Resources\CotacoesImpo\Schemas\CotacaoImpoForm;
 use App\Filament\Resources\CotacoesImpo\Schemas\CotacaoImpoInfolist;
 use App\Filament\Resources\CotacoesImpo\Tables\CotacoesImpoTable;
 use App\Models\CotacaoImpo;
@@ -15,7 +17,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
 
-/** cotacaoImpo (legado): cotações de importação marítima. Por enquanto só consulta; a criação e a edição seguem no legado. */
+/** cotacaoImpo (legado): cotações de importação marítima. A edição e o PDF seguem no legado. */
 class CotacaoImpoResource extends Resource
 {
     protected static ?string $model = CotacaoImpo::class;
@@ -46,6 +48,11 @@ class CotacaoImpoResource extends Resource
         return (bool) auth()->user()?->hasLegacyCredential(['import', 'manager']);
     }
 
+    public static function form(Schema $schema): Schema
+    {
+        return CotacaoImpoForm::configure($schema);
+    }
+
     public static function infolist(Schema $schema): Schema
     {
         return CotacaoImpoInfolist::configure($schema);
@@ -67,6 +74,7 @@ class CotacaoImpoResource extends Resource
     {
         return [
             'index' => ListCotacoesImpo::route('/'),
+            'create' => CreateCotacaoImpo::route('/nova'),
             'view' => ViewCotacaoImpo::route('/{record}'),
         ];
     }
