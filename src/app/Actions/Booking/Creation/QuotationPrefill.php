@@ -17,6 +17,7 @@ class QuotationPrefill
             'im' => ['cotacao_impo', 'cotacao_impo_id'],
             'ia' => ['cotacao_impo_aereo', 'cotacao_impo_aereo_id'],
             'em' => ['cotacao_expo', 'cotacao_expo_id'],
+            'is' => ['cotacao_seguro', 'cotacao_seguro_id'],
             default => null,
         };
     }
@@ -40,6 +41,18 @@ class QuotationPrefill
             'porto_destino_id' => $q->porto_destino_id,
             'contacts.cliente' => $this->parties->defaultContacts($q->pessoa_id, $operation),
         ];
+
+        // seguro/criaSeguroCotacao (legado): além das partes e da rota, a observação e os valores, todos na moeda da cotação.
+        if ($mode === 's') {
+            return [
+                ...$fields,
+                'observacaoint' => $q->observacao,
+                'seguro.valor_fatura' => $q->valor_fob,
+                'seguro.valor_frete' => $q->valor_frete,
+                'seguro.despesas' => $q->despesas,
+                ...collect(SaveInsuranceData::AMOUNTS)->mapWithKeys(fn (string $currency) => ["seguro.{$currency}" => $q->moeda_id])->all(),
+            ];
+        }
 
         if ($operation === 'e') {
             $author = DB::table('usuario')->where('usuario_id', $q->created_by)->first();

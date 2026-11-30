@@ -356,7 +356,7 @@ class ExpensesRelationManager extends RelationManager
                     ->label('Importar custos da cotação')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('gray')
-                    ->visible(fn () => (bool) ($this->getOwnerRecord()->cotacao_expo_id ?: $this->getOwnerRecord()->cotacao_impo_id ?: $this->getOwnerRecord()->cotacao_impo_aereo_id))
+                    ->visible(fn () => (bool) ($this->getOwnerRecord()->cotacao_expo_id ?: $this->getOwnerRecord()->cotacao_impo_id ?: $this->getOwnerRecord()->cotacao_impo_aereo_id ?: $this->getOwnerRecord()->cotacao_seguro_id))
                     ->requiresConfirmation()
                     ->modalHeading('Deseja importar os custos da cotação?')
                     ->modalDescription(fn () => app(ImportQuotationCosts::class)->warning($this->getOwnerRecord()))

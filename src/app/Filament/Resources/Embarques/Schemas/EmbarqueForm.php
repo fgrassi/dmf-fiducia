@@ -7,6 +7,7 @@ use App\Actions\Booking\Creation\CreateBooking;
 use App\Actions\Booking\Creation\NextBookingNumber;
 use App\Actions\Booking\Creation\QuotationPrefill;
 use App\Actions\Booking\Creation\RegisterFinalDestination;
+use App\Actions\Booking\Creation\SaveInsuranceData;
 use App\Actions\Booking\Creation\TransitTimeCheck;
 use App\Actions\Booking\UpdateBooking;
 use App\Actions\Companies\SaveCompany;
@@ -37,8 +38,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
 /**
- * Formulário da reserva, na criação e na edição: os quatro do legado (EmbarqueForm e EmbarqueAereoForm, importação e exportação).
- * `$operation`: i = importação, e = exportação; `$mode`: m = marítimo, a = aéreo; `$booking`: a reserva em edição.
+ * Formulário da reserva, na criação e na edição: os quatro do legado (EmbarqueForm e EmbarqueAereoForm, importação e exportação)
+ * e o do seguro (SeguroForm).
+ * `$operation`: i = importação, e = exportação; `$mode`: m = marítimo, a = aéreo, s = seguro; `$booking`: a reserva em edição.
  *
  * Na edição as listas aceitam o valor que a reserva já tem, mesmo que ele não entraria numa reserva nova.
  */
@@ -86,6 +88,13 @@ class EmbarqueForm
         $state['instrucao_especial'] = DB::table('instrucao_especial_embarque')->where('embarque_id', $id)->orderBy('instrucao_especial_embarque_id')->value('instrucao');
         $state['pais_id'] = $this->agentCountry();
 
+        if ($this->mode === 's') {
+            $state['seguro'] = (array) DB::table('insurance_confirmation')
+                ->where('ref_embarque', $id)
+                ->orderBy('id')
+                ->first(['ref_cia_seguro', ...array_keys(SaveInsuranceData::AMOUNTS), ...array_values(SaveInsuranceData::AMOUNTS)]);
+        }
+
         $etd = $state['saida_prevista'] ?? null;
         $eta = $state['chegada_prevista'] ?? null;
         $transit = $etd && $eta ? (int) Carbon::parse($etd)->startOfDay()->diffInDays(Carbon::parse($eta)->startOfDay()) : null;
@@ -113,9 +122,11 @@ class EmbarqueForm
 
     public function configure(Schema $schema): Schema
     {
-        $sections = $this->isMaritimeExport()
-            ? [$this->quotation(), $this->booking(), $this->client(), $this->party('exportador'), $this->party('importador'), $this->shipment(), $this->goods(), $this->deadlines()]
-            : [$this->quotation(), $this->booking(), $this->shipment(), $this->client(), $this->party('importador'), $this->party('notify'), $this->party('exportador'), $this->goods()];
+        $sections = match (true) {
+            $this->mode === 's' => [$this->quotation(), $this->insuranceBooking(), $this->insuranceValues(), $this->client(), $this->party('importador'), $this->party('exportador'), $this->goods()],
+            $this->isMaritimeExport() => [$this->quotation(), $this->booking(), $this->client(), $this->party('exportador'), $this->party('importador'), $this->shipment(), $this->goods(), $this->deadlines()],
+            default => [$this->quotation(), $this->booking(), $this->shipment(), $this->client(), $this->party('importador'), $this->party('notify'), $this->party('exportador'), $this->goods()],
+        };
 
         return $schema
             ->columns(1)
@@ -174,15 +185,7 @@ class EmbarqueForm
         return Section::make('Informações da reserva')
             ->columns(3)
             ->schema([
-                Select::make('vendedor_id')
-                    ->label('Vendedor')
-                    ->required()
-                    ->searchable()
-                    ->options(fn () => DB::table('vendedor')
-                        ->where(fn (Builder $q) => $q->whereNull('deleted_at')->whereNotIn('vendedor_id', self::HIDDEN_SELLERS))
-                        ->orWhere('vendedor_id', $this->current('vendedor_id'))
-                        ->orderBy('nome')
-                        ->pluck('nome', 'vendedor_id')),
+                $this->seller(),
                 DatePicker::make('data_topo')
                     ->label('Data de solicitação')
                     ->required()
@@ -303,6 +306,83 @@ class EmbarqueForm
                 ->visible($changed)
                 ->columnSpanFull(),
         ];
+    }
+
+    private function seller(): Select
+    {
+        return Select::make('vendedor_id')
+            ->label('Vendedor')
+            ->required()
+            ->searchable()
+            ->options(fn () => DB::table('vendedor')
+                ->where(fn (Builder $q) => $q->whereNull('deleted_at')->whereNotIn('vendedor_id', self::HIDDEN_SELLERS))
+                ->orWhere('vendedor_id', $this->current('vendedor_id'))
+                ->orderBy('nome')
+                ->pluck('nome', 'vendedor_id'));
+    }
+
+    /** seguro/edit (legado): informações da reserva e do embarque. O número é gerado na gravação. */
+    private function insuranceBooking(): Section
+    {
+        return Section::make('Informações da reserva')
+            ->columns(3)
+            ->schema([
+                $this->seller(),
+                DatePicker::make('data_topo')
+                    ->label('Data de solicitação')
+                    ->required()
+                    ->default(today()->toDateString()),
+                TextInput::make('booking')
+                    ->label('Booking')
+                    ->readOnly()
+                    ->visible((bool) $this->booking),
+                TextInput::make('de')
+                    ->label('Responsável')
+                    ->default(auth()->user()->nome),
+                TextInput::make('de_fone')
+                    ->label('Telefone do responsável')
+                    ->default(auth()->user()->fone),
+                $this->incoterm(),
+                $this->port('porto_origem_id', 'Origem'),
+                $this->port('porto_destino_id', 'Destino'),
+                Textarea::make('invoice')
+                    ->label('Invoice'),
+                Textarea::make('house_bl')
+                    ->label('House BL'),
+                Textarea::make('master_bl')
+                    ->label('Master BL'),
+                Textarea::make('observacaoint')
+                    ->label('Observações')
+                    ->columnSpanFull(),
+            ]);
+    }
+
+    /** insurance_confirmation: seguradora e os valores, cada um com a sua moeda. */
+    private function insuranceValues(): Section
+    {
+        $currencies = fn () => DB::table('cmn_currencies')->orderBy('name')->pluck('name', 'id');
+        $labels = ['valor_fatura' => 'Valor da Fatura', 'valor_frete' => 'Valor do Frete', 'despesas' => 'Despesas (10%)'];
+
+        return Section::make('Seguro')
+            ->columns(2)
+            ->schema([
+                Select::make('seguro.ref_cia_seguro')
+                    ->label('Cia Seguro')
+                    ->required()
+                    ->options(fn () => DB::table('cia_seguro')->orderBy('name')->pluck('name', 'id'))
+                    ->columnSpanFull(),
+                ...collect(SaveInsuranceData::AMOUNTS)->flatMap(fn (string $currency, string $amount) => [
+                    Select::make("seguro.{$currency}")
+                        ->label("Moeda ({$labels[$amount]})")
+                        ->options($currencies)
+                        ->default(1)
+                        ->selectablePlaceholder(false),
+                    TextInput::make("seguro.{$amount}")
+                        ->label($labels[$amount])
+                        ->numeric()
+                        ->default(0),
+                ])->all(),
+            ]);
     }
 
     /** Na importação o número vem do botão (legado: campo bloqueado); na exportação é o número do armador, digitado. */
@@ -700,7 +780,7 @@ class EmbarqueForm
             ->required()
             ->searchable()
             ->getSearchResultsUsing(fn (string $search) => Porto::query()
-                ->whereIn('tipo', $this->mode === 'm' ? ['p', 's'] : ['a'])
+                ->when($this->mode !== 's', fn ($q) => $q->whereIn('tipo', $this->mode === 'm' ? ['p', 's'] : ['a']))
                 ->where(fn ($q) => $q->where('nome', 'like', "{$search}%")->orWhere('uncode', $search))
                 ->orderBy('nome')
                 ->limit(30)
@@ -822,9 +902,11 @@ class EmbarqueForm
 
     private function goods(): Section
     {
-        $import = $this->operation === 'i';
+        $insurance = $this->mode === 's';
+        // O seguro não pergunta sobre carga química.
+        $import = $this->operation === 'i' && ! $insurance;
         $maritime = $this->mode === 'm';
-        $measures = $this->mode === 'a' || ! $import;
+        $measures = $this->mode !== 'm' || ! $import;
         $isNew = fn (Get $get): bool => blank($get('mercadoria_id'));
         $number = fn (string $name, string $label) => TextInput::make($name)
             ->label($label)
@@ -852,8 +934,10 @@ class EmbarqueForm
                             ->required($isNew)
                             ->live()
                             ->options(fn (Get $get) => DB::table('tipo_container')
-                                ->where('tipo_embarque', $this->mode)
-                                ->when(! $isNew($get), fn (Builder $q) => $q->orWhere('tipo_container_id', (int) $get('tipo_container_id')))
+                                // O seguro cobre os dois modais.
+                                ->when(! $insurance, fn (Builder $q) => $q
+                                    ->where('tipo_embarque', $this->mode)
+                                    ->when(! $isNew($get), fn (Builder $q) => $q->orWhere('tipo_container_id', (int) $get('tipo_container_id'))))
                                 ->orderBy('nome')
                                 ->pluck('nome', 'tipo_container_id')),
                         Select::make('temperatura')

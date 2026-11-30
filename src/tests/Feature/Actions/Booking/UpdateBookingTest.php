@@ -148,7 +148,7 @@ class UpdateBookingTest extends TestCase
     {
         return [
             'cancelada' => [['finalizado' => 'c'], 'booking'],
-            'seguro' => [['tipo_embarque' => 's'], 'booking'],
+            'sem modal' => [['tipo_embarque' => null], 'booking'],
             'outra operação' => [[], 'booking,export'],
         ];
     }

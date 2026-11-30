@@ -18,7 +18,11 @@ use Illuminate\Support\Facades\DB;
  * (updated_by = 1, o usuário do sistema) ou cria uma nova. Como no legado, não grava histórico nem devolve a reserva à fila de
  * cobrança/pagamento.
  *
- * Diferença do legado, por decisão: reserva sem cotação (ou de modal sem cotação, como o seguro) é recusada antes de apagar
+ * Seguro (seguro/importarCustosCotacaoSeguro): não apaga; cria ou atualiza só a despesa de seguro com a cobertura da cotação e
+ * devolve a reserva à fila de cobrança/pagamento. Valor em branco na cotação não apaga o que foi digitado na despesa (o legado
+ * apagava; o custo costuma ser preenchido à mão).
+ *
+ * Diferença do legado, por decisão: reserva sem cotação (ou de modal sem cotação) é recusada antes de apagar
  * qualquer coisa; o legado apagava as despesas e depois falhava. O banco recusa apagar despesa que cobrança, ordem de
  * pagamento, baixa de TA ou capa já usam (RESTRICT): o legado quebrava no meio do laço, deixando a reserva pela metade;
  * aqui é tudo ou nada, com mensagem. A tela avisa antes (warning()).
@@ -26,6 +30,9 @@ use Illuminate\Support\Facades\DB;
 class ImportQuotationCosts
 {
     private const SYSTEM_USER = 1;
+
+    /** Despesa "SEGURO" (fin_expenses). */
+    private const INSURANCE_EXPENSE = 705;
 
     /** Tabelas que, além das de DeleteExpense::USED_IN, apontam para a despesa com chave estrangeira RESTRICT: tabela => [coluna, documento]. */
     private const ALSO_USED_IN = [
@@ -37,7 +44,7 @@ class ImportQuotationCosts
     /** Aviso para a confirmação: documentos que já usam as despesas que a importação vai apagar. */
     public function warning(Embarque $booking): ?string
     {
-        if ($booking->impor_expor !== 'i') {
+        if ($booking->impor_expor !== 'i' || $booking->tipo_embarque === 's') {
             return null;
         }
 
@@ -67,6 +74,10 @@ class ImportQuotationCosts
      */
     public function __invoke(Embarque $booking, int $userId): int
     {
+        if ($booking->tipo_embarque === 's') {
+            return DB::transaction(fn () => $this->insurance($booking, $userId));
+        }
+
         $items = $this->items($booking);
 
         try {
@@ -79,6 +90,43 @@ class ImportQuotationCosts
 
             throw new DomainException('Não foi possível importar: há cobrança, ordem de pagamento, baixa de TA ou capa usando as despesas desta reserva. Nada foi alterado.');
         }
+    }
+
+    /** @throws DomainException */
+    private function insurance(Embarque $booking, int $userId): int
+    {
+        throw_unless($booking->cotacao_seguro_id, DomainException::class, 'A reserva não tem cotação.');
+
+        $quotation = DB::table('cotacao_seguro')->where('cotacao_seguro_id', $booking->cotacao_seguro_id)->first();
+        throw_unless($quotation, DomainException::class, 'Cotação de seguro não encontrada.');
+
+        // Com as duas coberturas, vale a "+ 10% despesas". Só com a outra, o legado inverte: a cobertura entra como compra.
+        [$selling, $buying] = match (true) {
+            $quotation->cobertura_despesa > 0 => [$quotation->cobertura_despesa, $quotation->custo_seguro],
+            $quotation->cobertura > 0 => [$quotation->custo_seguro, $quotation->cobertura],
+            default => throw new DomainException('A cotação de seguro não tem cobertura informada.'),
+        };
+
+        $expense = FinExpensesValues::where('ref_embarque', $booking->getKey())
+            ->where('ref_expense', self::INSURANCE_EXPENSE)
+            ->orderBy('id')
+            ->first();
+        $author = $expense ? 'updated' : 'created';
+        $expense ??= new FinExpensesValues;
+
+        $expense->forceFill([
+            'ref_embarque' => $booking->getKey(),
+            'ref_expense' => self::INSURANCE_EXPENSE,
+            'ref_currency_sr' => $quotation->moeda_id,
+            'ref_currency_br' => $quotation->moeda_id,
+            ...array_filter(['selling_rate' => $selling, 'buying_rate' => $buying], fn (mixed $value) => $value !== null),
+            "{$author}_by" => $userId,
+            "{$author}_at" => today()->toDateString(),
+        ])->save();
+
+        $booking->forceFill(['ctr_desp' => '1', 'ctr_pgto' => '1', 'ctr_pgto_outros' => '1'])->save();
+
+        return 1;
     }
 
     /** @return Collection<int, object> */

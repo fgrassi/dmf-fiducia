@@ -507,6 +507,14 @@ class EmbarqueInfolist
             })
             ->placeholder('-');
 
+        // As coberturas e a franquia vêm da cotação vinculada.
+        $quoted = fn (string $column, string $label) => TextEntry::make("insurance_quotation_{$column}")
+            ->label($label)
+            ->state(fn (Embarque $record) => $record->cotacao_seguro_id
+                ? DB::table('cotacao_seguro')->where('cotacao_seguro_id', $record->cotacao_seguro_id)->value($column)
+                : null)
+            ->placeholder('-');
+
         return Section::make('Seguro')
             ->columnSpanFull()
             ->columns(4)
@@ -524,6 +532,10 @@ class EmbarqueInfolist
                     ->badge()
                     ->state(fn (Embarque $record) => $record->insuranceConfirmation?->isChargeAllowed() ? 'Habilitada' : 'Aguardando habilitação')
                     ->color(fn (string $state) => $state === 'Habilitada' ? 'success' : 'warning'),
+                $quoted('referencia', 'Cotação'),
+                $quoted('cobertura', 'Cobertura Guerra e Greve'),
+                $quoted('cobertura_despesa', 'Cobertura Guerra e Greve + 10% despesas'),
+                $quoted('franquia', 'Franquia'),
             ]);
     }
 

@@ -16,7 +16,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Locked;
 
-/** booking/create, createExpo, createImpoAereo e createExpoAereo (legado). */
+/** booking/create, createExpo, createImpoAereo, createExpoAereo e seguro/create (legado; o seguro novo é sempre de importação). */
 class CreateEmbarque extends CreateRecord
 {
     use ConfirmsPickupLocations;
@@ -35,7 +35,7 @@ class CreateEmbarque extends CreateRecord
     {
         $only = auth()->user()->onlyOperation();
 
-        abort_unless(in_array($operacao, ['i', 'e'], true) && in_array($tipo, ['m', 'a'], true), 404);
+        abort_unless((in_array($operacao, ['i', 'e'], true) && in_array($tipo, ['m', 'a'], true)) || ($operacao === 'i' && $tipo === 's'), 404);
         abort_if($only && $only !== $operacao, 403);
 
         $this->imporExpor = $operacao;
@@ -52,7 +52,7 @@ class CreateEmbarque extends CreateRecord
 
     public function getTitle(): string
     {
-        return 'Nova reserva: '.self::label($this->imporExpor, $this->modal);
+        return $this->modal === 's' ? 'Novo seguro' : 'Nova reserva: '.self::label($this->imporExpor, $this->modal);
     }
 
     public function form(Schema $schema): Schema

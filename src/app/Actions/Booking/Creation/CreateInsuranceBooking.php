@@ -15,18 +15,26 @@ class CreateInsuranceBooking
 
     public function __construct(private HistorySnapshot $history) {}
 
-    public function __invoke(Embarque $booking, int $userId): Embarque
+    /** seguro/getBooking (legado): "SEG{sequência}-{ano}". */
+    public function nextNumber(): string
     {
-        return DB::transaction(function () use ($booking, $userId) {
+        return DB::transaction(function () {
             $sequence = (int) DB::table('seguro_booking')->lockForUpdate()->max('sequencia') + 1;
             DB::table('seguro_booking')->insert(['sequencia' => $sequence]);
 
+            return 'SEG'.$sequence.'-'.now()->format('y');
+        });
+    }
+
+    public function __invoke(Embarque $booking, int $userId): Embarque
+    {
+        return DB::transaction(function () use ($booking, $userId) {
             $insurance = (new Embarque)->forceFill([
                 ...array_filter($booking->only(self::COPIED), fn ($value) => $value !== null),
                 'intIdUser' => $userId,
                 'dteCadastro' => today()->toDateString(),
                 'tipo_embarque' => 's',
-                'booking' => 'SEG'.$sequence.'-'.now()->format('y'),
+                'booking' => $this->nextNumber(),
                 'invoice' => filled($booking->invoice) ? "{$booking->booking} / {$booking->invoice}" : $booking->booking,
                 'reserva_vinculada_id' => $booking->getKey(),
             ]);

@@ -11,6 +11,7 @@ use App\Actions\Booking\DuplicateBooking;
 use App\Actions\Booking\ReleaseShipment;
 use App\Actions\Booking\UpdateEtd;
 use App\Actions\Seguro\AllowInsuranceCharge;
+use App\Actions\Seguro\LinkInsuranceQuotation;
 use App\Filament\Resources\Embarques\EmbarqueResource;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueForm;
 use App\Models\Embarque;
@@ -20,6 +21,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
@@ -28,6 +30,7 @@ use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\DB;
 
 class ViewEmbarque extends ViewRecord
 {
@@ -98,6 +101,7 @@ class ViewEmbarque extends ViewRecord
                     ->visible(fn (Embarque $record) => $record->finalizado !== ChangeStatus::CANCELLED),
                 $this->etdAction(),
                 $this->releaseAction(),
+                $this->linkQuotationAction(),
                 $this->allowInsuranceChargeAction(),
                 $this->duplicateAction(),
                 $this->deleteAction(),
@@ -227,6 +231,44 @@ class ViewEmbarque extends ViewRecord
                 app(ReleaseShipment::class)($record->getKey(), auth()->id());
 
                 Notification::make()->title('Embarque liberado')->success()->send();
+            });
+    }
+
+    /** seguro/atualizaCotacaoSeguro (legado): some depois da primeira cobrança. */
+    private function linkQuotationAction(): Action
+    {
+        $options = fn (?string $search = null) => DB::table('cotacao_seguro')
+            ->when($search, fn ($query) => $query->where('referencia', 'like', "%{$search}%"))
+            ->orderByDesc('cotacao_seguro_id')
+            ->limit(30)
+            ->pluck('referencia', 'cotacao_seguro_id')
+            ->map(fn (?string $reference, int $id) => $reference ?: "Cotação {$id}")
+            ->all();
+
+        return Action::make('vincularCotacaoSeguro')
+            ->label('Vincular cotação de seguro')
+            ->icon(Heroicon::OutlinedLink)
+            ->visible(fn (Embarque $record) => LinkInsuranceQuotation::allows($record))
+            ->modalHeading('Vincular cotação de seguro')
+            ->modalDescription('Serão atualizados: vendedor, origem, destino, observações e os valores e moedas de fatura, frete e despesas. O custo é importado pela aba Despesas.')
+            ->schema([
+                Select::make('cotacao_seguro_id')
+                    ->label('Cotação')
+                    ->required()
+                    ->searchable()
+                    ->options(fn () => $options())
+                    ->getSearchResultsUsing(fn (string $search) => $options($search)),
+            ])
+            ->action(function (Embarque $record, array $data) {
+                try {
+                    app(LinkInsuranceQuotation::class)($record, (int) $data['cotacao_seguro_id'], auth()->id());
+                } catch (DomainException $e) {
+                    return Notification::make()->title($e->getMessage())->danger()->send();
+                }
+
+                Notification::make()->title('Cotação vinculada à reserva')->success()->send();
+
+                $this->redirect(EmbarqueResource::getUrl('view', ['record' => $record]));
             });
     }
 

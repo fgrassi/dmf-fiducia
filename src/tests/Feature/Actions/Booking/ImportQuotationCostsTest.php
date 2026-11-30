@@ -85,7 +85,7 @@ class ImportQuotationCostsTest extends TestCase
 
     public function test_refuses_an_import_type_that_has_no_quotation_import(): void
     {
-        $booking = $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 's', 'cotacao_impo_id' => 3]);
+        $booking = $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 'd', 'cotacao_impo_id' => 3]);
 
         $this->expectExceptionMessage('Esta reserva não importa custos de cotação.');
 

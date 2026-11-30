@@ -8,6 +8,7 @@ use App\Actions\Booking\Creation\CreateBooking;
 use App\Actions\Booking\Creation\CreateInsuranceBooking;
 use App\Actions\Booking\Creation\HistorySnapshot;
 use App\Actions\Booking\Creation\ImportExpenseMatrix;
+use App\Actions\Booking\Creation\SaveInsuranceData;
 use App\Actions\Booking\ShippingInstruction\AddInstructionFile;
 use App\Enums\Alert;
 use App\Enums\AmsDestination;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * booking/update e booking/updateAereo (legado) para a reserva que já existe, com as regras que só existiam nas telas de edição
+ * booking/update, booking/updateAereo e seguro/update (legado; este sem voltar a situação para aberta) para a reserva que já existe, com as regras que só existiam nas telas de edição
  * (justificativa da validade, aviso de apólice) rodando no servidor.
  *
  * Só grava o que mudou: coluna vazia no formulário e já vazia no banco ('', 0 ou nulo) fica como está, e coluna que a tela da
@@ -70,12 +71,13 @@ class UpdateBooking
         private CreateInsuranceBooking $insurance,
         private HistorySnapshot $history,
         private BookingSnapshot $snapshot,
+        private SaveInsuranceData $insuranceData,
     ) {}
 
-    /** As quatro telas de edição do legado: importação e exportação, marítima e aérea. Reserva cancelada não se edita. */
+    /** As telas de edição do legado: importação e exportação, marítima e aérea, e o seguro. Reserva cancelada não se edita. */
     public static function allows(Embarque $booking, User $user): bool
     {
-        return in_array($booking->tipo_embarque, ['m', 'a'], true)
+        return in_array($booking->tipo_embarque, ['m', 'a', 's'], true)
             && in_array($booking->impor_expor, ['i', 'e'], true)
             && $booking->finalizado !== ChangeStatus::CANCELLED
             && (! $user->onlyOperation() || $user->onlyOperation() === $booking->impor_expor);
@@ -141,6 +143,10 @@ class UpdateBooking
                 $this->afterMaritime($booking, $before, $data, $userId);
             }
 
+            if ($booking->tipo_embarque === 's' && array_key_exists('seguro', $data)) {
+                ($this->insuranceData)($booking, $data['seguro'], $userId);
+            }
+
             if ($needsInsuranceJustification) {
                 $this->creation->justifyInsurance($booking, $data['justificativa_seguro'], $user);
             }
@@ -159,6 +165,12 @@ class UpdateBooking
     {
         $changes = $this->changes($booking, Arr::except($data, [...CreateBooking::NOT_COLUMNS, ...self::EDIT_ONLY]));
         $export = $booking->impor_expor === 'e';
+
+        // O número do seguro é gerado pelo sistema e não muda.
+        if ($booking->tipo_embarque === 's') {
+            unset($changes['booking']);
+        }
+
         $maritime = $booking->tipo_embarque === 'm';
 
         // O campo é bloqueado e acompanha o porto de destino; porto sem despachante padrão mantém o que a reserva tinha.

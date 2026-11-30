@@ -18,7 +18,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
- * booking/update e booking/updateAereo (legado) para a reserva nova: importação e exportação, marítima e aérea.
+ * booking/update e booking/updateAereo (legado) para a reserva nova: importação e exportação, marítima e aérea. E seguro/update
+ * para o seguro avulso (modal 's'), sem reserva vinculada: o número é gerado aqui e os valores vêm na chave `seguro`.
  *
  * O legado gravava a reserva pela metade assim que o cliente ou a mercadoria eram escolhidos; aqui tudo é gravado de uma vez, em
  * transação, e os e-mails saem depois dela. As validações que só existiam no navegador rodam no servidor.
@@ -31,7 +32,7 @@ class CreateBooking
     public const BL_DESCRIPTION = '“AS PER LOCAL PORT AUTHORITIES REGULATIONS, OR CUSTOMS AUTHORITIES MAY RELEASE THE CARGO TO NOTIFY PARTY OR CONSIGNEE AT DESTINATION WITHOUT PRODUCTION OF ORIGINAL BILL/S OF LADING AND NOT INFORMING THE AGENCIES, WE ARE NOT BE RESPONSIBLE FOR SUCH DELIVERY, AND DO NOT ACCEPT ANY LIABILITY”';
 
     /** Chaves do formulário que não são colunas de embarque. */
-    public const NOT_COLUMNS = ['contacts', 'goods', 'instrucao_especial', 'justificativa_seguro', 'pais_id'];
+    public const NOT_COLUMNS = ['contacts', 'goods', 'instrucao_especial', 'justificativa_seguro', 'pais_id', 'seguro'];
 
     /**
      * Em branco, o legado grava '' e não nulo nestas colunas. Há filtros (vários em crons que seguem no legado) que deixariam a
@@ -49,12 +50,13 @@ class CreateBooking
         private BookingSnapshot $snapshot,
         private NextBookingNumber $numbers,
         private SendNoticeMail $send,
+        private SaveInsuranceData $insuranceData,
     ) {}
 
     /**
      * @param  array<string, mixed>  $data  dados do formulário (colunas de embarque + contacts, goods, instrucao_especial, justificativa_seguro)
      * @param  'i'|'e'  $operation
-     * @param  'm'|'a'  $mode
+     * @param  'm'|'a'|'s'  $mode
      *
      * @throws DomainException
      */
@@ -63,6 +65,10 @@ class CreateBooking
         $this->validate($data, $operation, $mode, $user);
 
         return DB::transaction(function () use ($data, $operation, $mode, $user) {
+            if ($mode === 's') {
+                $data['booking'] = $this->insurance->nextNumber();
+            }
+
             $booking = $this->save($data, $operation, $mode, $user->getKey());
             $this->saveContacts($booking, $data, $operation);
             $this->saveGoods($booking, $data['goods'] ?? []);
@@ -70,6 +76,10 @@ class CreateBooking
 
             if ($mode === 'm') {
                 $this->afterMaritime($booking, $data, $user);
+            }
+
+            if ($mode === 's') {
+                ($this->insuranceData)($booking, $data['seguro'] ?? [], $user->getKey());
             }
 
             // O legado só registrava a justificativa no marítimo; o aéreo também a exige, então registra igual.
@@ -96,7 +106,7 @@ class CreateBooking
      */
     public function needsInsuranceJustification(array $data, string $operation, string $mode, ?Embarque $current = null): bool
     {
-        $asked = $mode === 'a' || $operation === 'i';
+        $asked = $mode === 'a' || ($operation === 'i' && $mode !== 's');
 
         if ($current && $mode === 'a' && ($data['insurance'] ?? null) === $current->insurance
             && (int) ($data['cliente_id'] ?? 0) === (int) $current->cliente_id) {
@@ -117,7 +127,7 @@ class CreateBooking
      */
     public function validate(array $data, string $operation, string $mode, User $user, ?Embarque $current = null): void
     {
-        throw_unless(in_array($operation, ['i', 'e'], true) && in_array($mode, ['m', 'a'], true), DomainException::class, 'Tipo de reserva inválido.');
+        throw_unless(in_array($operation, ['i', 'e'], true) && in_array($mode, ['m', 'a', 's'], true), DomainException::class, 'Tipo de reserva inválido.');
         throw_if($user->onlyOperation() && $user->onlyOperation() !== $operation, DomainException::class, 'Seu usuário não pode gravar reservas desta operação.');
 
         $maritimeExport = $operation === 'e' && $mode === 'm';
@@ -125,14 +135,15 @@ class CreateBooking
         $required = [
             'vendedor_id' => 'É necessário informar o Vendedor.',
             'data_topo' => 'É necessário informar a Data de solicitação.',
-            'booking' => 'O número da reserva não pode estar em branco.',
+            // O número do seguro novo é gerado na gravação.
+            ...($mode === 's' && ! $current ? [] : ['booking' => 'O número da reserva não pode estar em branco.']),
             'cliente_id' => 'É necessário informar o Cliente.',
             'porto_origem_id' => 'É necessário informar a Origem.',
             'porto_destino_id' => 'É necessário informar o Destino.',
             ...($mode === 'm' ? ['pessoa_id_representante' => 'É necessário informar o Agente.'] : []),
             ...($mode === 'a' || $maritimeExport ? ['de' => 'É necessário informar o Responsável.'] : []),
             // No marítimo o legado deixa passar em branco: a edição não obriga a responder o que a reserva nunca respondeu.
-            ...(($mode === 'a' || $operation === 'i') && ! ($current && $mode === 'm' && blank($current->insurance))
+            ...(($mode === 'a' || ($operation === 'i' && $mode !== 's')) && ! ($current && $mode === 'm' && blank($current->insurance))
                 ? ['insurance' => 'Informe se haverá ou não contratação de seguro.']
                 : []),
             ...($maritimeExport ? [
@@ -152,11 +163,13 @@ class CreateBooking
             throw_if(blank(trim((string) ($data[$field] ?? ''))), DomainException::class, $message);
         }
 
+        throw_if($mode === 's' && blank($data['seguro']['ref_cia_seguro'] ?? null), DomainException::class, 'É necessário informar a Cia Seguro.');
+
         // Na importação o legado só bloqueia o campo na tela; aqui o número tem que ter saído do botão e ainda estar livre.
         // Na edição, o número só é conferido quando muda: há reservas antigas que já dividem o número com outra.
         $sameNumber = $current && trim((string) $data['booking']) === trim((string) $current->booking);
 
-        if ($operation === 'i' && ! $sameNumber) {
+        if ($operation === 'i' && $mode !== 's' && ! $sameNumber) {
             throw_unless($this->numbers->wasIssued((string) $data['booking'], $mode), DomainException::class, 'Gere o número do booking pelo botão "Solicitar número".');
             throw_if($this->otherBookings($current)->where('booking', $data['booking'])->exists(), DomainException::class, 'Este número de reserva já foi utilizado.');
         }
