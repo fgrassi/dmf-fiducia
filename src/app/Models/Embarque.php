@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class Embarque extends Model
@@ -211,6 +212,18 @@ class Embarque extends Model
     public function incotermName(): string
     {
         return $this->incoterm_id ? (string) DB::table('incoterm')->where('incoterm_id', $this->incoterm_id)->value('nome') : '';
+    }
+
+    /** Embarque::getListaEmbarque (legado): o texto do prazo de IMO e, sem ele, a data dead_line_imo. */
+    public function imoDeadlineText(): string
+    {
+        if (filled($this->lista_embarque)) {
+            return (string) $this->lista_embarque;
+        }
+
+        return filled($this->dead_line_imo) && ! str_starts_with($this->dead_line_imo, '0000')
+            ? Carbon::parse($this->dead_line_imo)->format('d/m/Y H:i:s')
+            : '';
     }
 
     /** Arquivos da instrução de embarque ao agente (ctr_instr = 1). */

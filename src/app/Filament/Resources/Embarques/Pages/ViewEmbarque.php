@@ -6,6 +6,8 @@ use App\Actions\Booking\ChangeStatus;
 use App\Actions\Booking\Creation\QuotationPrefill;
 use App\Actions\Booking\DeleteBooking;
 use App\Actions\Booking\Documents\BillingInstructionPdf;
+use App\Actions\Booking\Documents\BookingConfirmationPdf;
+use App\Actions\Booking\Documents\BookingCoverPdf;
 use App\Actions\Booking\Documents\ExpenseStatement;
 use App\Actions\Booking\Documents\ExpenseStatementPdf;
 use App\Actions\Booking\DuplicateBooking;
@@ -14,6 +16,7 @@ use App\Actions\Booking\ImportQuotationCosts;
 use App\Actions\Booking\Quotation\LinkQuotation;
 use App\Actions\Booking\Quotation\UnlinkExportQuotation;
 use App\Actions\Booking\ReleaseShipment;
+use App\Actions\Booking\ShippingInstruction\ShippingInstructionPdf;
 use App\Actions\Booking\UpdateEtd;
 use App\Actions\Seguro\AllowInsuranceCharge;
 use App\Actions\Seguro\LinkInsuranceQuotation;
@@ -86,6 +89,13 @@ class ViewEmbarque extends ViewRecord
                 ->label('Editar')
                 ->icon(Heroicon::OutlinedPencilSquare),
             ActionGroup::make([
+                $this->confirmationAction(),
+                Action::make('capaProcesso')
+                    ->label('Capa do processo')
+                    ->icon(Heroicon::OutlinedArrowDownTray)
+                    ->visible(fn (Embarque $record) => BookingCoverPdf::allows($record))
+                    ->action(fn (Embarque $record) => app(BookingCoverPdf::class)($record)),
+                $this->shippingInstructionAction(),
                 Action::make('instrucaoCobranca')
                     ->label('Instrução de cobrança')
                     ->icon(Heroicon::OutlinedArrowDownTray)
@@ -119,6 +129,44 @@ class ViewEmbarque extends ViewRecord
                 ->icon(Heroicon::OutlinedCog6Tooth)
                 ->button(),
         ];
+    }
+
+    /** booking/downloadPdf (legado): "Confirmação Reserva", como confirmação ou como alteração. */
+    private function confirmationAction(): Action
+    {
+        return Action::make('confirmacaoReserva')
+            ->label('Confirmação de reserva')
+            ->icon(Heroicon::OutlinedArrowDownTray)
+            ->visible(fn (Embarque $record) => BookingConfirmationPdf::allows($record))
+            ->modalHeading('Confirmação de reserva')
+            ->modalSubmitActionLabel('Gerar PDF')
+            ->schema([
+                Select::make('tipo')
+                    ->label('Tipo')
+                    ->options([BookingConfirmationPdf::CONFIRMATION => 'Confirmação', BookingConfirmationPdf::UPDATE => 'Alteração'])
+                    ->default(BookingConfirmationPdf::CONFIRMATION)
+                    ->required()
+                    ->selectablePlaceholder(false),
+            ])
+            ->action(fn (Embarque $record, array $data) => app(BookingConfirmationPdf::class)($record, $data['tipo']));
+    }
+
+    /** booking/shippingInstruction (legado): o mesmo PDF que segue no envio ao agente. */
+    private function shippingInstructionAction(): Action
+    {
+        return Action::make('shippingInstruction')
+            ->label('Shipping Instruction')
+            ->icon(Heroicon::OutlinedArrowDownTray)
+            ->visible(fn (Embarque $record) => in_array($record->tipo_embarque, ['m', 'a'], true) && $record->finalizado !== ChangeStatus::CANCELLED)
+            ->action(function (Embarque $record) {
+                $pdf = app(ShippingInstructionPdf::class)->render($record);
+
+                return response()->streamDownload(
+                    fn () => print ($pdf->Output('', 'S')),
+                    'si_'.str_replace(['/', '\\'], '-', (string) $record->booking).'.pdf',
+                    ['Content-Type' => 'application/pdf'],
+                );
+            });
     }
 
     /** booking/duplicar e duplicarExpo (legado): abre a cópia. */

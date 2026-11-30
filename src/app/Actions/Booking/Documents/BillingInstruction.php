@@ -4,6 +4,7 @@ namespace App\Actions\Booking\Documents;
 
 use App\Actions\Booking\ExportQuotationReferences;
 use App\Models\Embarque;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -89,7 +90,7 @@ class BillingInstruction
     }
 
     /** Porto::__toString: nome (país)(uncode). */
-    private function port(?int $id): string
+    public function port(?int $id): string
     {
         $port = $id ? DB::table('porto as p')->leftJoin('paises as c', 'c.paises_id', '=', 'p.ref_pais')->where('p.porto_id', $id)->first(['p.nome', 'p.uncode', 'c.uncode as country']) : null;
 
@@ -97,7 +98,7 @@ class BillingInstruction
     }
 
     /** DestinoFinal::getEnderecoCompleto; sem endereço cadastrado, o texto livre da reserva. */
-    private function delivery(Embarque $booking): string
+    public function delivery(Embarque $booking): string
     {
         $final = $booking->destino_final_id ? DB::table('destino_final')->where('destino_final_id', $booking->destino_final_id)->first() : null;
 
@@ -161,6 +162,23 @@ class BillingInstruction
     /** @return list<array{name: string, email: string, value: string, billing: string, due_to: string}> */
     private function costs(Embarque $booking): array
     {
+        return $this->expenseRows($booking)
+            ->map(fn (stdClass $c) => [
+                'name' => "{$c->name} / {$c->acronym}"
+                    .(filled($c->equipment) ? " ({$c->equipment})" : '')
+                    .($c->ref_bl ? " ( BL: {$c->bl_name})" : '')
+                    .($c->ref_container ? ' ('.($c->numero ? "{$c->numero} ({$c->container_bl})" : '').')' : ''),
+                'buying' => trim("{$c->br_symbol} ".number_format((float) $c->buying_rate, 2, ',', '.')),
+                'selling' => (float) $c->selling_rate <= 0 && (string) $c->all_in === '1' ? 'INCLUSO' : trim("{$c->sr_symbol} ".number_format((float) $c->selling_rate, 2, ',', '.')),
+                'billing' => self::BILLING[$c->billing] ?? '',
+                'due_to' => (string) $c->due_to,
+            ])
+            ->all();
+    }
+
+    /** As despesas da reserva com os nomes que os documentos mostram, na ordem de lançamento. @return Collection<int, stdClass> */
+    public function expenseRows(Embarque $booking): Collection
+    {
         return DB::table('fin_expenses_values as v')
             ->join('fin_expenses as e', 'e.id', '=', 'v.ref_expense')
             ->leftJoin('fin_expenses_unities as u', 'u.id', '=', 'e.ref_unity')
@@ -173,18 +191,7 @@ class BillingInstruction
             ->leftJoin('cmn_currencies as cs', 'cs.id', '=', 'v.ref_currency_sr')
             ->where('v.ref_embarque', $booking->getKey())
             ->orderBy('v.id')
-            ->get(['v.buying_rate', 'v.selling_rate', 'v.all_in', 'v.billing', 'v.ref_bl', 'v.ref_container', 'e.name', 'u.acronym', 't.nome as equipment', 'bl.bl as bl_name', 'c.numero', 'cbl.bl as container_bl', 'd.name as due_to', 'cb.symbol as br_symbol', 'cs.symbol as sr_symbol'])
-            ->map(fn (stdClass $c) => [
-                'name' => "{$c->name} / {$c->acronym}"
-                    .(filled($c->equipment) ? " ({$c->equipment})" : '')
-                    .($c->ref_bl ? " ( BL: {$c->bl_name})" : '')
-                    .($c->ref_container ? ' ('.($c->numero ? "{$c->numero} ({$c->container_bl})" : '').')' : ''),
-                'buying' => trim("{$c->br_symbol} ".number_format((float) $c->buying_rate, 2, ',', '.')),
-                'selling' => (float) $c->selling_rate <= 0 && (string) $c->all_in === '1' ? 'INCLUSO' : trim("{$c->sr_symbol} ".number_format((float) $c->selling_rate, 2, ',', '.')),
-                'billing' => self::BILLING[$c->billing] ?? '',
-                'due_to' => (string) $c->due_to,
-            ])
-            ->all();
+            ->get(['v.buying_rate', 'v.selling_rate', 'v.buying_rate_perc', 'v.selling_rate_perc', 'v.agreement', 'v.ctrl3', 'v.all_in', 'v.billing', 'v.ref_bl', 'v.ref_container', 'e.name', 'u.acronym', 't.nome as equipment', 'bl.bl as bl_name', 'c.numero', 'cbl.bl as container_bl', 'd.name as due_to', 'cb.symbol as br_symbol', 'cs.symbol as sr_symbol']);
     }
 
     /** Contatos ativos do despachante do cliente ligados ao cliente da reserva. @return list<string> */
