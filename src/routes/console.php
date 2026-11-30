@@ -5,6 +5,7 @@ use App\Actions\AccountingCovers\RefreshCoverSummaries;
 use App\Actions\AgentNotes\OverdueNotesNotice;
 use App\Actions\Booking\Ams\AmsNotices;
 use App\Actions\Booking\ExpenseReviewNotice;
+use App\Actions\Booking\FreightInvoice\RequestAgentInvoice;
 use App\Actions\Booking\UnreviewedExpensesNotice;
 use App\Actions\Cobranca\Generation\GenerateAllCharges;
 use App\Actions\Cobranca\Notices\HapagPendingNotice;
@@ -85,6 +86,7 @@ $notices = [
     ['ams:aviso-uae', AmsNotices::class, 'Embarques para os Emirados Árabes sem documentos enviados, ETD em até 5 dias (avisoAmsUae)', 'pendingUae'],
     ['ams:lembrete-africa', AmsNotices::class, 'Lembrete ao agente da África do Sul do registro ainda não confirmado (enviaReminderAmsAfrica)', 'reminderAfrica'],
     ['ams:lembrete-uae', AmsNotices::class, 'Lembrete ao agente dos Emirados Árabes do registro ainda não confirmado (enviaReminderAmsUae)', 'reminderUae'],
+    ['importacao:aviso-invoice-agente', RequestAgentInvoice::class, 'Pede ao agente de origem a freight invoice das importações com ocean freight PP ou PA (avisoInvoiceAgenteImpo)'],
 ];
 
 foreach ($notices as $row) {

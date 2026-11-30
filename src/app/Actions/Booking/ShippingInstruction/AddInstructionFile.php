@@ -23,7 +23,7 @@ class AddInstructionFile
 
     public const DOCUMENT_EXTENSIONS = [...self::EXTENSIONS, 'msg', 'eml'];
 
-    public function __invoke(Embarque $booking, int $typeId, UploadedFile $file, int $userId, bool $instruction = true): EmbEmbarqueFile
+    public function __invoke(Embarque $booking, int $typeId, UploadedFile $file, ?int $userId, bool $instruction = true, string $subject = 'Documento Anexo a Reserva'): EmbEmbarqueFile
     {
         $extension = strtolower($file->getClientOriginalExtension());
         abort_unless(in_array($extension, $instruction ? self::EXTENSIONS : self::DOCUMENT_EXTENSIONS, true), 422, 'Tipo de arquivo não aceito.');
@@ -34,10 +34,10 @@ class AddInstructionFile
 
         Storage::disk('tracking_uploads')->putFileAs('docs_emb', $file, $name);
 
-        return DB::transaction(function () use ($booking, $typeId, $name, $userId, $instruction) {
+        return DB::transaction(function () use ($booking, $typeId, $name, $userId, $instruction, $subject) {
             $stored = (new CmnFile)->forceFill(['uid' => 1, 'name' => $name, 'created_at' => now()->toDateString(), 'created_by' => $userId]);
             $stored->save();
-            $stored->forceFill(['uid' => sha1((string) $stored->getKey()), 'subject' => 'Documento Anexo a Reserva'])->save();
+            $stored->forceFill(['uid' => sha1((string) $stored->getKey()), 'subject' => $subject])->save();
 
             return tap((new EmbEmbarqueFile)->forceFill([
                 'ref_embarque' => $booking->getKey(),

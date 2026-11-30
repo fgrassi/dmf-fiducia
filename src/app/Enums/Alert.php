@@ -58,6 +58,7 @@ enum Alert: string
     case BookingDeletedExport = 'alerta:reserva-excluida-exportacao';
     case MblAwaitingApproval = 'alerta:mbl-para-aprovacao';
     case MblApproved = 'alerta:mbl-aprovado';
+    case AgentInvoiceReceived = 'alerta:freight-invoice-agente';
 
     private const FINANCE = 'financeiro@dmflog.com.br';
 
@@ -124,6 +125,7 @@ enum Alert: string
             self::BookingDeletedExport => ['Reserva: reserva de exportação excluída', [self::EXPORT]],
             self::MblAwaitingApproval => ['Documentos de Embarque: MBL de importação disponível para aprovação', ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br']],
             self::MblApproved => ['Documentos de Embarque: MBL de importação aprovado', ['docimp3@dmflog.com.br', self::IMPORT_DOCS]],
+            self::AgentInvoiceReceived => ['Freight invoice enviada pelo agente de origem pelo link do e-mail', [self::IMPORT]],
         };
     }
 

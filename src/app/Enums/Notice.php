@@ -41,6 +41,7 @@ enum Notice: string
     case AmsPendingUae = 'ams:aviso-uae';
     case AmsReminderAfrica = 'ams:lembrete-africa';
     case AmsReminderUae = 'ams:lembrete-uae';
+    case AgentFreightInvoice = 'importacao:aviso-invoice-agente';
 
     /** Dias da semana de 0 (domingo) a 6 (sábado). */
     private const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -91,6 +92,7 @@ enum Notice: string
             self::AmsPendingUae => ['label' => 'avisoAmsUae', ...$daily, 'to' => [self::DRAFT], 'cc' => []],
             self::AmsReminderAfrica => ['label' => 'enviaReminderAmsAfrica', ...$daily, 'to' => null, 'cc' => [self::DRAFT]],
             self::AmsReminderUae => ['label' => 'enviaReminderAmsUae', ...$daily, 'to' => null, 'cc' => [self::DRAFT]],
+            self::AgentFreightInvoice => ['label' => 'Agentes de origem: pedido da freight invoice (Para: contatos do agente; a cópia só vai do 4º envio em diante)', ...$daily, 'to' => null, 'cc' => ['importacao@dmflog.com.br']],
         };
     }
 

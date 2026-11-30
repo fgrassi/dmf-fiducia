@@ -117,11 +117,39 @@ class NoticeTexts
             Notice::AmsPendingUae => self::amsMissing('[Aviso] Embarques para os Emirados Arabes Unidos sem documentos enviados', 'As informações ainda não foram enviadas para as seguintes reservas:'),
             Notice::AmsReminderAfrica => self::amsReminder('South Africa'),
             Notice::AmsReminderUae => self::amsReminder('United Arab Emirates'),
+            Notice::AgentFreightInvoice => self::agentFreightInvoice(),
         };
 
         $tags = [...self::bookingTags(), ...$tags];
 
         return compact('subject', 'body', 'tags');
+    }
+
+    /** @return array{0: string, 1: string, 2: array<string, array{label: string, sample: string, html: bool}>} */
+    private static function agentFreightInvoice(): array
+    {
+        $rows = collect(['Booking' => 'reserva', 'House BL' => 'hbl', 'Master BL' => 'mbl', 'Shipper' => 'exportador', 'Consignee' => 'importador', 'Port of loading' => 'origem', 'Port of discharge' => 'destino', 'Ocean freight' => 'frete'])
+            ->map(fn (string $tag, string $label) => '<tr><th align="left"><font face="Arial">'.$label.'</font></th><td><font face="Arial">{{'.$tag.'}}</font></td></tr>')
+            ->implode('');
+
+        return [
+            'DMF Logistics: Freight Invoice request | {{reserva}}{{assunto_hbl}}',
+            '<p><font face="Arial">{{saudacao}}</font></p>'
+                .'<p><font face="Arial">In order to make sure cnee is billed in due time and payment from cnee is not left for the last minute causing delays to the release at destination; please upload your invoice billing cnee using the button below.</font></p>'
+                .'{{botao}}'
+                .'<p><font face="Arial" size="2" color="#666666">If the button does not open, copy this address into your browser:<br />{{link}}</font></p>'
+                .'<table cellpadding="4" cellspacing="0" border="0">'.$rows.'</table>',
+            [
+                'saudacao' => self::tag('Saudação com o nome dos contatos ("Dear all," acima de 3)', 'Dear Ana,'),
+                'botao' => self::tag('Botão de upload da invoice', '<a href="#">Upload invoice file</a>', true),
+                'link' => self::tag('Endereço da página de upload', 'https://exemplo.local/freight-invoice/abc123'),
+                'assunto_hbl' => self::tag('" | HBL ..." no assunto (em branco sem HBL)', ' | HBL HBL123'),
+                'exportador' => self::tag('Exportador do embarque (Shipper)', 'Exportador Exemplo'),
+                'origem' => self::tag('Porto de origem com o país', 'Hamburg (Alemanha)'),
+                'destino' => self::tag('Porto de destino com o país', 'Santos (Brasil)'),
+                'frete' => self::tag('Billing do ocean freight (PP, PA)', 'PP'),
+            ],
+        ];
     }
 
     /** @return array<string, array{label: string, sample: string, html: bool}> variáveis prontas da reserva (BookingTags) */
