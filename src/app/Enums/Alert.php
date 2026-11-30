@@ -56,6 +56,8 @@ enum Alert: string
     case InsurancePolicyUpdate = 'alerta:atualizar-apolice';
     case BookingDeletedImport = 'alerta:reserva-excluida-importacao';
     case BookingDeletedExport = 'alerta:reserva-excluida-exportacao';
+    case MblAwaitingApproval = 'alerta:mbl-para-aprovacao';
+    case MblApproved = 'alerta:mbl-aprovado';
 
     private const FINANCE = 'financeiro@dmflog.com.br';
 
@@ -120,6 +122,8 @@ enum Alert: string
             self::InsurancePolicyUpdate => ['Reserva: ETD antecipado ou navio trocado em embarque com seguro', [self::EXPORT]],
             self::BookingDeletedImport => ['Reserva: reserva de importação excluída', [self::IMPORT]],
             self::BookingDeletedExport => ['Reserva: reserva de exportação excluída', [self::EXPORT]],
+            self::MblAwaitingApproval => ['Documentos de Embarque: MBL de importação disponível para aprovação', ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br']],
+            self::MblApproved => ['Documentos de Embarque: MBL de importação aprovado', ['docimp3@dmflog.com.br', self::IMPORT_DOCS]],
         };
     }
 

@@ -198,6 +198,12 @@ class Embarque extends Model
         return $this->hasMany(Bl::class, 'embarque_id', 'embarque_id');
     }
 
+    /** Todos os arquivos anexados; a aba Documentos de Embarque filtra o que mostra. */
+    public function shipmentFiles(): HasMany
+    {
+        return $this->hasMany(EmbEmbarqueFile::class, 'ref_embarque', 'embarque_id');
+    }
+
     /** Arquivos da instrução de embarque ao agente (ctr_instr = 1). */
     public function instructionFiles(): HasMany
     {

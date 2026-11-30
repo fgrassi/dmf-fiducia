@@ -27,6 +27,7 @@ use App\Filament\Resources\Embarques\RelationManagers\OriginDocsRelationManager;
 use App\Filament\Resources\Embarques\RelationManagers\RemarksRelationManager;
 use App\Filament\Resources\Embarques\RelationManagers\RouteRelationManager;
 use App\Filament\Resources\Embarques\RelationManagers\ScheduleRelationManager;
+use App\Filament\Resources\Embarques\RelationManagers\ShipmentDocumentsRelationManager;
 use App\Filament\Resources\Embarques\RelationManagers\ShippingInstructionRelationManager;
 use App\Filament\Resources\Embarques\RelationManagers\TrackingRelationManager;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueInfolist;
@@ -136,6 +137,7 @@ class EmbarqueResource extends Resource
                 DetentionRelationManager::class,
             ]),
             BlsRelationManager::class,
+            ShipmentDocumentsRelationManager::class,
             RelationGroup::make('Programação', [
                 ScheduleRelationManager::class,
                 ImoRelationManager::class,
