@@ -6,6 +6,7 @@ use App\Actions\Booking\BookingLog;
 use App\Actions\Booking\ChangeStatus;
 use App\Actions\Booking\Creation\SaveInsuranceData;
 use App\Models\Embarque;
+use App\Models\User;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
@@ -21,17 +22,19 @@ class LinkInsuranceQuotation
 {
     public function __construct(private SaveInsuranceData $insuranceData, private BookingLog $log) {}
 
-    public static function allows(Embarque $booking): bool
+    public static function allows(Embarque $booking, User $user): bool
     {
         return $booking->tipo_embarque === 's'
+            && (! $user->onlyOperation() || $user->onlyOperation() === $booking->impor_expor)
             && $booking->finalizado !== ChangeStatus::CANCELLED
             && ! DB::table('fin_charges')->where('ref_booking', $booking->getKey())->exists();
     }
 
     /** @throws DomainException */
-    public function __invoke(Embarque $booking, int $quotationId, int $userId): void
+    public function __invoke(Embarque $booking, int $quotationId, User $user): void
     {
-        throw_unless(self::allows($booking), DomainException::class, 'Só reserva de seguro sem cobrança e não cancelada aceita cotação.');
+        throw_unless(self::allows($booking, $user), DomainException::class, 'Só reserva de seguro sem cobrança, não cancelada e de uma operação sua aceita cotação.');
+        $userId = $user->getKey();
 
         $quotation = DB::table('cotacao_seguro')->where('cotacao_seguro_id', $quotationId)->first();
         throw_unless($quotation, DomainException::class, 'Cotação de seguro não encontrada.');

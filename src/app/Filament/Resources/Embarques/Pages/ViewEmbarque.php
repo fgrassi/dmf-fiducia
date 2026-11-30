@@ -248,7 +248,7 @@ class ViewEmbarque extends ViewRecord
         return Action::make('vincularCotacaoSeguro')
             ->label('Vincular cotação de seguro')
             ->icon(Heroicon::OutlinedLink)
-            ->visible(fn (Embarque $record) => LinkInsuranceQuotation::allows($record))
+            ->visible(fn (Embarque $record) => LinkInsuranceQuotation::allows($record, auth()->user()))
             ->modalHeading('Vincular cotação de seguro')
             ->modalDescription('Serão atualizados: vendedor, origem, destino, observações e os valores e moedas de fatura, frete e despesas. O custo é importado pela aba Despesas.')
             ->schema([
@@ -261,7 +261,7 @@ class ViewEmbarque extends ViewRecord
             ])
             ->action(function (Embarque $record, array $data) {
                 try {
-                    app(LinkInsuranceQuotation::class)($record, (int) $data['cotacao_seguro_id'], auth()->id());
+                    app(LinkInsuranceQuotation::class)($record, (int) $data['cotacao_seguro_id'], auth()->user());
                 } catch (DomainException $e) {
                     return Notification::make()->title($e->getMessage())->danger()->send();
                 }

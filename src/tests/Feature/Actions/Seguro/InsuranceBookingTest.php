@@ -83,7 +83,7 @@ class InsuranceBookingTest extends TestCase
         $seller = $this->row('vendedor', ['nome' => 'Bia']);
         $quotation = $this->quotation(['vendedor_id' => $seller, 'porto_origem_id' => $this->destination, 'porto_destino_id' => $this->origin, 'observacao' => 'Nova']);
 
-        app(LinkInsuranceQuotation::class)($booking, $quotation, $this->author->getKey());
+        app(LinkInsuranceQuotation::class)($booking, $quotation, $this->author);
 
         $booking->refresh();
         $this->assertEquals(
@@ -103,7 +103,17 @@ class InsuranceBookingTest extends TestCase
 
         $this->expectExceptionMessage('sem cobrança');
 
-        app(LinkInsuranceQuotation::class)($booking, $this->quotation(), $this->author->getKey());
+        app(LinkInsuranceQuotation::class)($booking, $this->quotation(), $this->author);
+    }
+
+    public function test_a_quotation_is_refused_to_a_user_restricted_to_the_other_operation(): void
+    {
+        $booking = $this->insurance();
+        DB::table('usuario')->where('usuario_id', $this->author->getKey())->update(['credentials' => 'booking,export']);
+
+        $this->expectExceptionMessage('operação sua');
+
+        app(LinkInsuranceQuotation::class)($booking, $this->quotation(), $this->author->refresh());
     }
 
     /** @param  array{0: ?float, 1: ?float}  $expected [venda, compra] */
