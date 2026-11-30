@@ -20,7 +20,7 @@ class BookingLogsTabTest extends TestCase
         $this->actingAs($this->user('booking'));
         $booking = $this->booking();
         $other = $this->booking();
-        $mine = DB::table('rastreamento')->insertGetId(['assunto' => 'ETD alterado', 'historico' => '&lt;b&gt;de A para B&lt;/b&gt;', 'ref_embarque' => $booking->getKey(), 'created_at' => '2026-01-02', 'created_time' => '10:00:00', 'created_by' => 1]);
+        $mine = DB::table('rastreamento')->insertGetId(['assunto' => 'ETD alterado', 'historico' => '<b>de A para B</b>', 'ref_embarque' => $booking->getKey(), 'created_at' => '2026-01-02', 'created_time' => '10:00:00', 'created_by' => 1]);
         $theirs = DB::table('rastreamento')->insertGetId(['assunto' => 'Outro', 'ref_embarque' => $other->getKey(), 'created_at' => '2026-01-02', 'created_by' => 1]);
 
         Livewire::test(LogsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
@@ -28,6 +28,22 @@ class BookingLogsTabTest extends TestCase
             ->assertCanNotSeeTableRecords([$theirs])
             ->assertSee('ETD alterado')
             ->assertSee('02/01/2026 10:00:00');
+    }
+
+    public function test_text_escaped_by_who_wrote_the_log_stays_as_text_and_the_log_html_is_sanitized(): void
+    {
+        $this->actingAs($this->user('booking'));
+        $booking = $this->booking();
+        $typed = '<a href="https://phishing.test">clique</a><img src="https://externo.test/pixel.png">';
+        $id = DB::table('rastreamento')->insertGetId([
+            'assunto' => 'Instrução Especial removida', 'ref_embarque' => $booking->getKey(), 'created_at' => '2026-01-02', 'created_time' => '10:00:00', 'created_by' => 1,
+            'historico' => '<p>A Instrução Especial "'.e($typed).'" foi removida.</p><script>alert(1)</script>',
+        ]);
+
+        Livewire::test(LogsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
+            ->mountTableAction('view', $id)
+            ->assertMountedActionModalSeeHtml('&lt;a href&#61;')
+            ->assertMountedActionModalDontSeeHtml(['<a href="https://phishing.test"', '<img src="https://externo.test', '<script>alert(1)']);
     }
 
     private function booking(): Embarque

@@ -33,7 +33,8 @@ class LogsRelationManager extends RelationManager
                     ->state(fn ($record) => $record->created_at?->format('d/m/Y').' '.$record->created_time),
                 TextEntry::make('historico')
                     ->label('Histórico')
-                    ->state(fn ($record) => html_entity_decode((string) $record->historico))
+                    // O valor gravado, sem decodificar: o html_entity_decode da tela do legado só desfazia o escape automático do
+                    // Symfony, e aqui desfaria o escape do que foi digitado. O Filament ainda limpa o HTML.
                     ->html()
                     ->placeholder('-')
                     ->columnSpanFull(),
