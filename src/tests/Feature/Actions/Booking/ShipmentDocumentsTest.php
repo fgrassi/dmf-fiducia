@@ -38,7 +38,7 @@ class ShipmentDocumentsTest extends TestCase
         Event::listen(MessageSent::class, function (MessageSent $event) {
             $this->mails[] = $event->message;
         });
-        $this->user = User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => 'booking,import']));
+        $this->user = User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => 'booking,import,export']));
         $this->travelTo('2026-11-30 10:00');
     }
 
@@ -117,7 +117,7 @@ class ShipmentDocumentsTest extends TestCase
         $this->add($booking, ShipmentDocuments::MASTER_BL, 'mbl.pdf');
         $this->add($booking, 14, 'packing.pdf');
 
-        app(SendPreAdvise::class)($booking, 'Obs <x>');
+        app(SendPreAdvise::class)($booking, $this->user, 'Obs <x>');
 
         $mail = $this->mails[0];
         $this->assertSame(['preadvise@dmflog.com.br', 'a@agent.test', 'both@agent.test'], $this->to($mail));
@@ -134,7 +134,7 @@ class ShipmentDocumentsTest extends TestCase
         Storage::disk('tracking_uploads')->delete('docs_emb/'.$document->file->name);
 
         try {
-            app(SendPreAdvise::class)($booking);
+            app(SendPreAdvise::class)($booking, $this->user);
             $this->fail('Deveria recusar.');
         } catch (DomainException $e) {
             $this->assertStringContainsString('emb_BKG1_mbl.pdf', $e->getMessage());
@@ -194,6 +194,47 @@ class ShipmentDocumentsTest extends TestCase
         $this->expectExceptionMessage('Nenhum contato');
 
         app(SendBlCopies::class)($booking, $this->user);
+    }
+
+    public function test_a_new_file_with_a_used_name_never_replaces_the_old_content(): void
+    {
+        $booking = $this->booking('i');
+        $approved = $this->add($booking, ShipmentDocuments::MASTER_BL, 'mbl.pdf');
+        $original = Storage::disk('tracking_uploads')->get('docs_emb/emb_BKG1_mbl.pdf');
+
+        $second = app(AddShipmentDocument::class)($booking, 14, UploadedFile::fake()->createWithContent('mbl.pdf', 'trocado'), $this->user);
+        // O registro continua dono do nome mesmo sem o arquivo no disco.
+        Storage::disk('tracking_uploads')->delete('docs_emb/emb_BKG1_mbl_2.pdf');
+        $third = $this->add($booking, 14, 'mbl.pdf');
+
+        $this->assertSame(['emb_BKG1_mbl.pdf', 'emb_BKG1_mbl_2.pdf', 'emb_BKG1_mbl_3.pdf'], [$approved->file->name, $second->file->name, $third->file->name]);
+        $this->assertSame($original, Storage::disk('tracking_uploads')->get('docs_emb/emb_BKG1_mbl.pdf'));
+    }
+
+    public function test_a_user_restricted_to_the_other_operation_cannot_add_or_send_documents(): void
+    {
+        $booking = $this->booking('i');
+        $document = $this->add($booking, ShipmentDocuments::MASTER_BL, 'mbl.pdf');
+        DB::table('usuario')->update(['credentials' => 'booking,export']);
+        $this->user->refresh();
+        $this->mails = [];
+
+        foreach ([
+            fn () => $this->add($booking, 14, 'outro.pdf'),
+            fn () => app(SendBlCopies::class)($booking, $this->user),
+            fn () => app(SendPreAdvise::class)($booking, $this->user),
+        ] as $attempt) {
+            try {
+                $attempt();
+                $this->fail('Deveria recusar.');
+            } catch (DomainException $e) {
+                $this->assertSame('Seu usuário não pode alterar documentos desta operação.', $e->getMessage());
+            }
+        }
+
+        $this->assertFalse(ToggleMblApproval::allows($booking, $document, $this->user));
+        $this->assertSame([], $this->mails);
+        $this->assertDatabaseCount('emb_embarque_files', 1);
     }
 
     private function booking(string $operation, array $columns = []): Embarque

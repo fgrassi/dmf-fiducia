@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Storage;
  * saveDocs (legado): guarda o arquivo em uploads/docs_emb como "emb_<reserva>_<nome>" (o nome enviado só perde os caracteres
  * especiais), cria o cmn_files e liga à reserva. Com `$instruction` (ctr_instr = 1) é arquivo da instrução de embarque; sem, é um
  * documento de embarque (que aceita também e-mails salvos).
+ *
+ * Diferença do legado, por segurança: nome já usado ganha um sufixo. O legado sobrescrevia, e o registro antigo (até um MBL
+ * aprovado) passava a apontar para o conteúdo novo.
  */
 class AddInstructionFile
 {
@@ -26,7 +29,8 @@ class AddInstructionFile
         abort_unless(in_array($extension, $instruction ? self::EXTENSIONS : self::DOCUMENT_EXTENSIONS, true), 422, 'Tipo de arquivo não aceito.');
 
         $clean = preg_replace('/[^A-Za-z0-9-._\-]/', '', str_replace(' ', '_', pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)));
-        $name = 'emb_'.preg_replace('/[^A-Za-z0-9-._\-]/', '', str_replace(' ', '_', (string) $booking->booking)).'_'.($clean !== '' ? $clean : 'arquivo').".{$extension}";
+        $base = 'emb_'.preg_replace('/[^A-Za-z0-9-._\-]/', '', str_replace(' ', '_', (string) $booking->booking)).'_'.($clean !== '' ? $clean : 'arquivo');
+        $name = $this->freeName($base, $extension);
 
         Storage::disk('tracking_uploads')->putFileAs('docs_emb', $file, $name);
 
@@ -42,5 +46,18 @@ class AddInstructionFile
                 'ctr_instr' => $instruction ? 1 : null,
             ]))->save();
         });
+    }
+
+    /** Confere o disco e o cadastro: um registro cujo arquivo sumiu também não pode ganhar outro conteúdo. */
+    private function freeName(string $base, string $extension): string
+    {
+        $taken = fn (string $name) => Storage::disk('tracking_uploads')->exists("docs_emb/{$name}") || CmnFile::query()->where('name', $name)->exists();
+        $name = "{$base}.{$extension}";
+
+        for ($copy = 2; $taken($name); $copy++) {
+            $name = "{$base}_{$copy}.{$extension}";
+        }
+
+        return $name;
     }
 }

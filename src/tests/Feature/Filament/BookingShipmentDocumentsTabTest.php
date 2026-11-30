@@ -70,6 +70,15 @@ class BookingShipmentDocumentsTabTest extends TestCase
         $this->assertFalse(ShipmentDocumentsRelationManager::canViewForRecord($this->booking(['tipo_embarque' => 's']), ViewEmbarque::class));
     }
 
+    public function test_the_other_operation_only_reads_the_tab(): void
+    {
+        $this->actingAs($this->user('booking,export'));
+
+        Livewire::test(ShipmentDocumentsRelationManager::class, ['ownerRecord' => $this->booking(), 'pageClass' => ViewEmbarque::class])
+            ->assertTableActionHidden('adicionar')
+            ->assertTableActionHidden('enviarBls');
+    }
+
     private function user(string $credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => uniqid(), 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));

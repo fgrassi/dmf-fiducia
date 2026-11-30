@@ -16,6 +16,8 @@ class AddShipmentDocument
 
     public function __invoke(Embarque $booking, int $typeId, UploadedFile $file, User $user): EmbEmbarqueFile
     {
+        ShipmentDocuments::authorize($booking, $user);
+
         $document = ($this->store)($booking, $typeId, $file, $user->getKey(), instruction: false);
 
         if ($typeId === ShipmentDocuments::MASTER_BL && $booking->impor_expor === 'i') {

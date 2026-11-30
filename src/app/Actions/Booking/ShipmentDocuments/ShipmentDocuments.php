@@ -4,6 +4,7 @@ namespace App\Actions\Booking\ShipmentDocuments;
 
 use App\Models\Embarque;
 use App\Models\EmbEmbarqueFile;
+use App\Models\User;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -22,6 +23,18 @@ class ShipmentDocuments
 
     /** Aprovação do MBL em cmn_files.status. */
     public const APPROVED = 's';
+
+    /** Gravar e enviar seguem a regra da edição da reserva: usuário de uma operação só não mexe na outra. */
+    public static function allowsChanges(Embarque $booking, User $user): bool
+    {
+        return ! $user->onlyOperation() || $user->onlyOperation() === $booking->impor_expor;
+    }
+
+    /** @throws DomainException */
+    public static function authorize(Embarque $booking, User $user): void
+    {
+        throw_unless(self::allowsChanges($booking, $user), DomainException::class, 'Seu usuário não pode alterar documentos desta operação.');
+    }
 
     /**
      * Na exportação, do House BL só aparece o arquivo mais novo de cada BL da reserva (o que tem o número no nome); os demais tipos

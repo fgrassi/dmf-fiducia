@@ -15,6 +15,7 @@ class ToggleMblApproval
     public static function allows(Embarque $booking, EmbEmbarqueFile $document, User $user): bool
     {
         return $booking->impor_expor === 'i'
+            && ShipmentDocuments::allowsChanges($booking, $user)
             && (int) $document->ref_file_type === ShipmentDocuments::MASTER_BL
             && $user->hasLegacyCredential('import');
     }

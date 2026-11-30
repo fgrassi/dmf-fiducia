@@ -96,6 +96,7 @@ class ShipmentDocumentsRelationManager extends RelationManager
                         'Aprovação do MBL atualizada',
                     )),
                 DeleteAction::make()
+                    ->visible(fn () => $this->canChange())
                     ->modalHeading('Excluir documento?'),
             ]);
     }
@@ -104,6 +105,7 @@ class ShipmentDocumentsRelationManager extends RelationManager
     {
         return Action::make('adicionar')
             ->label('Adicionar documento')
+            ->visible(fn () => $this->canChange())
             ->icon('heroicon-o-paper-clip')
             ->schema([
                 Select::make('type')
@@ -136,7 +138,7 @@ class ShipmentDocumentsRelationManager extends RelationManager
             ->label('Enviar Pré-Aviso')
             ->icon('heroicon-o-paper-airplane')
             ->color('gray')
-            ->visible(fn () => SendPreAdvise::allows($this->booking()))
+            ->visible(fn () => $this->canChange() && SendPreAdvise::allows($this->booking()))
             ->modalHeading('Enviar Pré-Aviso')
             ->modalDescription(function () {
                 $contacts = SendPreAdvise::recipients($this->booking());
@@ -148,7 +150,7 @@ class ShipmentDocumentsRelationManager extends RelationManager
             ->modalSubmitActionLabel('Enviar')
             ->schema([Textarea::make('obs')->label('Observação')->rows(5)->maxLength(2000)])
             ->action(fn (array $data) => $this->run(
-                fn () => app(SendPreAdvise::class)($this->booking(), (string) ($data['obs'] ?? '')),
+                fn () => app(SendPreAdvise::class)($this->booking(), auth()->user(), (string) ($data['obs'] ?? '')),
                 'Pré-aviso enviado',
             ));
     }
@@ -161,7 +163,7 @@ class ShipmentDocumentsRelationManager extends RelationManager
             ->label($label)
             ->icon('heroicon-o-envelope')
             ->color('gray')
-            ->visible(fn () => SendBlCopies::sentAt($this->booking()) === null)
+            ->visible(fn () => $this->canChange() && SendBlCopies::sentAt($this->booking()) === null)
             ->modalHeading($label)
             ->modalDescription(function () {
                 $contacts = SendBlCopies::recipients($this->booking());
@@ -194,6 +196,11 @@ class ShipmentDocumentsRelationManager extends RelationManager
         }
 
         Notification::make()->title($success)->success()->send();
+    }
+
+    private function canChange(): bool
+    {
+        return ShipmentDocuments::allowsChanges($this->booking(), auth()->user());
     }
 
     private function booking(): Embarque

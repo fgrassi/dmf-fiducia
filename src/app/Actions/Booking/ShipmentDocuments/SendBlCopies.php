@@ -67,6 +67,7 @@ class SendBlCopies
         $export = $booking->impor_expor === 'e';
         $air = $booking->tipo_embarque === 'a';
 
+        ShipmentDocuments::authorize($booking, $user);
         throw_if(self::sentAt($booking) !== null, DomainException::class, 'Os documentos desta reserva já foram enviados.');
         $contacts = self::recipients($booking);
         throw_if($contacts === [], DomainException::class, 'Nenhum contato para receber os documentos foi encontrado. Gentileza revisar os contatos do Despachante.');

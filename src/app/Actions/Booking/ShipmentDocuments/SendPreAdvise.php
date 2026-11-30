@@ -6,6 +6,7 @@ use App\Actions\Notices\SendNoticeMail;
 use App\Models\Embarque;
 use App\Models\EmbEmbarqueFile;
 use App\Models\Porto;
+use App\Models\User;
 use DomainException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -58,8 +59,9 @@ class SendPreAdvise
     }
 
     /** @throws DomainException regra @throws RuntimeException o e-mail não saiu */
-    public function __invoke(Embarque $booking, string $notes = ''): void
+    public function __invoke(Embarque $booking, User $user, string $notes = ''): void
     {
+        ShipmentDocuments::authorize($booking, $user);
         throw_unless(self::allows($booking), DomainException::class, 'O pré-aviso desta reserva já foi enviado ou ainda não há documentos.');
 
         $files = EmbEmbarqueFile::with('file')
