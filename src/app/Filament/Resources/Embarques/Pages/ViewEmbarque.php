@@ -17,6 +17,8 @@ use App\Actions\Booking\Quotation\LinkQuotation;
 use App\Actions\Booking\Quotation\UnlinkExportQuotation;
 use App\Actions\Booking\ReleaseShipment;
 use App\Actions\Booking\ShippingInstruction\ShippingInstructionPdf;
+use App\Actions\Booking\Tracking\SendBookingMade;
+use App\Actions\Booking\Tracking\SendDeadlineUpdate;
 use App\Actions\Booking\UpdateEtd;
 use App\Actions\Seguro\AllowInsuranceCharge;
 use App\Actions\Seguro\LinkInsuranceQuotation;
@@ -24,6 +26,7 @@ use App\Filament\Resources\Embarques\EmbarqueResource;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueForm;
 use App\Models\Embarque;
 use Carbon\Carbon;
+use Closure;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -109,6 +112,13 @@ class ViewEmbarque extends ViewRecord
                 ->icon(Heroicon::OutlinedDocumentText)
                 ->button(),
             ActionGroup::make([
+                $this->bookingMadeAction(),
+                $this->deadlineUpdateAction(),
+            ])
+                ->label('E-mails')
+                ->icon(Heroicon::OutlinedEnvelope)
+                ->button(),
+            ActionGroup::make([
                 $this->statusAction('reativar', 'Reativar reserva', ChangeStatus::OPEN, Heroicon::OutlinedPlayCircle)
                     ->visible(fn (Embarque $record) => $record->finalizado === ChangeStatus::SUSPENDED),
                 $this->statusAction('suspender', 'Suspender reserva', ChangeStatus::SUSPENDED, Heroicon::OutlinedPauseCircle)
@@ -129,6 +139,68 @@ class ViewEmbarque extends ViewRecord
                 ->icon(Heroicon::OutlinedCog6Tooth)
                 ->button(),
         ];
+    }
+
+    /** enviaBookingMade (legado): "Booking Made" na exportação, "Enviar Programação" na importação. */
+    private function bookingMadeAction(): Action
+    {
+        $label = fn (Embarque $record) => $record->impor_expor === 'e' ? 'Booking Made' : 'Enviar programação';
+
+        return Action::make('bookingMade')
+            ->label($label)
+            ->icon(Heroicon::OutlinedPaperAirplane)
+            ->visible(fn (Embarque $record) => SendBookingMade::allows($record, auth()->user()))
+            ->requiresConfirmation()
+            ->modalHeading($label)
+            ->modalDescription(function (Embarque $record) {
+                $missing = app(SendBookingMade::class)->missing($record);
+
+                return $missing === []
+                    ? $this->recipientsDescription(app(SendBookingMade::class)->recipients($record))
+                    : 'É necessário informar na reserva: '.implode(', ', $missing).'.';
+            })
+            ->modalSubmitActionLabel('Enviar')
+            ->action(fn (Embarque $record) => $this->sendMessage(fn () => app(SendBookingMade::class)($record, auth()->user()), $record));
+    }
+
+    /** enviaDeadlineUpdate (legado): só na exportação marítima. */
+    private function deadlineUpdateAction(): Action
+    {
+        return Action::make('deadlineUpdate')
+            ->label('Deadline Update')
+            ->icon(Heroicon::OutlinedClock)
+            ->visible(fn (Embarque $record) => SendDeadlineUpdate::allows($record, auth()->user()))
+            ->requiresConfirmation()
+            ->modalHeading('Enviar Deadline Update')
+            ->modalDescription(fn (Embarque $record) => $this->recipientsDescription(app(SendDeadlineUpdate::class)->recipients($record)).' Com cópia ao draft e à exportação.')
+            ->modalSubmitActionLabel('Enviar')
+            ->action(fn (Embarque $record) => $this->sendMessage(fn () => app(SendDeadlineUpdate::class)($record, auth()->user()), $record));
+    }
+
+    /** @param  list<string>  $emails */
+    private function recipientsDescription(array $emails): string
+    {
+        return $emails === []
+            ? 'Nenhum contato com e-mail válido para receber.'
+            : 'A mensagem vai para o rastreamento e para: '.implode(', ', $emails).'.';
+    }
+
+    /** @param  Closure(): bool  $send */
+    private function sendMessage(Closure $send, Embarque $booking): void
+    {
+        try {
+            $sent = $send();
+        } catch (DomainException $e) {
+            Notification::make()->title($e->getMessage())->danger()->persistent()->send();
+
+            return;
+        }
+
+        $sent
+            ? Notification::make()->title('Rastreamento gravado e enviado.')->success()->send()
+            : Notification::make()->title('A mensagem foi gravada no rastreamento, mas o envio falhou para algum contato.')->warning()->persistent()->send();
+
+        $this->redirect(EmbarqueResource::getUrl('view', ['record' => $booking]));
     }
 
     /** booking/downloadPdf (legado): "Confirmação Reserva", como confirmação ou como alteração. */

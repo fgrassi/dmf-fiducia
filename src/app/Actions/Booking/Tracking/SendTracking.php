@@ -37,11 +37,12 @@ class SendTracking
     /**
      * @param  list<string>  $extraAttachments  caminhos no disco `tracking_uploads`, além dos avisos de NOR e divergência
      * @param  list<string>  $cc  cópia de todas as mensagens
+     * @param  list<array{nome: ?string, email: ?string, tipo: string}>|null  $recipients  no lugar dos contatos do rastreamento
      * @return bool false se não havia contato ou algum envio falhou
      */
-    public function __invoke(Embarque $booking, Transborda $tracking, int $userId, array $extraAttachments = [], array $cc = []): bool
+    public function __invoke(Embarque $booking, Transborda $tracking, int $userId, array $extraAttachments = [], array $cc = [], ?array $recipients = null): bool
     {
-        $contacts = collect(($this->recipients)($booking))
+        $contacts = collect($recipients ?? ($this->recipients)($booking))
             ->map(fn (array $contact) => ['email' => trim((string) $contact['email'])] + $contact)
             ->filter(fn (array $contact) => filter_var($contact['email'], FILTER_VALIDATE_EMAIL));
 
