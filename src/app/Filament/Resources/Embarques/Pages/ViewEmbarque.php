@@ -12,7 +12,9 @@ use App\Actions\Booking\Documents\ExpenseStatement;
 use App\Actions\Booking\Documents\ExpenseStatementPdf;
 use App\Actions\Booking\DuplicateBooking;
 use App\Actions\Booking\ExportQuotationReferences;
+use App\Actions\Booking\Favorites;
 use App\Actions\Booking\ImportQuotationCosts;
+use App\Actions\Booking\MarkPriority;
 use App\Actions\Booking\Quotation\LinkQuotation;
 use App\Actions\Booking\Quotation\UnlinkExportQuotation;
 use App\Actions\Booking\ReleaseShipment;
@@ -85,9 +87,15 @@ class ViewEmbarque extends ViewRecord
         ]);
     }
 
+    public function getSubheading(): ?string
+    {
+        return (int) $this->getRecord()->flag_prioritario === 1 ? 'Embarque prioritário' : null;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            $this->favoriteAction(),
             EditAction::make()
                 ->label('Editar')
                 ->icon(Heroicon::OutlinedPencilSquare),
@@ -127,6 +135,7 @@ class ViewEmbarque extends ViewRecord
                     ->color('danger')
                     ->visible(fn (Embarque $record) => $record->finalizado !== ChangeStatus::CANCELLED),
                 $this->etdAction(),
+                $this->priorityAction(),
                 $this->quotationAction(),
                 $this->unlinkQuotationAction(),
                 $this->releaseAction(),
@@ -139,6 +148,47 @@ class ViewEmbarque extends ViewRecord
                 ->icon(Heroicon::OutlinedCog6Tooth)
                 ->button(),
         ];
+    }
+
+    /** A estrela da reserva (booking/_favorito do legado): favorita para quem clicou. */
+    private function favoriteAction(): Action
+    {
+        $favorite = fn (Embarque $record) => app(Favorites::class)->has($record, auth()->user());
+
+        return Action::make('favorito')
+            ->label(fn (Embarque $record) => $favorite($record) ? 'Remover dos favoritos' : 'Adicionar aos favoritos')
+            ->icon(fn (Embarque $record) => $favorite($record) ? Heroicon::Star : Heroicon::OutlinedStar)
+            ->color(fn (Embarque $record) => $favorite($record) ? 'warning' : 'gray')
+            ->iconButton()
+            ->tooltip(fn (Embarque $record) => $favorite($record) ? 'Remover dos favoritos' : 'Adicionar aos favoritos')
+            ->action(function (Embarque $record) use ($favorite) {
+                $remove = $favorite($record);
+                $remove ? app(Favorites::class)->remove($record, auth()->user()) : app(Favorites::class)->add($record, auth()->user());
+
+                Notification::make()->title($remove ? 'Removido dos favoritos' : 'Adicionado aos favoritos')->success()->send();
+            });
+    }
+
+    /** common/addPrioritario (legado): só a importação, e sem volta. */
+    private function priorityAction(): Action
+    {
+        return Action::make('definirPrioritario')
+            ->label('Definir como prioritário')
+            ->icon(Heroicon::OutlinedFlag)
+            ->visible(fn (Embarque $record) => MarkPriority::allows($record, auth()->user()))
+            ->requiresConfirmation()
+            ->modalDescription('Tem certeza que deseja definir esse embarque como prioritário? Não há como desfazer.')
+            ->action(function (Embarque $record) {
+                try {
+                    app(MarkPriority::class)($record, auth()->user());
+                } catch (DomainException $e) {
+                    return Notification::make()->title($e->getMessage())->danger()->send();
+                }
+
+                Notification::make()->title('Embarque definido como prioritário')->success()->send();
+
+                $this->redirect(EmbarqueResource::getUrl('view', ['record' => $record]));
+            });
     }
 
     /** enviaBookingMade (legado): "Booking Made" na exportação, "Enviar Programação" na importação. */

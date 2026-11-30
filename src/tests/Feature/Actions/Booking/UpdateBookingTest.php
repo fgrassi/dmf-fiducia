@@ -153,6 +153,18 @@ class UpdateBookingTest extends TestCase
         ];
     }
 
+    public function test_only_a_change_of_an_existing_desired_arrival_is_recorded(): void
+    {
+        $booking = $this->booking();
+
+        $this->update($booking, ['chegada_desejada' => '2026-12-10']);
+        $this->assertDatabaseMissing('rastreamento', ['assunto' => 'Modificação do ETA Desejado']);
+
+        $this->update($booking->fresh(), ['chegada_desejada' => '2026-12-18']);
+
+        $this->assertDatabaseHas('rastreamento', ['assunto' => 'Modificação do ETA Desejado', 'historico' => 'O ETA Desejado foi alterado de 10/12/2026 para 18/12/2026']);
+    }
+
     public function test_the_etd_is_locked_after_the_departure_confirmation(): void
     {
         $booking = $this->booking(['saida_prevista' => '2026-12-01']);

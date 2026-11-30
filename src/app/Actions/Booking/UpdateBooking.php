@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -134,6 +135,7 @@ class UpdateBooking
             $this->saveContacts($booking, $before, $data);
             array_key_exists('goods', $data) && $this->saveGoods($booking, $data['goods'] ?? []);
             $this->log->track($booking->getKey(), 'Atualizado: Reserva', ($this->snapshot)($booking), $userId, 'u');
+            $this->trackDesiredArrival($booking, $before, $userId);
 
             if ($changesValidity) {
                 $this->justifyValidity($booking, $data['justificativa_validade'], $data['arquivo_validade'] ?? null, $userId);
@@ -424,6 +426,26 @@ class UpdateBooking
         $stored->forceFill(['uid' => sha1((string) $stored->getKey()), 'subject' => 'Negociação Validade Frete'])->save();
 
         (new EmbEmbarqueFile)->forceFill(['ref_embarque' => $booking->getKey(), 'ref_file' => $stored->getKey(), 'ref_file_type' => self::VALIDITY_FILE_TYPE])->save();
+    }
+
+    /** booking/editEtaDesejado (legado): registra a troca de um ETA desejado já informado; o primeiro preenchimento, não. */
+    private function trackDesiredArrival(Embarque $booking, Embarque $before, int $userId): void
+    {
+        $old = self::day($before->chegada_desejada);
+        $new = self::day($booking->chegada_desejada);
+
+        if ($old === '' || $old === $new) {
+            return;
+        }
+
+        $format = fn (string $day) => $day === '' ? '' : Carbon::parse($day)->format('d/m/Y');
+
+        $this->log->track(
+            $booking->getKey(),
+            'Modificação do ETA Desejado',
+            "O ETA Desejado foi alterado de {$format($old)} para {$format($new)}",
+            $userId,
+        );
     }
 
     /** enviaEmailTrocaEtd e enviaEmailTrocaNavio (legado): com seguro cobrado, a apólice precisa acompanhar. */
