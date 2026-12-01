@@ -11,7 +11,7 @@ use TCPDF;
 /**
  * Cobranca::geraRecibo (legado), só o desenho: recibo de pagamento com arte de fundo, assinatura e rodapé.
  * Com $itemIds/$totalOverride é o recibo de um grupo de NFS-e; $includeExtras põe IOF, juros e multa neste recibo.
- * Com $boleto é o "Recibo do Boleto" (Cobranca::geraReciboBoleto): sem vencimento, despesas sem "Serviço/Reembolso de",
+ * Com $boleto é o "Recibo do Boleto" (Cobranca::geraReciboBoleto): sem vencimento, despesas sem "Serviço de",
  * colunas de 21mm, fecho "Valores recebidos através do pagamento de Boleto Bancário." e sem "VÁLIDO SEM ASSINATURA".
  */
 class ReceiptPdf
@@ -208,7 +208,7 @@ class ReceiptPdf
 
         foreach ($items as $item) {
             $raw = $item['raw'];
-            $text = $raw['value'] > 0 && ! $boleto ? ($raw['service'] ? 'Serviço de ' : 'Reembolso de ').$item['expense'] : $item['expense'];
+            $text = $raw['value'] > 0 && $raw['service'] && ! $boleto ? 'Serviço de '.$item['expense'] : $item['expense'];
             $pdf->setTextColor(0, 0, 0);
             $pdf->SetFont('Helvetica', '', self::FS);
             $h = $this->height($pdf, 81, $text);

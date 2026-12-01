@@ -131,7 +131,7 @@ class DebitNote
 
         foreach ($this->details->items($charge) as $item) {
             $raw = $item['raw'];
-            $label = $raw['value'] > 0 ? ($raw['service'] ? 'Serviço de ' : 'Reembolso de ').$item['expense'] : $item['expense'];
+            $label = $raw['value'] > 0 && $raw['service'] ? 'Serviço de '.$item['expense'] : $item['expense'];
 
             $sheet->fromArray([$label, $raw['rate'], $raw['unit'], $raw['index']], null, 'A'.++$x);
             $sheet->getStyle("A{$x}")->getAlignment()->setWrapText(true);

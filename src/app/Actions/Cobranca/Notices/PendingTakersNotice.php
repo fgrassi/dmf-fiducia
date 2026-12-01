@@ -9,7 +9,7 @@ use App\Enums\Notice;
 use App\Filament\Pages\TakerCheck;
 
 /**
- * cron/avisoPendenciaTomador (legado): avisa o TI dos tomadores com pendência de cadastro nos BLs dos próximos 5 dias
+ * cron/avisoPendenciaTomador (legado): avisa o chamado dos tomadores com pendência de cadastro nos BLs dos próximos 5 dias
  * (saída prevista na exportação, chegada prevista na importação), com o link da tela para corrigir.
  */
 class PendingTakersNotice

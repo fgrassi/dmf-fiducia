@@ -214,7 +214,7 @@ class DeclarationPdf
 
         foreach ($this->details->items($charge) as $item) {
             $raw = $item['raw'];
-            $text = $raw['value'] > 0 ? ($raw['service'] ? 'Serviço de ' : 'Reembolso de ').$item['expense'] : $item['expense'];
+            $text = $raw['value'] > 0 && $raw['service'] ? 'Serviço de '.$item['expense'] : $item['expense'];
             $h = $this->height($pdf, 81, $text);
 
             $pdf->SetFont('Helvetica', '', self::FS);

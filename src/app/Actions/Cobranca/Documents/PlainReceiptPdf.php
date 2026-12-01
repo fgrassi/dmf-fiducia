@@ -189,7 +189,7 @@ class PlainReceiptPdf
 
         foreach (collect($this->details->items($charge))->sortBy(fn ($i) => $i['raw']['name'], SORT_NATURAL | SORT_FLAG_CASE) as $item) {
             $raw = $item['raw'];
-            $text = $raw['value'] > 0 ? ($raw['service'] ? 'Serviço de ' : 'Reembolso de ').$item['expense'] : $item['expense'];
+            $text = $raw['value'] > 0 && $raw['service'] ? 'Serviço de '.$item['expense'] : $item['expense'];
             $h = $this->height($pdf, 81, $text);
 
             $pdf->setTextColor(0, 0, 0);

@@ -4,6 +4,7 @@ namespace Tests\Feature\Actions\Cobranca\Documents;
 
 use App\Actions\Cobranca\Documents\DebitNote;
 use App\Models\FinCharges;
+use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\Concerns\BuildsCharges;
 use Tests\Concerns\LegacySchema;
@@ -44,5 +45,19 @@ class DebitNoteTest extends TestCase
         $this->item($charge, 100.0);
 
         $this->assertNotContains('Despesas Financeiras/IOF', $this->labels($charge->fresh()));
+    }
+
+    public function test_only_the_dmf_services_get_a_prefix(): void
+    {
+        $this->usdRate();
+        $charge = $this->charge();
+        $this->item($charge, 100.0, expense: 500);
+        $this->item($charge, 100.0, expense: 501);
+        DB::table('fin_expenses_values')->where('ref_expense', 501)->update(['ref_due_to' => 7]);
+
+        $labels = $this->labels($charge->fresh());
+
+        $this->assertContains('TAXA 500/', $labels);
+        $this->assertContains('Serviço de TAXA 501/', $labels);
     }
 }

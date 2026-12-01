@@ -11,7 +11,7 @@ class PendingTakersNoticeTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_emails_it_the_takers_with_pending_registry_in_the_next_five_days(): void
+    public function test_emails_the_ticket_inbox_the_takers_with_pending_registry_in_the_next_five_days(): void
     {
         $this->travelTo('2026-11-02 08:00:00');
         $this->booking('2026-11-07');
@@ -21,6 +21,7 @@ class PendingTakersNoticeTest extends TestCase
 
         $this->assertSame(1, $listed);
         $this->assertSame(['DMF Logistics: tomadores com pendência de cadastro - 02/11/2026'], $this->sentSubjects()->all());
+        $this->assertSame(['chamado@dmflog.com.br'], $this->sentRecipients());
     }
 
     public function test_sends_nothing_when_no_taker_is_pending(): void

@@ -68,7 +68,7 @@ enum Notice: string
             self::HapagPending => ['label' => 'Exportações Hapag pendentes de cobrança', ...$daily, 'to' => [self::FINANCE, self::IT], 'cc' => []],
             self::OpenChargesReport => ['label' => 'Relatório interno das cobranças em aberto', ...$daily, 'to' => [self::BILLING, 'chamado@dmflog.com.br'], 'cc' => []],
             self::ReleaseList => ['label' => 'Reservas autorizadas para liberação de BL', 'weekdays' => self::EVERY_DAY, 'time' => '18:00', 'to' => [self::FINANCE, 'diego@dmflog.com.br', 'docexp@dmflog.com.br'], 'cc' => [self::IT]],
-            self::PendingTakers => ['label' => 'Tomadores com pendência de cadastro', 'weekdays' => [1, 2, 3, 4, 5], 'time' => '08:00', 'to' => [self::IT], 'cc' => []],
+            self::PendingTakers => ['label' => 'Tomadores com pendência de cadastro', 'weekdays' => [1, 2, 3, 4, 5], 'time' => '08:00', 'to' => ['chamado@dmflog.com.br'], 'cc' => []],
             self::ExpenseDue => ['label' => 'Vencimento de despesas em 3 dias', ...$daily, 'to' => [self::FINANCE, self::IT], 'cc' => []],
             self::ExpenseReviewImport => ['label' => 'Revisão das despesas lançadas hoje (importação)', 'weekdays' => self::EVERY_DAY, 'time' => '18:00', 'to' => [self::BILLING, 'imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br'], 'cc' => []],
             self::ExpenseReviewExport => ['label' => 'Revisão das despesas lançadas hoje (exportação)', 'weekdays' => self::EVERY_DAY, 'time' => '18:00', 'to' => [self::BILLING, 'douglas@dmflog.com.br'], 'cc' => []],

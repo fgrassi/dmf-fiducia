@@ -63,7 +63,7 @@ $notices = [
     ['cobranca:aviso-hapag', HapagPendingNotice::class, 'Avisa o financeiro das exportações Hapag pendentes de cobrança (avisoCobrancaHapag)'],
     ['cobranca:relatorio-aberta', OpenChargesReport::class, 'Relatório interno das cobranças em aberto há 7 dias ou mais (relatorioCobrancaAberta)'],
     ['cobranca:relacao-liberacao', ReleaseList::class, 'Relação de reservas autorizadas para liberação de BL (relacaoCobrancaReservaExpo)'],
-    ['cobranca:aviso-pendencia-tomador', PendingTakersNotice::class, 'Avisa o TI dos tomadores com pendência de cadastro nos próximos 5 dias (avisoPendenciaTomador)'],
+    ['cobranca:aviso-pendencia-tomador', PendingTakersNotice::class, 'Avisa o chamado dos tomadores com pendência de cadastro nos próximos 5 dias (avisoPendenciaTomador)'],
     ['cobranca:aviso-vencimento-despesa', ExpenseDueNotice::class, 'Lembrete dos vencimentos de despesas em 3 dias (avisoVencimentoDespesa)'],
     ['despesas:aviso-revisao-importacao', ExpenseReviewNotice::class, 'Despesas de importação lançadas hoje com venda abaixo da compra ou sem cotação (verificaDespesas)', 'imports'],
     ['despesas:aviso-revisao-exportacao', ExpenseReviewNotice::class, 'Despesas de exportação lançadas hoje com venda abaixo da compra ou sem cotação (verificaDespesas)', 'exports'],
