@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Actions\CotacaoImpo\FreightSpread;
 use App\Filament\Resources\CotacoesImpo\CotacaoImpoResource;
 use App\Filament\Resources\CotacoesImpo\Pages\EditCotacaoImpo;
 use App\Filament\Resources\CotacoesImpo\Pages\ViewCotacaoImpo;
@@ -122,6 +123,41 @@ class CotacaoImpoEditTest extends TestCase
 
         $this->expenses()->callAction(TestAction::make('delete')->table($item));
         $this->assertDatabaseCount('cotacao_impo_item', 0);
+    }
+
+    public function test_flags_the_expense_that_differs_from_the_matrix_and_clears_it_after_the_change(): void
+    {
+        $expense = $this->expense('Handling');
+        $this->personMatrix($this->record->pessoa_id, $expense, ['expense_value' => 500]);
+        $item = $this->item(['despesa_id' => $expense, 'valor_compra' => 100, 'valor_venda' => 105, 'moeda_venda_id' => self::USD]);
+
+        $this->expenses()
+            ->assertTableColumnStateSet('matriz_client', true, $item)
+            ->assertTableColumnStateSet('matriz_carrier', false, $item)
+            ->assertActionVisible(TestAction::make('diferencaMatrizes')->table($item))
+            ->mountAction(TestAction::make('diferencaMatrizes')->table($item))
+            ->assertMountedActionModalSee('Matriz Cliente: USD 500,00');
+
+        $this->expenses()
+            ->callAction(TestAction::make('edit')->table($item), ['valor_venda' => 500, 'profit' => null])
+            ->assertActionHidden(TestAction::make('diferencaMatrizes')->table($item));
+    }
+
+    public function test_shows_the_freight_spread_warning_below_the_expenses(): void
+    {
+        $this->item();
+
+        $this->expenses()->assertDontSee('Diferença de Spread');
+
+        $this->mock(FreightSpread::class)->shouldReceive('__invoke')->andReturn([[
+            'currency' => 'Dólar (USD)', 'cost' => 2700.0, 'carrier_rate' => 6.21, 'sale' => 3300.0,
+            'client_rate' => 5.6925, 'difference' => -0.5175, 'difference_brl' => -1397.25,
+        ]]);
+
+        $this->expenses()
+            ->assertSee('Diferença de Spread')
+            ->assertSee('6,2100')
+            ->assertSee('R$ -1.397,25');
     }
 
     private function expenses(): Testable

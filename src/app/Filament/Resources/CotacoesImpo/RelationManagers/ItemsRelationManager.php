@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CotacoesImpo\RelationManagers;
 
 use App\Actions\CotacaoImpo\ImportMatrixValues;
+use App\Actions\CotacaoImpo\ItemChecks;
 use App\Actions\CotacaoImpo\SaveItem;
 use App\Actions\CotacaoImpo\SellAtCost;
 use App\Models\CmnCurrency;
@@ -18,19 +19,25 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
 
 /**
  * cotacaoImpo/loadDespesas, despesas, saveItem, custo e remove (legado): as despesas da cotação, na ordem do legado (origem,
- * equipamento e nome da despesa), com o cadastro, a edição, o "Vender Custo" e a remoção.
+ * equipamento e nome da despesa), com o cadastro, a edição, o "Vender Custo" e a remoção, os avisos de conferência de cada linha
+ * (ver ItemChecks) e o de spread do frete abaixo da lista.
  */
 class ItemsRelationManager extends RelationManager
 {
@@ -43,9 +50,30 @@ class ItemsRelationManager extends RelationManager
 
     private const CONTAINER_UNIT = 2;
 
+    /** @var ?array<int, array{low_margin: bool, carrier: bool, broker: bool, client: bool, difference: ?string}> */
+    protected ?array $checks = null;
+
     public function isReadOnly(): bool
     {
         return false;
+    }
+
+    /** Os avisos são recalculados a cada desenho da tela, já com o que a ação da requisição gravou. */
+    public function rendering(): void
+    {
+        $this->checks = null;
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                $this->getTabsContentComponent(),
+                RenderHook::make(PanelsRenderHook::RESOURCE_RELATION_MANAGER_BEFORE),
+                EmbeddedTable::make(),
+                RenderHook::make(PanelsRenderHook::RESOURCE_RELATION_MANAGER_AFTER),
+                View::make('filament.cotacoes-impo.freight-spread'),
+            ]);
     }
 
     public function form(Schema $schema): Schema
@@ -134,12 +162,15 @@ class ItemsRelationManager extends RelationManager
                 TextColumn::make('despesa')
                     ->label('Despesa')
                     ->state(fn (CotacaoImpoItem $record) => $record->expense?->label)
+                    ->color(fn (CotacaoImpoItem $record) => $this->check($record, 'low_margin') ? 'danger' : null)
+                    ->tooltip(fn (CotacaoImpoItem $record) => $this->check($record, 'low_margin') ? 'Margem abaixo de 10%' : null)
                     ->wrap(),
                 TextColumn::make('equipment.nome')
                     ->label('Equipamento'),
                 self::money('valor_compra', 'Custo', 'purchaseCurrency'),
                 self::money('compra_minimo', 'Custo Mín.', 'purchaseCurrency'),
-                self::money('valor_venda', 'Venda', 'saleCurrency'),
+                self::money('valor_venda', 'Venda', 'saleCurrency')
+                    ->color(fn (CotacaoImpoItem $record) => $this->check($record, 'low_margin') ? 'danger' : null),
                 self::money('venda_minimo', 'Venda Mín.', 'saleCurrency'),
                 TextColumn::make('tipo_cobranca')
                     ->label('Cobrança')
@@ -153,6 +184,9 @@ class ItemsRelationManager extends RelationManager
                 TextColumn::make('iof')
                     ->label('IOF')
                     ->state(fn (CotacaoImpoItem $record) => $record->iof ? 'SIM' : 'NÃO'),
+                $this->matrixMark('carrier', 'A', 'Matriz Armador'),
+                $this->matrixMark('broker', 'D', 'Matriz Despachante'),
+                $this->matrixMark('client', 'C', 'Matriz Cliente'),
             ])
             ->headerActions([
                 CreateAction::make()
@@ -162,6 +196,16 @@ class ItemsRelationManager extends RelationManager
                     ->using(fn (array $data, CreateAction $action) => $this->save(null, $data, $action)),
             ])
             ->recordActions([
+                Action::make('diferencaMatrizes')
+                    ->label('Diferença de valores nas matrizes')
+                    ->iconButton()
+                    ->icon('heroicon-o-exclamation-triangle')
+                    ->color('warning')
+                    ->visible(fn (CotacaoImpoItem $record) => $this->check($record, 'difference') !== null)
+                    ->modalHeading('Diferença de Valores nas Matrizes')
+                    ->modalDescription(fn (CotacaoImpoItem $record) => new HtmlString(nl2br(e($this->check($record, 'difference')))))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Fechar'),
                 Action::make('venderCusto')
                     ->label('Vender custo')
                     ->icon('heroicon-o-arrow-path')
@@ -176,6 +220,23 @@ class ItemsRelationManager extends RelationManager
                     ->label('Remover')
                     ->modalHeading('Remover a despesa selecionada?'),
             ]);
+    }
+
+    private function check(CotacaoImpoItem $item, string $warning): bool|string|null
+    {
+        $this->checks ??= app(ItemChecks::class)($this->getOwnerRecord()->fresh());
+
+        return $this->checks[$item->getKey()][$warning] ?? null;
+    }
+
+    private function matrixMark(string $matrix, string $label, string $title): IconColumn
+    {
+        return IconColumn::make("matriz_{$matrix}")
+            ->label($label)
+            ->headerTooltip($title)
+            ->state(fn (CotacaoImpoItem $record) => (bool) $this->check($record, $matrix))
+            ->boolean()
+            ->falseIcon(null);
     }
 
     /** @param  array<string, mixed>  $data */
