@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CotacoesImpo\Tables;
 
 use App\Models\CotacaoImpo;
 use App\Models\CotacaoImpoItem;
+use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -85,6 +86,7 @@ class CotacoesImpoTable
             ])
             ->recordActions([
                 ViewAction::make(),
+                EditAction::make(),
             ]);
     }
 

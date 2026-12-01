@@ -23,10 +23,10 @@ class SaveExpense
 
     private const REAL = 1;
 
-    private const OCEAN_FREIGHT = [1, 41, 200, 437];
+    public const OCEAN_FREIGHT = [1, 41, 200, 437];
 
     /** Capatazia, THC e BL fee: na importação saem em reais. */
-    private const FEES_IN_REAIS = [18, 43, 436, 463, 708, 879, 12, 36, 82, 194, 202, 241, 639, 993, 11, 951, 959];
+    public const FEES_IN_REAIS = [18, 43, 436, 463, 708, 879, 12, 36, 82, 194, 202, 241, 639, 993, 11, 951, 959];
 
     /** Arbitrary Fee => fretes a que se vincula (verificaAF). */
     private const ARBITRARY_FEES = [33 => [1], 419 => [41, 73], 356 => [200], 387 => [273]];

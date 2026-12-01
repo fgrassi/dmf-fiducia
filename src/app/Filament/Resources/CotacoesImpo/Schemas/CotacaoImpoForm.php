@@ -6,10 +6,14 @@ use App\Actions\CotacaoImpo\QuotationWarnings;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueForm;
 use App\Filament\Support\ReportFields;
 use App\Models\Armador;
+use App\Models\CotacaoImpo;
 use App\Models\Pessoa;
 use App\Models\Porto;
 use App\Models\TipoContainer;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -22,7 +26,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
-/** cotacaoImpo/index (legado): o formulário de criação, com as listas e os avisos da tela do legado. */
+/** cotacaoImpo/index e show (legado): o formulário de criação e de edição, com as listas e os avisos das telas do legado. */
 class CotacaoImpoForm
 {
     private const YES_NO = ['s' => 'SIM', 'n' => 'NÃO'];
@@ -49,8 +53,9 @@ class CotacaoImpoForm
                         Textarea::make('ctt_agente')
                             ->label('Contato do Agente')
                             ->helperText('Esse cliente exige que o contato do agente seja informado.')
-                            ->visible(fn (Get $get) => self::requiresAgentContact($get('pessoa_id')))
-                            ->required()
+                            // Na edição o contato já gravado continua visível, mesmo que o cadastro não exija mais.
+                            ->visible(fn (Get $get, ?CotacaoImpo $record) => self::requiresAgentContact($get('pessoa_id')) || filled($record?->ctt_agente))
+                            ->required(fn (Get $get) => self::requiresAgentContact($get('pessoa_id')))
                             ->maxLength(255)
                             ->columnSpan(2),
                     ]),
@@ -88,6 +93,7 @@ class CotacaoImpoForm
                     ->schema([
                         Select::make('equipamentos')
                             ->label('Equipamentos')
+                            ->visibleOn('create')
                             ->multiple()
                             ->required()
                             ->options(fn () => TipoContainer::query()->where('tipo_embarque', 'm')->orderBy('nome')->pluck('nome', 'tipo_container_id')),
@@ -107,12 +113,57 @@ class CotacaoImpoForm
                             ->default('s')
                             ->required()
                             ->selectablePlaceholder(false),
+                        Toggle::make('exibir_cliente')
+                            ->label('Liberar para o cliente')
+                            ->visibleOn('edit'),
                         Textarea::make('observacao')
                             ->label('Observações')
                             ->rows(5)
                             ->maxLength(65000)
                             ->columnSpanFull(),
                     ]),
+                Section::make('Equipamentos')
+                    ->visibleOn('edit')
+                    ->description('Equipamento novo importa os valores das matrizes. Remover um equipamento apaga as despesas dele, e mudar o IMO reimporta a matriz do armador.')
+                    ->schema([
+                        self::equipmentRows(),
+                    ]),
+            ]);
+    }
+
+    private static function equipmentRows(): Repeater
+    {
+        return Repeater::make('equipamentos_linhas')
+            ->hiddenLabel()
+            ->columns(3)
+            ->defaultItems(0)
+            ->reorderable(false)
+            ->addActionLabel('Adicionar equipamento')
+            ->deleteAction(fn (Action $action) => $action
+                ->requiresConfirmation()
+                ->modalHeading('Tem certeza que deseja remover este equipamento?')
+                ->modalDescription('Ao salvar, todas as despesas relacionadas a ele serão removidas.'))
+            ->schema([
+                Hidden::make('salvo'),
+                Select::make('tipo_container_id')
+                    ->label('Tipo de Container')
+                    ->required()
+                    ->distinct()
+                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                    // Trocar o tipo de um equipamento salvo apagaria as despesas dele sem aviso: remove-se e adiciona-se outro.
+                    ->disabled(fn (Get $get) => (bool) $get('salvo'))
+                    ->dehydrated()
+                    ->options(fn (?CotacaoImpo $record) => TipoContainer::query()
+                        ->where('tipo_embarque', 'm')
+                        ->orWhereIn('tipo_container_id', $record?->equipamentos()->pluck('tipo_container_id')->all() ?? [])
+                        ->orderBy('nome')
+                        ->pluck('nome', 'tipo_container_id')),
+                self::integer('quantidade', 'Quantidade')
+                    ->required()
+                    ->default(1),
+                Toggle::make('flag_imo')
+                    ->label('IMO')
+                    ->inline(false),
             ]);
     }
 
@@ -131,10 +182,20 @@ class CotacaoImpoForm
                 ->limit(30)
                 ->pluck('nome', 'pessoa_id'))
             ->getOptionLabelUsing(fn ($value) => Pessoa::query()->whereKey($value)->value('nome'))
-            // O armador permitido e a exigência do contato dependem do cliente.
-            ->afterStateUpdated(function (Set $set) {
-                $set('armador_id', null);
-                $set('ctt_agente', null);
+            // O armador permitido e a exigência do contato dependem do cliente. Na edição, o que continua valendo fica.
+            ->afterStateUpdated(function (Set $set, Get $get, $state, string $operation) {
+                if ($operation === 'create') {
+                    $set('armador_id', null);
+                    $set('ctt_agente', null);
+
+                    return;
+                }
+
+                $allowed = Pessoa::find($state)?->allowedCarrierIds() ?? collect();
+
+                if ($allowed->isNotEmpty() && ! $allowed->contains((int) $get('armador_id'))) {
+                    $set('armador_id', null);
+                }
             })
             ->helperText(fn ($state) => self::lines($state ? app(QuotationWarnings::class)->client((int) $state) : []));
     }
@@ -146,9 +207,11 @@ class CotacaoImpoForm
             ->required()
             ->searchable()
             ->live()
-            ->options(fn () => DB::table('vendedor')
-                ->whereNull('deleted_at')
-                ->whereNotIn('vendedor_id', EmbarqueForm::HIDDEN_SELLERS)
+            // A cotação antiga pode ter um vendedor que já saiu da lista; ele continua nela.
+            ->options(fn (?CotacaoImpo $record) => DB::table('vendedor')
+                ->where(fn (Builder $q) => $q
+                    ->where(fn (Builder $active) => $active->whereNull('deleted_at')->whereNotIn('vendedor_id', EmbarqueForm::HIDDEN_SELLERS))
+                    ->orWhere('vendedor_id', $record?->vendedor_id))
                 ->orderBy('nome')
                 ->pluck('nome', 'vendedor_id'))
             ->helperText(fn ($state, Get $get) => self::lines([$get('pessoa_id') ? app(QuotationWarnings::class)->seller((int) $get('pessoa_id'), $state ? (int) $state : null) : null]));
@@ -163,8 +226,13 @@ class CotacaoImpoForm
             ->searchable()
             ->live()
             ->disabled(fn (Get $get) => ! $get('pessoa_id'))
-            ->options(function (Get $get) {
+            ->options(function (Get $get, ?CotacaoImpo $record) {
                 $allowed = Pessoa::find($get('pessoa_id'))?->allowedCarrierIds() ?? collect();
+
+                // Como no legado, o armador gravado continua valendo enquanto o cliente for o mesmo.
+                if ($allowed->isNotEmpty() && $record && (int) $record->pessoa_id === (int) $get('pessoa_id')) {
+                    $allowed->push((int) $record->armador_id);
+                }
 
                 return Armador::query()
                     ->whereNotNull('nome')

@@ -16,6 +16,17 @@ use Illuminate\Support\Facades\DB;
  */
 class ImportMatrixValues
 {
+    public const CARRIER = 'carrier';
+
+    public const AGENT = 'agent';
+
+    public const BROKER = 'broker';
+
+    public const CLIENT = 'client';
+
+    /** Na ordem em que são aplicadas. */
+    public const SOURCES = [self::CARRIER, self::AGENT, self::BROKER, self::CLIENT];
+
     private const BRL = 1;
 
     /** Matrizes de pessoa e de despachante: despesas de importação ou das duas operações. */
@@ -24,7 +35,8 @@ class ImportMatrixValues
     /** Regra de despesas isenta de IOF. */
     private const IOF_EXEMPT_RULE = 10;
 
-    public function __invoke(CotacaoImpo $quotation, int $equipmentId): void
+    /** @param  list<string>  $sources  quais matrizes reimportar; a ordem de aplicação é sempre a de SOURCES */
+    public function __invoke(CotacaoImpo $quotation, int $equipmentId, array $sources = self::SOURCES): void
     {
         $imo = (bool) DB::table('cotacao_impo_container')
             ->where('cotacao_impo_id', $quotation->getKey())
@@ -32,10 +44,14 @@ class ImportMatrixValues
             ->orderBy('cotacao_impo_container_id')
             ->value('flag_imo');
 
-        $this->carrier($quotation, $equipmentId, $imo);
-        $this->agent($quotation, $equipmentId);
-        $this->broker($quotation, $equipmentId);
-        $this->client($quotation, $equipmentId);
+        foreach (array_intersect(self::SOURCES, $sources) as $source) {
+            match ($source) {
+                self::CARRIER => $this->carrier($quotation, $equipmentId, $imo),
+                self::AGENT => $this->agent($quotation, $equipmentId),
+                self::BROKER => $this->broker($quotation, $equipmentId),
+                self::CLIENT => $this->client($quotation, $equipmentId),
+            };
+        }
     }
 
     /**
@@ -183,7 +199,7 @@ class ImportMatrixValues
     }
 
     /** iofPadraoImportacao: moeda estrangeira (a de venda, senão a de custo) paga IOF, menos BL Fee e as despesas da regra isenta. */
-    private function hasIof(int $expenseId, int $currencyId): bool
+    public function hasIof(int $expenseId, int $currencyId): bool
     {
         return $currencyId !== 0
             && $currencyId !== self::BRL
