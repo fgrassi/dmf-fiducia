@@ -18,7 +18,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
 
-/** cotacaoImpo (legado): cotações de importação marítima. A duplicação segue no legado. */
+/** cotacaoImpo (legado): cotações de importação marítima. */
 class CotacaoImpoResource extends Resource
 {
     protected static ?string $model = CotacaoImpo::class;

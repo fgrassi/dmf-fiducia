@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CotacoesImpo\Pages;
 
+use App\Actions\CotacaoImpo\DuplicateQuotation;
 use App\Actions\CotacaoImpo\GenerateQuotationPdf;
 use App\Filament\Resources\CotacoesImpo\CotacaoImpoResource;
 use Filament\Actions\Action;
@@ -21,8 +22,25 @@ class ViewCotacaoImpo extends ViewRecord
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('gray')
                 ->action(fn () => $this->generatePdf()),
+            Action::make('duplicar')
+                ->label('Duplicar')
+                ->icon('heroicon-o-document-duplicate')
+                ->color('gray')
+                ->action(fn () => $this->duplicate()),
             EditAction::make(),
         ];
+    }
+
+    private function duplicate(): void
+    {
+        $copy = app(DuplicateQuotation::class)($this->getRecord(), auth()->user());
+
+        Notification::make()
+            ->title('Registro duplicado com sucesso!')
+            ->success()
+            ->send();
+
+        $this->redirect(CotacaoImpoResource::getUrl('view', ['record' => $copy]));
     }
 
     /** A página é recarregada porque a geração muda a lista de PDFs e, quando as matrizes mudaram, a aba das despesas. */

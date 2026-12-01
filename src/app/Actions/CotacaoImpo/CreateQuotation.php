@@ -59,7 +59,7 @@ class CreateQuotation
     }
 
     /** getSequencia: iniciais do nome de quem cria (menos as palavras minúsculas, como "da"), a sequência das cotações e o ano. */
-    private function nextReference(User $user): string
+    public function nextReference(User $user): string
     {
         $sequence = (int) DB::table('cotacao_booking')->lockForUpdate()->max('sequencia') + 1;
         DB::table('cotacao_booking')->insert(['sequencia' => $sequence]);
