@@ -25,6 +25,7 @@ class CreateQuotation
     public function __invoke(array $data, User $user): CotacaoExpo
     {
         $this->attributes->requireFields($data);
+        $this->attributes->checkClient($data['pessoa_id']);
         $this->attributes->checkEquipments($data['equipamentos'] ?? []);
 
         // A ordem em que o legado importa: a das opções da lista, por nome.

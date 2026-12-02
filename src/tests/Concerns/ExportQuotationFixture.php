@@ -41,9 +41,9 @@ trait ExportQuotationFixture
         $this->carrierPort = DB::table('cmn_armador_porto')->insertGetId(['ref_armador' => $this->carrier, 'ref_porto' => $this->origin]);
     }
 
-    private function expense(string $name = 'THC'): int
+    private function expense(string $name = 'THC', string $operation = 'e'): int
     {
-        return DB::table('fin_expenses')->insertGetId(['name' => $name, 'ref_currency' => self::BRL, 'ref_unity' => 2, 'operation_type' => 'e']);
+        return DB::table('fin_expenses')->insertGetId(['name' => $name, 'ref_currency' => self::BRL, 'ref_unity' => 2, 'operation_type' => $operation]);
     }
 
     /** @param  array<string, mixed>  $attributes */
@@ -52,6 +52,15 @@ trait ExportQuotationFixture
         return DB::table('fin_expenses_matrix')->insertGetId($attributes + [
             'ref_armador_porto' => $this->carrierPort, 'ref_expense' => $expense, 'type' => 'e', 'expense_value' => 100, 'imo_value' => 0,
             'ref_currency' => self::USD, 'billing' => 'p', 'due_from' => '2026-01-01', 'created_by' => 1,
+        ]);
+    }
+
+    /** @param  array<string, mixed>  $attributes */
+    private function clientMatrix(int $expense, array $attributes = []): int
+    {
+        return DB::table('matriz_despesa_pessoa')->insertGetId($attributes + [
+            'pessoa_id' => $this->client, 'ref_expense' => $expense, 'impor_expor' => 'e', 'expense_value' => 80, 'ref_currency' => self::USD,
+            'valor_compra' => 50, 'moeda_compra_id' => self::USD, 'billing' => 'p', 'due_from' => '2026-01-01', 'created_at' => '2026-01-01', 'created_by' => 1,
         ]);
     }
 }

@@ -6,7 +6,7 @@ use App\Actions\Booking\Creation\BookingParties;
 use DomainException;
 
 /**
- * O cabeçalho da cotação de exportação na criação: as validações que só existiam no navegador e os valores como o legado grava.
+ * O cabeçalho da cotação de exportação, na criação e na edição: as validações que só existiam no navegador e os valores como o legado grava.
  * Em branco, só a data efetiva, o free time e o destino final ficam nulos.
  */
 class QuotationAttributes
@@ -47,8 +47,16 @@ class QuotationAttributes
         foreach (self::REQUIRED as $field => $message) {
             throw_if(blank($data[$field] ?? null), DomainException::class, $message);
         }
+    }
 
-        throw_if($this->parties->isBlacklisted($data['pessoa_id']), DomainException::class, 'O cliente selecionado está na blacklist do sistema!');
+    /**
+     * Na edição o legado só confere a blacklist na troca de cliente (verificaRestricaoTotal).
+     *
+     * @throws DomainException
+     */
+    public function checkClient(int|string $clientId): void
+    {
+        throw_if($this->parties->isBlacklisted($clientId), DomainException::class, 'O cliente selecionado está na blacklist do sistema!');
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CotacoesExpo;
 
 use App\Filament\Resources\CotacoesExpo\Pages\CreateCotacaoExpo;
+use App\Filament\Resources\CotacoesExpo\Pages\EditCotacaoExpo;
 use App\Filament\Resources\CotacoesExpo\Pages\ListCotacoesExpo;
 use App\Filament\Resources\CotacoesExpo\Pages\ViewCotacaoExpo;
 use App\Filament\Resources\CotacoesExpo\RelationManagers\ItemsRelationManager;
@@ -74,6 +75,7 @@ class CotacaoExpoResource extends Resource
             'index' => ListCotacoesExpo::route('/'),
             'create' => CreateCotacaoExpo::route('/nova'),
             'view' => ViewCotacaoExpo::route('/{record}'),
+            'edit' => EditCotacaoExpo::route('/{record}/editar'),
         ];
     }
 }

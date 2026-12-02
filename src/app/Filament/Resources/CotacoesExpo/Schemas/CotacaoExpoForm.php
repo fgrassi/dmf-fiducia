@@ -7,12 +7,15 @@ use App\Actions\CotacaoExpo\QuotationAttributes;
 use App\Actions\CotacaoExpo\QuotationWarnings;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueForm;
 use App\Models\Armador;
+use App\Models\CotacaoExpo;
 use App\Models\Pessoa;
 use App\Models\Porto;
 use App\Models\Produto;
 use App\Models\TipoContainer;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -25,7 +28,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
-/** cotacaoExpo/index (legado): o formulário de criação, com as listas e os avisos da tela do legado. */
+/** cotacaoExpo/index e show (legado): o formulário de criação e de edição, com as listas e os avisos da tela do legado. */
 class CotacaoExpoForm
 {
     public static function configure(Schema $schema): Schema
@@ -86,6 +89,7 @@ class CotacaoExpoForm
                     ->schema([
                         Select::make('equipamentos')
                             ->label('Tipo de Container')
+                            ->visibleOn('create')
                             ->multiple()
                             ->required()
                             ->rule(fn () => function (string $attribute, $value, $fail) {
@@ -103,6 +107,49 @@ class CotacaoExpoForm
                             ->maxLength(65000)
                             ->columnSpanFull(),
                     ]),
+                Section::make('Equipamentos')
+                    ->visibleOn('edit')
+                    ->description('Equipamento novo importa as taxas de origem do armador. Remover um equipamento apaga as despesas dele. A carga fracionada (LCL) não se mistura com outro equipamento.')
+                    ->schema([
+                        self::equipmentRows(),
+                    ]),
+            ]);
+    }
+
+    private static function equipmentRows(): Repeater
+    {
+        return Repeater::make('equipamentos_linhas')
+            ->hiddenLabel()
+            ->columns(2)
+            ->defaultItems(0)
+            ->reorderable(false)
+            ->addActionLabel('Adicionar equipamento')
+            ->deleteAction(fn (Action $action) => $action
+                ->requiresConfirmation()
+                ->modalHeading('Tem certeza que deseja remover este equipamento?')
+                ->modalDescription('Ao salvar, todas as despesas relacionadas a ele serão removidas.'))
+            ->schema([
+                Hidden::make('salvo'),
+                Select::make('tipo_container_id')
+                    ->label('Tipo de Container')
+                    ->required()
+                    ->distinct()
+                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                    // Trocar o tipo de um equipamento salvo apagaria as despesas dele sem aviso: remove-se e adiciona-se outro.
+                    ->disabled(fn (Get $get) => (bool) $get('salvo'))
+                    ->dehydrated()
+                    ->options(fn (?CotacaoExpo $record) => TipoContainer::query()
+                        ->where('tipo_embarque', 'm')
+                        ->orWhereIn('tipo_container_id', $record?->equipamentos()->pluck('tipo_container_id')->all() ?? [])
+                        ->orderBy('nome')
+                        ->pluck('nome', 'tipo_container_id')),
+                TextInput::make('quantidade')
+                    ->label('Quantidade')
+                    ->required()
+                    ->integer()
+                    ->minValue(1)
+                    ->maxValue(9999)
+                    ->default(1),
             ]);
     }
 
