@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\CotacoesExpo;
 
+use App\Filament\Resources\CotacoesExpo\Pages\CreateCotacaoExpo;
 use App\Filament\Resources\CotacoesExpo\Pages\ListCotacoesExpo;
 use App\Filament\Resources\CotacoesExpo\Pages\ViewCotacaoExpo;
 use App\Filament\Resources\CotacoesExpo\RelationManagers\ItemsRelationManager;
+use App\Filament\Resources\CotacoesExpo\Schemas\CotacaoExpoForm;
 use App\Filament\Resources\CotacoesExpo\Schemas\CotacaoExpoInfolist;
 use App\Filament\Resources\CotacoesExpo\Tables\CotacoesExpoTable;
 use App\Models\CotacaoExpo;
@@ -44,6 +46,11 @@ class CotacaoExpoResource extends Resource
         return (bool) auth()->user()?->hasLegacyCredential(['export', 'manager']);
     }
 
+    public static function form(Schema $schema): Schema
+    {
+        return CotacaoExpoForm::configure($schema);
+    }
+
     public static function infolist(Schema $schema): Schema
     {
         return CotacaoExpoInfolist::configure($schema);
@@ -65,6 +72,7 @@ class CotacaoExpoResource extends Resource
     {
         return [
             'index' => ListCotacoesExpo::route('/'),
+            'create' => CreateCotacaoExpo::route('/nova'),
             'view' => ViewCotacaoExpo::route('/{record}'),
         ];
     }
