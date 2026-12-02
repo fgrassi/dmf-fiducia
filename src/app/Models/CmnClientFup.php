@@ -40,6 +40,25 @@ class CmnClientFup extends Model
         return ['created_at' => 'date', 'data_ocorrencia' => 'date'];
     }
 
+    /**
+     * Follow up de uma cotação de exportação (CmnClientFup::buildCotacaoExpo*Descr e os campos que o legado preenche): do dia, em
+     * aberto, sem avaliação de volume nem de abertura.
+     */
+    public static function forExportQuotation(CotacaoExpo $quotation, string $description, User $user): self
+    {
+        return self::create([
+            'created_at' => today(),
+            'ref_user' => $user->getKey(),
+            'status' => 0,
+            'ref_pessoa' => $quotation->pessoa_id,
+            'data_ocorrencia' => today(),
+            'tipo' => 'e',
+            'descr' => $description,
+            'volume_embarques' => 0,
+            'abertura' => 0,
+        ]);
+    }
+
     public function pessoa(): BelongsTo
     {
         return $this->belongsTo(Pessoa::class, 'ref_pessoa', 'pessoa_id');
