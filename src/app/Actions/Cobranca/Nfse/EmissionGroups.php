@@ -85,15 +85,17 @@ class EmissionGroups
     }
 
     /**
-     * NfseEmissaoService::emiteNfseComInstrucao: a NFS-e sai junto com a IC quando o armador não recalcula
-     * (exceto aéreo/seguro) ou o cliente tem prazo/boleto no modal.
+     * NfseEmissaoService::emiteNfseComInstrucao: a NFS-e sai junto com a IC somente quando o armador não recalcula
+     * (exceto aéreo/seguro). Prazo negociado e boleto emitem na baixa (hasTermOrBoleto).
      */
     public static function issuedWithInstruction(Embarque $embarque): bool
     {
-        if (self::carrierDoesNotRecalculate($embarque)) {
-            return true;
-        }
+        return self::carrierDoesNotRecalculate($embarque);
+    }
 
+    /** NfseEmissaoService::clienteTemPrazoOuBoleto: cliente com prazo negociado ou boleto (IMPO/EXPO); a NFS-e sai na baixa. */
+    public static function hasTermOrBoleto(Embarque $embarque): bool
+    {
         $term = $embarque->cliente_id > 0 ? DB::table('fin_clients_boleto')->where('ref_client', $embarque->cliente_id)->first() : null;
 
         return (bool) $term && match ($embarque->impor_expor) {

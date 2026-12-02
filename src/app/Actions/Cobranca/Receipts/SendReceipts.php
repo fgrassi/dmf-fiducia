@@ -34,7 +34,7 @@ class SendReceipts
 
         Mail::send('mail.cobranca.receipts', [
             'plural' => $plural !== '',
-            // prazo/boleto ou armador sem recálculo: a NFS-e já foi com a IC
+            // armador sem recálculo: a NFS-e já foi com a IC
             'nfseLater' => ! $resend && ! EmissionGroups::issuedWithInstruction($e),
         ], function ($mail) use ($charge, $files, $subject) {
             $mail->from(ChargeRecipients::COLLECTION_EMAIL, 'DMF Logistics do Brasil - Setor de Cobrança')

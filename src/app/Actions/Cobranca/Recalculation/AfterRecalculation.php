@@ -17,7 +17,7 @@ use Throwable;
 /**
  * Cobranca::enviarAposRecalculoCobranca + emitirNaGeracaoCobranca(aposRecalculo) (legado): depois do recálculo,
  * substitui as NFS-e autorizadas (ou emite, se o cliente emite com a IC e ainda não tem), regenera o PDF da IC e
- * reenvia ao cliente. Cliente com prazo/boleto e nota autorizada recebe IC + NFS-e juntas; com nota ainda na fila,
+ * reenvia ao cliente. Armador que não recalcula com nota autorizada recebe IC + NFS-e juntas; com nota ainda na fila,
  * a IC é gerada sem e-mail (o e-mail sai quando a substituta autorizar).
  */
 class AfterRecalculation

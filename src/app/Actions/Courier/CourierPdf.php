@@ -9,8 +9,7 @@ use TCPDF;
 
 /**
  * geraPdf (legado): a "COURRIER NOTE" para o agente, em inglês, com as reservas do courier, o valor total e a metade devida
- * à DMF, mais os dados bancários da DMF. Mesmas posições e textos do legado. ponytail: título em Helvetica (o legado usa
- * BebasNeue).
+ * à DMF, mais os dados bancários da DMF. Mesmas posições e textos do legado.
  *
  * Igual ao legado, a linha "DUE TO" fica sem o nome do agente, e a data é a de hoje.
  */

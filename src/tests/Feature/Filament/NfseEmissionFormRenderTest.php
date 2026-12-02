@@ -20,8 +20,8 @@ class NfseEmissionFormRenderTest extends TestCase
         Http::preventStrayRequests();
         $this->actingAs($this->user());
         DB::table('pessoa')->insert(['pessoa_id' => 5, 'nome' => 'ACME', 'cnpj' => '11.222.333/0001-81', 'endereco' => 'Av. Brasil, 120', 'bairro' => 'Centro']);
-        DB::table('fin_clients_boleto')->insert(['ref_client' => 5, 'prazo_exp' => 30]);
-        $charge = $this->charge(['total_value' => 100], ['cliente_id' => 5, 'tipo_embarque' => 'm']);
+        DB::table('armador')->insert(['armador_id' => 3, 'recalcular' => 0]);
+        $charge = $this->charge(['total_value' => 100], ['cliente_id' => 5, 'tipo_embarque' => 'm', 'armador_id' => 3]);
 
         Livewire::test(ViewCharge::class, ['record' => $charge->id])
             ->mountAction('gerarNfse')

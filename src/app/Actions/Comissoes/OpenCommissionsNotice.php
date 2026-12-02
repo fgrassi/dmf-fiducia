@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Mail;
  */
 class OpenCommissionsNotice
 {
-    // ponytail: a data fixa é a do legado; vira config/parâmetro se o corte tiver de mudar a cada ano.
     private const SINCE = '2026-01-01';
 
     /** @return int comissões avisadas */

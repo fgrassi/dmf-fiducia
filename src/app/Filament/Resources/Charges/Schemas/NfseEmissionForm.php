@@ -137,7 +137,7 @@ class NfseEmissionForm
                         ->danger()
                         ->visible($mode === self::SETTLEMENT && $blocked),
                     Callout::make('NFSe já emitida para esta cobrança')
-                        ->description('A nota saiu na instrução de cobrança (prazo/boleto); a baixa não emite outra.')
+                        ->description('A nota saiu na instrução de cobrança (armador que não recalcula); a baixa não emite outra.')
                         ->info()
                         ->visible($mode === self::SETTLEMENT && $active),
                     Callout::make('Tomador padrão inconsistente')

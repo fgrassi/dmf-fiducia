@@ -143,6 +143,25 @@ class SettlementTest extends TestCase
         $this->assertStringEndsWith(' - ACME (11.222.333/0001-81)', $this->sentSubjects()->first());
     }
 
+    public function test_the_declaration_pdf_is_drawn_again_without_email_and_logged_with_the_printed_due_date(): void
+    {
+        Storage::fake('tracking_uploads');
+        $pdf = Mockery::mock(TCPDF::class);
+        $pdf->shouldReceive('Output')->andReturn('%PDF-novo');
+        $this->mock(DeclarationPdf::class)->shouldReceive('render')->once()->andReturn($pdf);
+        $charge = $this->charge(['status' => ChargeStatus::Boleto->value, 'payment_confirmation' => '2026-11-05']);
+        $fileId = DB::table('cmn_files')->insertGetId(['name' => 'declaracao_boleto_dmf_1']);
+        $declarationId = DB::table('fin_payment_boleto')->insertGetId(['ref_charge' => $charge->id, 'due_to' => '2026-10-27', 'ref_file' => $fileId]);
+
+        app(BoletoSettlement::class)->regenerateDeclaration($charge, $declarationId, 7);
+
+        Storage::disk('tracking_uploads')->assertExists('declaracao/declaracao_boleto_dmf_1.pdf');
+        $this->assertSame('%PDF-novo', Storage::disk('tracking_uploads')->get('declaracao/declaracao_boleto_dmf_1.pdf'));
+        $this->assertSame([], $this->sentSubjects()->all());
+        $log = DB::table('fin_charges_log')->first();
+        $this->assertSame(['recria_pdf', 'PDF da declaração (com fundo) gerado novamente. Vencimento impresso: 05/11/2026.', 7], [$log->acao, $log->historico, (int) $log->created_by]);
+    }
+
     #[TestWith(['bank', ChargeStatus::Paid, 'baixa_bancaria', 'Troca de baixa por boleto para baixa bancária.'])]
     #[TestWith(['manual', ChargeStatus::ManualSettlement, 'baixa_manual', 'Troca de baixa por boleto para baixa manual.'])]
     public function test_a_boleto_settlement_can_be_swapped_and_drops_the_declaration(string $kind, ChargeStatus $status, string $action, string $history): void

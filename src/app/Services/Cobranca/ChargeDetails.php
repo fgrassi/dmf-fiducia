@@ -19,7 +19,8 @@ class ChargeDetails
     private const LOG_ACTIONS = [
         'criacao' => 'Criação da IC', 'recalculo' => 'Recálculo', 'baixa_bancaria' => 'Baixa bancária', 'baixa_boleto' => 'Baixa por boleto',
         'baixa_manual' => 'Baixa manual', 'remocao_baixa' => 'Remoção de baixa', 'desconto' => 'Desconto', 'edit_iof' => 'Alteração de IOF',
-        'edit_due_date' => 'Alteração de vencimento', 'associacao_nf' => 'Associação de NF', 'exclusao' => 'Exclusão da IC',
+        'edit_due_date' => 'Alteração de vencimento', 'edit_payment_date' => 'Alteração da data de pagamento',
+        'edit_payment_confirmation' => 'Alteração do vencimento do boleto', 'recria_pdf' => 'Recriação de PDF', 'associacao_nf' => 'Associação de NF', 'exclusao' => 'Exclusão da IC',
         'alteracao' => 'Alteração', 'substituicao_nfse' => 'Substituição de NFS-e', 'exclusao_despesa' => 'Exclusão de despesa(s)',
     ];
 
@@ -242,15 +243,20 @@ class ChargeDetails
         return array_column($items, 'row');
     }
 
-    /** Painel "Baixa Bancária" (status Pago). @return list<array{label:string, value:string}> */
-    public function bankSettlement(FinCharges $charge): array
+    /** Painel "Baixa Bancária", antes da data de pagamento (editável na página). @return list<array{label:string, value:string}> */
+    public function bankSettlementHead(FinCharges $charge): array
     {
         $bank = $charge->ref_bank ? DB::table('cmn_banks')->where('id', $charge->ref_bank)->first() : null;
+
+        return [['label' => 'Banco', 'value' => $bank && filled($bank->name) ? "{$bank->name} ({$bank->bank_number})" : '']];
+    }
+
+    /** Painel "Baixa Bancária", depois da data de pagamento (status Pago). @return list<array{label:string, value:string}> */
+    public function bankSettlement(FinCharges $charge): array
+    {
         $brl = fn ($v) => 'R$ '.number_format((float) $v, 2, ',', '.');
 
         $rows = [
-            ['Banco', $bank && filled($bank->name) ? "{$bank->name} ({$bank->bank_number})" : ''],
-            ['Pagamento', $charge->payment_date?->format('d/m/Y')],
             ['Valor Doc.', $brl($charge->total_value)],
             ['Valor Pago', $brl($charge->received_value)],
             ['Juros', $brl($charge->interest)],
@@ -264,11 +270,10 @@ class ChargeDetails
         return array_map(fn ($r) => ['label' => $r[0], 'value' => (string) $r[1]], $rows);
     }
 
-    /** Painel "Baixa Por Boleto": o vencimento é o payment_confirmation. */
+    /** Painel "Baixa Por Boleto", depois do vencimento e da data de pagamento (editáveis na página). */
     public function boletoSettlement(FinCharges $charge): array
     {
         return [
-            ['label' => 'Vencimento', 'value' => $charge->payment_confirmation ? Carbon::parse($charge->payment_confirmation)->format('d/m/Y') : ''],
             ['label' => 'Valor Doc.', 'value' => 'R$ '.number_format((float) $charge->total_value, 2, ',', '.')],
         ];
     }
@@ -288,7 +293,7 @@ class ChargeDetails
         $b = DB::table('fin_payment_boleto as b')->leftJoin('cmn_files as f', 'f.id', '=', 'b.ref_file')
             ->where('b.ref_charge', $charge->id)->orderByDesc('b.id')->select('f.name', 'b.due_to')->first();
 
-        return $b ? [['file' => $b->name ? "{$b->name}.pdf" : null, 'url' => $this->upload('declaracao', $b->name), 'due' => $b->due_to ? Carbon::parse($b->due_to)->format('d/m/Y') : null]] : [];
+        return $b ? [['file' => $b->name ? "{$b->name}.pdf" : null, 'url' => $this->upload('declaracao', $b->name, version: true), 'due' => $b->due_to ? Carbon::parse($b->due_to)->format('d/m/Y') : null]] : [];
     }
 
     /** @return list<array{file:string}> */
@@ -353,11 +358,19 @@ class ChargeDetails
     }
 
     /** Arquivo em web/uploads do tracking; null sem TRACKING_URL. */
-    private function upload(string $folder, ?string $name, string $extension = '.pdf'): ?string
+    /** Com $version, o link leva a data do arquivo (?v=) para o navegador não mostrar o PDF antigo depois de regerado. */
+    private function upload(string $folder, ?string $name, string $extension = '.pdf', bool $version = false): ?string
     {
-        return filled($name) && filled(config('services.tracking.url'))
-            ? Storage::disk('tracking_uploads')->url("{$folder}/".rawurlencode($name).$extension)
-            : null;
+        if (! filled($name) || ! filled(config('services.tracking.url'))) {
+            return null;
+        }
+
+        $disk = Storage::disk('tracking_uploads');
+        $url = $disk->url("{$folder}/".rawurlencode($name).$extension);
+
+        return $version && $disk->exists("{$folder}/{$name}{$extension}")
+            ? "{$url}?v=".$disk->lastModified("{$folder}/{$name}{$extension}")
+            : $url;
     }
 
     private function person(?int $id): string

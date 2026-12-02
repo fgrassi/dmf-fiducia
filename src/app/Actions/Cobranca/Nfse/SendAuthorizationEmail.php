@@ -16,7 +16,7 @@ use Throwable;
 /**
  * notificarAutorizacaoSePendente + Cobranca::enviarEmailNfseAutorizadasLote (legado): quando as NFS-e da IC
  * sem e-mail ficam finais, envia um e-mail com XML + DANFSe das autorizadas e marca email_enviado_at.
- * Cliente com prazo/boleto recebe o e-mail unificado com a Instrução de Cobrança; cliente em FinClientsException
+ * Armador que não recalcula recebe o e-mail unificado com a Instrução de Cobrança; cliente em FinClientsException
  * (sem recálculo manual) só gera e-mail para o financeiro.
  */
 class SendAuthorizationEmail
@@ -52,7 +52,7 @@ class SendAuthorizationEmail
     }
 
     /**
-     * E-mail com XML + DANFSe das notas (e a IC, para prazo/boleto). Também usado após o recálculo, com notas já enviadas.
+     * E-mail com XML + DANFSe das notas (e a IC, para o armador que não recalcula). Também usado após o recálculo, com notas já enviadas.
      *
      * @param  list<FinChargesNfse>  $nfses
      */

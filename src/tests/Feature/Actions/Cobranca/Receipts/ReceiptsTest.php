@@ -123,9 +123,11 @@ class ReceiptsTest extends TestCase
         $this->mock(ReceiptPdf::class)->shouldReceive('render')->once()->withArgs(fn ($c, $rid, $items, $total, $extras) => $rid === $id && $items === null && $total === null)->andReturn([$this->pdf(), 99.0]);
         $this->mock(SendReceipts::class)->shouldNotReceive('__invoke');
 
-        app(GenerateReceipts::class)->replace($charge, $id);
+        app(GenerateReceipts::class)->replace($charge, $id, 7);
 
         $this->assertSame([99.0, 1], [(float) DB::table('fin_payment_receipt')->value('valor'), DB::table('cmn_files')->count()]);
+        $log = DB::table('fin_charges_log')->first();
+        $this->assertSame(['recria_pdf', 'PDF do recibo gerado novamente.', 7], [$log->acao, $log->historico, (int) $log->created_by]);
     }
 
     public function test_calculate_values_for_a_single_receipt_sums_received_interest_fine_minus_discount(): void

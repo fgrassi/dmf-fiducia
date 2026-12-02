@@ -10,16 +10,19 @@ use App\Actions\Cobranca\Items\DeleteItems;
 use App\Actions\Cobranca\Listing\ChargeDueDate;
 use App\Actions\Cobranca\Maintenance\EditDueDate;
 use App\Actions\Cobranca\Maintenance\EditPartyData;
+use App\Actions\Cobranca\Maintenance\EditPaymentDate;
 use App\Actions\Cobranca\Nfse\IssueNfse;
 use App\Actions\Cobranca\Rates\SaveCustomRate;
 use App\Actions\Cobranca\Receipts\CalculateReceiptValues;
 use App\Actions\Cobranca\Receipts\DeleteReceipts;
 use App\Actions\Cobranca\Receipts\SendBoletoReceipt;
+use App\Actions\Cobranca\Settlement\BoletoSettlement;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\Escritorio;
 use App\Models\FinCharges;
 use App\Models\FinChargesBoletoSicredi;
 use App\Services\Cobranca\ChargeDetails;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use DomainException;
 use Filament\Actions\Action;
@@ -135,6 +138,74 @@ class ChargeInfolist
                 }
 
                 Notification::make()->title('Vencimento atualizado.')->success()->send();
+            });
+    }
+
+    /** Data de pagamento ou vencimento do boleto, editada direto na página (x-editable do legado): gerente ou supervisor. */
+    private static function editPaymentDate(string $field, string $label): Action
+    {
+        return Action::make("editar_{$field}")
+            ->icon(Heroicon::PencilSquare)
+            ->tooltip("Alterar {$label}")
+            ->modalHeading("Alterar {$label}")
+            ->modalWidth('sm')
+            ->visible(fn (FinCharges $record) => EditPaymentDate::allowed(auth()->user()) && EditPaymentDate::appliesTo($record, $field))
+            ->fillForm(fn (FinCharges $record) => [$field => $record->getRawOriginal($field) ? substr($record->getRawOriginal($field), 0, 10) : null])
+            ->schema([DatePicker::make($field)->label($label)->required()])
+            ->action(function (array $data, FinCharges $record, Action $action) use ($field, $label) {
+                try {
+                    app(EditPaymentDate::class)($record, $field, $data[$field], auth()->user());
+                } catch (DomainException $e) {
+                    Notification::make()->title($e->getMessage())->danger()->send();
+                    $action->halt();
+                }
+
+                Notification::make()->title("{$label}: data atualizada.")->success()->send();
+            });
+    }
+
+    /** Linha rótulo/data da baixa, com o lápis de edição para quem pode. */
+    private static function settlementDate(string $field, string $label): Grid
+    {
+        return Grid::make(['default' => 2])
+            ->schema([
+                TextEntry::make("{$field}_label")
+                    ->hiddenLabel()
+                    ->state($label)
+                    ->weight('bold'),
+                TextEntry::make($field)
+                    ->hiddenLabel()
+                    ->alignEnd()
+                    ->placeholder('—')
+                    ->state(fn (FinCharges $r) => filled($r->getRawOriginal($field)) && ! str_starts_with($r->getRawOriginal($field), '0000')
+                        ? Carbon::parse($r->getRawOriginal($field))->format('d/m/Y')
+                        : null)
+                    ->suffixAction(self::editPaymentDate($field, $label)),
+            ]);
+    }
+
+    /** substituirDeclaracao do legado: regrava o PDF com fundo da declaração mais recente, sem e-mail. */
+    private static function regenerateDeclaration(): Action
+    {
+        return Action::make('substituirDeclaracao')
+            ->label('Gerar PDF novamente')
+            ->icon(Heroicon::ArrowPath)
+            ->link()
+            ->visible(fn (FinCharges $record) => $record->boletoPayments()->exists())
+            ->requiresConfirmation()
+            ->modalHeading('Gerar PDF com fundo')
+            ->modalDescription('O PDF salvo (com fundo) será sobrescrito com os dados atuais da cobrança, inclusive a data de vencimento. Nenhum e-mail será enviado. Deseja continuar?')
+            ->modalSubmitActionLabel('Sim, gerar PDF')
+            ->action(function (FinCharges $record) {
+                try {
+                    app(BoletoSettlement::class)->regenerateDeclaration($record, (int) $record->boletoPayments()->max('id'), auth()->id());
+                } catch (DomainException $e) {
+                    Notification::make()->title("Não foi possível gerar o PDF da declaração: {$e->getMessage()}")->danger()->send();
+
+                    return;
+                }
+
+                Notification::make()->title('PDF da declaração gerado novamente com os dados atuais. Nenhum e-mail foi enviado.')->success()->send();
             });
     }
 
@@ -480,6 +551,8 @@ class ChargeInfolist
                             Section::make('Baixa Bancária')
                                 ->visible($status(1))
                                 ->schema([
+                                    $rows('bank_head', fn (FinCharges $r) => $details()->bankSettlementHead($r)),
+                                    self::settlementDate('payment_date', 'Data de Pagamento'),
                                     $rows('bank', fn (FinCharges $r) => $details()->bankSettlement($r)),
                                 ]),
                             Section::make('Recibos')
@@ -498,12 +571,15 @@ class ChargeInfolist
                             Section::make('Baixa Por Boleto')
                                 ->visible($status(2))
                                 ->schema([
+                                    self::settlementDate('payment_confirmation', 'Vencimento do boleto'),
+                                    self::settlementDate('payment_date', 'Data de Pagamento'),
                                     $rows('boleto', fn (FinCharges $r) => $details()->boletoSettlement($r)),
                                 ]),
                             Section::make('Declarações')
                                 ->key('declaracoes')
                                 ->visible($status(2))
                                 ->headerActions([
+                                    self::regenerateDeclaration(),
                                     self::sendDeclaration(),
                                     // xlsRecibo?bid= do legado: a declaração mais recente
                                     Action::make('declaracaoSemFundo')

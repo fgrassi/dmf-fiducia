@@ -6,6 +6,7 @@ use App\Actions\Cobranca\Documents\ReceiptPdf;
 use App\Actions\Cobranca\Nfse\EmissionGroups;
 use App\Models\CmnFile;
 use App\Models\FinCharges;
+use App\Models\FinChargesLog;
 use App\Models\FinPaymentReceipt;
 use DomainException;
 use Illuminate\Support\Facades\Storage;
@@ -55,7 +56,7 @@ class GenerateReceipts
      * substituirRecibo (legado): redesenha o PDF de um recibo existente (mesmo arquivo) com os dados atuais,
      * com todos os itens e o total completo, sem enviar e-mail.
      */
-    public function replace(FinCharges $charge, int $receiptId): void
+    public function replace(FinCharges $charge, int $receiptId, ?int $userId = null): void
     {
         $receipt = $charge->receipts()->with('file')->findOrFail($receiptId);
 
@@ -64,6 +65,16 @@ class GenerateReceipts
         }
 
         $this->receipt($charge, existing: $receipt);
+
+        FinChargesLog::forceCreate([
+            'ref_charge' => $charge->id,
+            'acao' => 'recria_pdf',
+            'historico' => 'PDF do recibo gerado novamente.',
+            'status_anterior' => $charge->status->value,
+            'status_novo' => $charge->status->value,
+            'created_at' => now(),
+            'created_by' => $userId,
+        ]);
     }
 
     /** Cria (ou reaproveita) o fin_payment_receipt + cmn_files, desenha o PDF e grava o valor do recibo. @return string arquivo em uploads/recibo */

@@ -32,7 +32,7 @@ use Throwable;
  * Cobranca::geraCobranca (legado): gera as Instruções de Cobrança das reservas com despesas fora de IC.
  * Por reserva: IC de frete separada (cliente com separa_taxas), checagens (despesas, cotações, liberação), uma IC por BL
  * (ou uma só nos modais sem BL), fatiada por regra de despesa do cliente; cada IC gera o PDF, vai ao cliente e emite a NFS-e
- * quando o cliente tem prazo/boleto. No fim, o financeiro recebe o resumo, os alertas de NFS-e e o digest de invoice.
+ * quando o armador não recalcula (prazo/boleto emitem na baixa). No fim, o financeiro recebe o resumo, os alertas de NFS-e e o digest de invoice.
  *
  * Handling (geraCobrancaHandling) é uma variante: uma IC por BL, sem liberação, invoice, tomador, split nem NFS-e.
  */
@@ -446,7 +446,7 @@ class GenerateCharges
 
     /**
      * NfseEmissaoService::deveEmitirNfseNaGeracaoCobranca: IMPO/EXPO, cliente sem bloqueio nem exceção,
-     * e com prazo/boleto (ou armador que não recalcula). Também decide se o e-mail da IC espera a NFS-e.
+     * e armador que não recalcula (prazo/boleto emitem na baixa). Também decide se o e-mail da IC espera a NFS-e.
      */
     private function withNfse(FinCharges $charge): bool
     {

@@ -56,7 +56,7 @@ class IssueNfse
         return collect($groups)->contains(fn ($g) => ! isset($active[$g['operation_id']]));
     }
 
-    /** podeEmitirNfseSemBaixa: em aberto, só com prazo/boleto, armador que não recalcula ou cliente em exceção. */
+    /** podeEmitirNfseSemBaixa: em aberto, só com armador que não recalcula ou cliente em exceção (prazo/boleto emitem na baixa). */
     public static function canIssueBeforeSettlement(FinCharges $charge): bool
     {
         return $charge->status !== ChargeStatus::Open
@@ -89,7 +89,7 @@ class IssueNfse
         $prefix = $context === self::REISSUE ? 'Reemissão NFSe' : 'Baixa concluída';
 
         try {
-            // na baixa: se a NF já saiu com a instrução (prazo/boleto), não reemite
+            // na baixa: se a NF já saiu com a instrução (armador que não recalcula), não reemite
             if ($context === self::SETTLEMENT && FinChargesNfse::hasActiveEmission($charge->id)) {
                 return ['records' => [], 'status' => 'success', 'message' => 'Baixa concluída — NFSe já emitida na instrução de cobrança; recibo enviado normalmente.'];
             }

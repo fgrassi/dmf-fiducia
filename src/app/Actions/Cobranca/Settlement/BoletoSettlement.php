@@ -4,6 +4,7 @@ namespace App\Actions\Cobranca\Settlement;
 
 use App\Actions\Cobranca\Documents\ChargeRecipients;
 use App\Actions\Cobranca\Documents\DeclarationPdf;
+use App\Actions\Cobranca\Maintenance\EditPaymentDate;
 use App\Actions\Cobranca\Nfse\IssueNfse;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\CmnFile;
@@ -118,11 +119,52 @@ class BoletoSettlement
         return FinPaymentBoleto::forceCreate(['ref_charge' => $charge->id, 'due_to' => $dueTo, 'ref_file' => $file->getKey()]);
     }
 
-    /** Grava o PDF em uploads/declaracao e envia ao setor de cobrança e aos contatos do cliente. */
-    public function sendDeclaration(FinCharges $charge, string $name): void
+    /**
+     * substituirDeclaracao: redesenha o PDF com fundo com os dados atuais da cobrança (inclusive o vencimento), sem enviar
+     * e-mail, e registra a recriação no histórico.
+     */
+    public function regenerateDeclaration(FinCharges $charge, int $declarationId, ?int $userId): void
+    {
+        $declaration = $charge->boletoPayments()->with('file')->findOrFail($declarationId);
+
+        if (! $declaration->file) {
+            throw new DomainException('O arquivo da declaração não foi encontrado.');
+        }
+
+        $this->storeDeclaration($charge, $declaration->file->name);
+
+        $history = 'PDF da declaração (com fundo) gerado novamente.';
+
+        $printed = EditPaymentDate::format((string) $charge->payment_confirmation);
+
+        if ($printed !== '—') {
+            $history .= " Vencimento impresso: {$printed}.";
+        }
+
+        FinChargesLog::forceCreate([
+            'ref_charge' => $charge->id,
+            'acao' => 'recria_pdf',
+            'historico' => $history,
+            'status_anterior' => $charge->status->value,
+            'status_novo' => $charge->status->value,
+            'created_at' => now(),
+            'created_by' => $userId,
+        ]);
+    }
+
+    /** Grava o PDF em uploads/declaracao. @return string caminho no disco tracking_uploads */
+    private function storeDeclaration(FinCharges $charge, string $name): string
     {
         $path = "declaracao/{$name}.pdf";
         Storage::disk('tracking_uploads')->put($path, $this->pdf->render($charge, plain: false)->Output('', 'S'));
+
+        return $path;
+    }
+
+    /** Grava o PDF em uploads/declaracao e envia ao setor de cobrança e aos contatos do cliente. */
+    public function sendDeclaration(FinCharges $charge, string $name): void
+    {
+        $path = $this->storeDeclaration($charge, $name);
 
         $e = $charge->embarque;
         $type = (int) $charge->ref_type !== 1 ? ' - '.mb_strtoupper((string) $charge->type?->name) : '';

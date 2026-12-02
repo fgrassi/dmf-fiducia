@@ -6,6 +6,7 @@ use App\Actions\Cobranca\Items\DeleteItems;
 use App\Actions\Cobranca\Items\EditIof;
 use App\Actions\Cobranca\Maintenance\DeleteCharge;
 use App\Actions\Cobranca\Maintenance\EditDueDate;
+use App\Actions\Cobranca\Maintenance\EditPaymentDate;
 use App\Models\Embarque;
 use App\Models\FinCharges;
 use DomainException;
@@ -91,6 +92,53 @@ class MaintenanceTest extends TestCase
 
         $this->expectExceptionMessage('Data de vencimento inválida.');
         app(EditDueDate::class)($charge, 'não é data', null);
+    }
+
+    public function test_only_manager_or_supervisor_edit_the_payment_date(): void
+    {
+        $this->assertTrue(EditPaymentDate::allowed($this->user('manager')));
+        $this->assertTrue(EditPaymentDate::allowed($this->user('supervisor')));
+        $this->assertFalse(EditPaymentDate::allowed($this->user('financial')));
+        $this->assertFalse(EditPaymentDate::allowed(null));
+    }
+
+    public function test_edit_payment_date_saves_and_logs_the_change(): void
+    {
+        $charge = $this->charge(['status' => 2, 'payment_date' => '2026-10-20', 'payment_confirmation' => '2026-10-30']);
+        $manager = $this->user('manager');
+
+        app(EditPaymentDate::class)($charge, 'payment_date', '2026-10-22', $manager);
+        app(EditPaymentDate::class)($charge, 'payment_confirmation', '2026-11-03', $manager);
+        app(EditPaymentDate::class)($charge, 'payment_date', '2026-10-22', $manager);
+
+        $row = DB::table('fin_charges')->first();
+        $this->assertSame(['2026-10-22', '2026-11-03'], [substr($row->payment_date, 0, 10), substr($row->payment_confirmation, 0, 10)]);
+        $this->assertSame([
+            ['edit_payment_date', 'Data de pagamento alterado de 20/10/2026 para 22/10/2026.'],
+            ['edit_payment_confirmation', 'Vencimento do boleto alterado de 30/10/2026 para 03/11/2026.'],
+        ], DB::table('fin_charges_log')->orderBy('id')->get(['acao', 'historico'])->map(fn ($l) => [$l->acao, $l->historico])->all());
+    }
+
+    public function test_edit_payment_date_is_refused_without_permission_or_for_the_wrong_status_or_date(): void
+    {
+        $paid = $this->charge(['status' => 1, 'payment_date' => '2026-10-20']);
+        $open = $this->charge(['status' => 0], ['embarque_id' => 11]);
+        $manager = $this->user('manager');
+        $refused = function (callable $call, string $message) {
+            try {
+                $call();
+                $this->fail("Esperava: {$message}");
+            } catch (DomainException $e) {
+                $this->assertSame($message, $e->getMessage());
+            }
+        };
+
+        $refused(fn () => app(EditPaymentDate::class)($paid, 'payment_date', '2026-10-22', $this->user()), 'Sem permissão para alterar a data de pagamento.');
+        $refused(fn () => app(EditPaymentDate::class)($paid, 'payment_confirmation', '2026-10-22', $manager), 'O vencimento do boleto só pode ser alterado em IC com baixa por boleto.');
+        $refused(fn () => app(EditPaymentDate::class)($open, 'payment_date', '2026-10-22', $manager), 'A data de pagamento só pode ser alterada em IC com baixa bancária ou por boleto.');
+        $refused(fn () => app(EditPaymentDate::class)($paid, 'payment_date', '2026-02-30', $manager), 'Informe uma data válida.');
+        $refused(fn () => app(EditPaymentDate::class)($paid, 'status', '2026-10-22', $manager), 'Campo inválido.');
+        $this->assertSame(0, DB::table('fin_charges_log')->count());
     }
 
     public function test_edit_iof_sets_the_total_to_items_plus_the_typed_iof(): void

@@ -265,7 +265,7 @@ class ViewCharge extends ViewRecord
             });
     }
 
-    /** reemitirNfse do legado: emissão antes da baixa (prazo/boleto, armador que não recalcula ou exceção) ou depois dela; disparada pelo botão do cabeçalho da seção NFSe. */
+    /** reemitirNfse do legado: emissão antes da baixa (armador que não recalcula ou exceção) ou depois dela; disparada pelo botão do cabeçalho da seção NFSe. */
     public function gerarNfseAction(): Action
     {
         return Action::make('gerarNfse')
@@ -579,7 +579,7 @@ class ViewCharge extends ViewRecord
             ->modalSubmitActionLabel('Sim, substituir')
             ->action(function (array $arguments, Action $action) {
                 try {
-                    app(GenerateReceipts::class)->replace($this->getRecord(), (int) $arguments['id']);
+                    app(GenerateReceipts::class)->replace($this->getRecord(), (int) $arguments['id'], auth()->id());
                 } catch (DomainException $e) {
                     Notification::make()->title("Não foi possível substituir o recibo: {$e->getMessage()}")->danger()->send();
                     $action->halt();

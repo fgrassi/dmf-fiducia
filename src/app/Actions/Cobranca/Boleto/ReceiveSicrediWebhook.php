@@ -165,7 +165,7 @@ class ReceiveSicrediWebhook
         }
 
         try {
-            // emitirNaGeracaoCobranca: só para quem emite com a IC e ainda não tem nota
+            // emitirNaGeracaoCobranca(na_baixa): prazo/boleto emitem aqui; o armador que não recalcula emite se ainda não tem nota
             $booking = $charge->embarque;
             $latest = FinChargesNfse::where('ref_charge', $charge->id)->orderByDesc('fin_charges_nfse_id')->value('status');
 
@@ -173,7 +173,7 @@ class ReceiveSicrediWebhook
                 && in_array($booking->impor_expor, ['i', 'e'], true)
                 && ! ServiceTaker::blockedByRule($booking)
                 && ! IssueNfse::clientInException($charge)
-                && EmissionGroups::issuedWithInstruction($booking)
+                && (EmissionGroups::hasTermOrBoleto($booking) || EmissionGroups::carrierDoesNotRecalculate($booking))
                 && ! FinChargesNfse::hasActiveEmission($charge->id)) {
                 $this->issue->withInstruction($charge, self::SYSTEM_USER, sendEmail: true);
             }

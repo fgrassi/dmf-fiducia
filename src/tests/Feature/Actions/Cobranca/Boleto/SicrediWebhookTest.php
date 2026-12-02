@@ -3,6 +3,7 @@
 namespace Tests\Feature\Actions\Cobranca\Boleto;
 
 use App\Actions\Cobranca\Boleto\IssueBoleto;
+use App\Actions\Cobranca\Nfse\IssueNfse;
 use App\Models\FinCharges;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -25,7 +26,7 @@ class SicrediWebhookTest extends TestCase
         $this->sicredi();
         $this->charge = $this->boletoCharge();
         app(IssueBoleto::class)($this->charge, 1);
-        // sem NFS-e na baixa: o cliente não tem prazo negociado
+        // sem NFS-e na baixa: a regra do cliente bloqueia a emissão
         DB::table('fin_clients_nfse_regra')->insert(['ref_client' => 20, 'tomador' => 'cliente', 'justificativa' => 'x', 'bloquear_emissao' => 1]);
     }
 
@@ -47,6 +48,14 @@ class SicrediWebhookTest extends TestCase
         $this->assertSame(1, DB::table('fin_payment_boleto')->where('ref_charge', $this->charge->id)->count());
         $this->assertSame(1, DB::table('fin_charges_log')->where('acao', 'baixa_boleto')->count());
         $this->assertCount(1, $this->sentSubjects());
+    }
+
+    public function test_the_nfse_of_a_boleto_client_is_issued_on_the_settlement(): void
+    {
+        DB::table('fin_clients_nfse_regra')->delete();
+        $this->mock(IssueNfse::class)->shouldReceive('withInstruction')->once()->withArgs(fn ($charge, $user, $sendEmail) => $charge->is($this->charge) && $sendEmail)->andReturnNull();
+
+        $this->event()->assertOk()->assertJson(['outcome' => 'baixado']);
     }
 
     public function test_reversal_is_recorded_without_reopening_the_charge(): void
