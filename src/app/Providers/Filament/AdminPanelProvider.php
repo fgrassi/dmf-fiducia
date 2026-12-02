@@ -64,7 +64,7 @@ class AdminPanelProvider extends PanelProvider
                     ->group('Reserva')
                     ->icon('heroicon-o-calculator')
                     ->sort(20)
-                    ->visible(fn () => (bool) auth()->user()?->hasLegacyCredential(['import', 'manager'])),
+                    ->visible(fn () => (bool) auth()->user()?->hasLegacyCredential(['import', 'export', 'manager'])),
                 NavigationItem::make('Cadastros')
                     ->group('Financeiro')
                     ->icon('heroicon-o-folder')
