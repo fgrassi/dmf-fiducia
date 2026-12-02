@@ -139,7 +139,8 @@ class CotacaoExpoResourceTest extends TestCase
     {
         $closer = DB::table('usuario')->insertGetId(['nome' => 'Rita', 'login' => 'rita', 'senha' => 'x', 'status' => 1, 'credentials' => 'export,fechamento']);
         $other = DB::table('usuario')->insertGetId(['nome' => 'Paulo', 'login' => 'paulo', 'senha' => 'x', 'status' => 1, 'credentials' => 'export']);
-        DB::table('vw_usuarios_dmf')->insert([['usuario_id' => $closer, 'nome' => 'Rita'], ['usuario_id' => $other, 'nome' => 'Paulo']]);
+        $outsider = DB::table('usuario')->insertGetId(['nome' => 'Externo', 'login' => 'ext', 'senha' => 'x', 'status' => 1, 'credentials' => 'export,fechamento']);
+        DB::table('pessoa_usuario')->insert([['usuario_id' => $closer, 'pessoa_id' => 2], ['usuario_id' => $other, 'pessoa_id' => 2], ['usuario_id' => $outsider, 'pessoa_id' => 9]]);
         $hers = $this->quotation(['created_by' => $closer]);
         $theirs = $this->quotation(['created_by' => $other]);
 
@@ -148,7 +149,8 @@ class CotacaoExpoResourceTest extends TestCase
             ->assertCanSeeTableRecords([$hers])
             ->assertCanNotSeeTableRecords([$theirs]);
 
-        $this->assertSame([$closer => 'Rita'], $this->authors());
+        $page = Livewire::test(ListCotacoesExpo::class);
+        $this->assertSame([$closer => 'Rita'], $page->instance()->getTable()->getFilter('created_by')->getOptions());
     }
 
     public function test_shows_the_quotation_with_the_final_destination_and_the_blank_legacy_dates_empty(): void
@@ -220,17 +222,6 @@ class CotacaoExpoResourceTest extends TestCase
             ->assertSee('Compra (Min)')
             ->assertSee('55,00')
             ->assertSee('INCLUSO');
-    }
-
-    /** @return array<int, string> */
-    private function authors(): array
-    {
-        return DB::table('vw_usuarios_dmf as v')
-            ->join('usuario as u', 'u.usuario_id', '=', 'v.usuario_id')
-            ->where('u.credentials', 'like', '%fechamento%')
-            ->where('u.credentials', 'like', '%export%')
-            ->pluck('v.nome', 'v.usuario_id')
-            ->all();
     }
 
     private function port(string $code): int

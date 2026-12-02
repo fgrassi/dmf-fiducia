@@ -117,15 +117,19 @@ class CotacoesExpoTable
             ->recordUrl(fn (CotacaoExpo $record) => CotacaoExpoResource::getUrl('view', ['record' => $record]));
     }
 
-    /** getResponsaveisFechamentoChoices (legado): usuários da DMF com as credenciais fechamento e export. */
+    /**
+     * getResponsaveisFechamentoChoices (legado): usuários da DMF com as credenciais fechamento e export.
+     * Lê usuario e pessoa_usuario (pessoa 2, a DMF) em vez da view vw_usuarios_dmf, que é só essa junção e quebra quando o definer da view não existe no banco.
+     */
     private static function authors(): array
     {
-        return DB::table('vw_usuarios_dmf as v')
-            ->join('usuario as u', 'u.usuario_id', '=', 'v.usuario_id')
+        return DB::table('usuario as u')
+            ->join('pessoa_usuario as pu', 'pu.usuario_id', '=', 'u.usuario_id')
+            ->where('pu.pessoa_id', 2)
             ->where('u.credentials', 'like', '%fechamento%')
             ->where('u.credentials', 'like', '%export%')
-            ->orderBy('v.nome')
-            ->pluck('v.nome', 'v.usuario_id')
+            ->orderBy('u.nome')
+            ->pluck('u.nome', 'u.usuario_id')
             ->all();
     }
 
