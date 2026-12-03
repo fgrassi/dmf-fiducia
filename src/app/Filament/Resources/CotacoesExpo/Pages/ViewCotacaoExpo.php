@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CotacoesExpo\Pages;
 use App\Actions\CotacaoExpo\DeleteQuotation;
 use App\Actions\CotacaoExpo\DuplicateQuotation;
 use App\Actions\CotacaoExpo\FinishQuotation;
+use App\Actions\CotacaoExpo\QuotationPdf;
 use App\Actions\CotacaoExpo\RegisterFollowUp;
 use App\Filament\Resources\CotacoesExpo\CotacaoExpoResource;
 use App\Models\CotacaoExpo;
@@ -16,6 +17,8 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use TCPDF;
 
 class ViewCotacaoExpo extends ViewRecord
 {
@@ -40,6 +43,16 @@ class ViewCotacaoExpo extends ViewRecord
 
                     $this->redirect(CotacaoExpoResource::getUrl('index'));
                 })),
+            Action::make('gerarPdf')
+                ->label('Gerar PDF')
+                ->icon('heroicon-o-document-arrow-down')
+                ->color('gray')
+                ->action(fn (CotacaoExpo $record) => $this->download(app(QuotationPdf::class)->render($record), $record)),
+            Action::make('espelho')
+                ->label('Espelho')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->action(fn (CotacaoExpo $record) => $this->download(app(QuotationPdf::class)->mirror($record), $record, 'espelho_')),
             Action::make('duplicar')
                 ->label('Duplicar')
                 ->icon('heroicon-o-document-duplicate')
@@ -84,6 +97,15 @@ class ViewCotacaoExpo extends ViewRecord
                     ->success()
                     ->send();
             }));
+    }
+
+    private function download(TCPDF $pdf, CotacaoExpo $quotation, string $prefix = ''): StreamedResponse
+    {
+        return response()->streamDownload(
+            fn () => print ($pdf->Output('', 'S')),
+            $prefix.str_replace(['/', '\\'], '-', (string) $quotation->referencia).'.pdf',
+            ['Content-Type' => 'application/pdf'],
+        );
     }
 
     private function duplicate(bool $keepOwner): void

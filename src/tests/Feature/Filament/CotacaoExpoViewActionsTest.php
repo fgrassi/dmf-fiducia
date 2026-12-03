@@ -116,6 +116,16 @@ class CotacaoExpoViewActionsTest extends TestCase
         $this->assertStringContainsString('Follow up cotação', DB::table('cmn_client_fup')->value('descr'));
     }
 
+    public function test_downloads_the_proposal_and_the_mirror(): void
+    {
+        $this->page()
+            ->callAction('gerarPdf')
+            ->assertFileDownloaded();
+        $this->page()
+            ->callAction('espelho')
+            ->assertFileDownloaded();
+    }
+
     private function page(?CotacaoExpo $record = null): Testable
     {
         return Livewire::test(ViewCotacaoExpo::class, ['record' => ($record ?? $this->record)->getKey()]);
