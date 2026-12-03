@@ -220,7 +220,7 @@ class GenerateCharges
     }
 
     /**
-     * montarGruposIcPorRegraDespesa: cliente com "separar NF por grupo de despesas" tem uma IC por regra do modal;
+     * montarGruposIcPorRegraDespesa: cliente com "separar NF por grupo de despesas" na operação do embarque tem uma IC por regra do modal;
      * o que sobra vai para "Demais despesas". Sem fatiar (lista vazia) quando só um grupo teria itens.
      *
      * @param  Collection<int, FinExpensesValues>  $expenses
@@ -228,7 +228,10 @@ class GenerateCharges
      */
     private function ruleGroups(Embarque $b, Collection $expenses, int $clientId): array
     {
-        $rule = DB::table('fin_clients_nfse_regra')->where('ref_client', $clientId)->first();
+        $rule = DB::table('fin_clients_nfse_regra')
+            ->where('ref_client', $clientId)
+            ->where('impor_expor', $b->impor_expor)
+            ->first();
 
         if (! $rule || ! $rule->separar_nf_grupo_despesas) {
             return [];

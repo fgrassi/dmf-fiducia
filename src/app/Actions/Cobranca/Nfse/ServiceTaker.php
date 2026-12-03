@@ -13,7 +13,7 @@ use stdClass;
 
 /**
  * Tomador da NFS-e (NfseEmissaoService legado): Consignee (IMPO) / Shipper (EXPO) do BL, com o CNPJ/CPF lido do texto,
- * ou o Cliente da reserva. Sem BL (seguro, aéreo...) é sempre o cliente; com BL, a regra do cliente
+ * ou o Cliente da reserva. Sem BL (seguro, aéreo...) é sempre o cliente; com BL, a regra do cliente na operação do embarque
  * (fin_clients_nfse_regra.tomador) escolhe. Endereço e contato vêm do formulário e são completados pelo cadastro (pessoa).
  *
  * @phpstan-type Address array{cep:string, logradouro:string, numero:string, bairro:string, codigo_municipio:string, uf:string}
@@ -41,12 +41,17 @@ class ServiceTaker
         'RORAIMA' => 'RR', 'SANTA CATARINA' => 'SC', 'SAO PAULO' => 'SP', 'SERGIPE' => 'SE', 'TOCANTINS' => 'TO',
     ];
 
-    /** fin_clients_nfse_regra do cliente da reserva. */
+    /** fin_clients_nfse_regra do cliente da reserva na operação do embarque (importação ou exportação). */
     public static function rule(Embarque $embarque): ?stdClass
     {
         $client = ChargeRates::clientId($embarque);
 
-        return $client > 0 ? DB::table('fin_clients_nfse_regra')->where('ref_client', $client)->first() : null;
+        return $client > 0
+            ? DB::table('fin_clients_nfse_regra')
+                ->where('ref_client', $client)
+                ->where('impor_expor', $embarque->impor_expor)
+                ->first()
+            : null;
     }
 
     /** clienteBloqueiaEmissaoPorEmbarque: flag "bloquear emissão" da regra. */

@@ -27,7 +27,7 @@ class SicrediWebhookTest extends TestCase
         $this->charge = $this->boletoCharge();
         app(IssueBoleto::class)($this->charge, 1);
         // sem NFS-e na baixa: a regra do cliente bloqueia a emissão
-        DB::table('fin_clients_nfse_regra')->insert(['ref_client' => 20, 'tomador' => 'cliente', 'justificativa' => 'x', 'bloquear_emissao' => 1]);
+        DB::table('fin_clients_nfse_regra')->insert(['ref_client' => 20, 'impor_expor' => 'i', 'tomador' => 'cliente', 'justificativa' => 'x', 'bloquear_emissao' => 1]);
     }
 
     private function event(array $payload = [], string $query = '?token=segredo'): TestResponse
@@ -52,7 +52,8 @@ class SicrediWebhookTest extends TestCase
 
     public function test_the_nfse_of_a_boleto_client_is_issued_on_the_settlement(): void
     {
-        DB::table('fin_clients_nfse_regra')->delete();
+        // o bloqueio é da regra de exportação; a reserva é de importação
+        DB::table('fin_clients_nfse_regra')->update(['impor_expor' => 'e']);
         $this->mock(IssueNfse::class)->shouldReceive('withInstruction')->once()->withArgs(fn ($charge, $user, $sendEmail) => $charge->is($this->charge) && $sendEmail)->andReturnNull();
 
         $this->event()->assertOk()->assertJson(['outcome' => 'baixado']);

@@ -32,9 +32,17 @@ class SaveNfseRuleTest extends TestCase
         $this->assertSame(0, DB::table('fin_clients_nfse_regra_despesa')->count());
     }
 
+    public function test_the_same_client_has_one_rule_per_operation(): void
+    {
+        app(SaveNfseRule::class)($this->data(['tomador' => 'bl']), 5);
+        app(SaveNfseRule::class)($this->data(['impor_expor' => 'e']), 5);
+
+        $this->assertSame(['i' => 'bl', 'e' => 'cliente'], FinClientsNfseRegra::pluck('tomador', 'impor_expor')->all());
+    }
+
     /** @return array<string, mixed> */
     private function data(array $overrides = []): array
     {
-        return [...['ref_client' => 100, 'tomador' => 'cliente', 'justificativa' => 'teste'], ...$overrides];
+        return [...['ref_client' => 100, 'impor_expor' => 'i', 'tomador' => 'cliente', 'justificativa' => 'teste'], ...$overrides];
     }
 }

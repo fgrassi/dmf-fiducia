@@ -187,7 +187,7 @@ CREATE TABLE "fin_charges_nfse" ("fin_charges_nfse_id" INTEGER PRIMARY KEY AUTOI
 CREATE TABLE "fin_charges_types" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL, "prefix" TEXT);
 CREATE TABLE "fin_clients_boleto" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "ref_client" INTEGER, "prazo" TEXT, "prazo_imp" INTEGER DEFAULT 0, "prazo_exp" INTEGER DEFAULT 0, "boleto_imp" INTEGER DEFAULT 0, "boleto_exp" INTEGER DEFAULT 0, "boleto_automatico_imp" INTEGER DEFAULT 0, "boleto_automatico_exp" INTEGER DEFAULT 0);
 CREATE TABLE "fin_clients_exception" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "ref_client" INTEGER, "justificativa" TEXT, "created_at" TEXT, "created_by" INTEGER);
-CREATE TABLE "fin_clients_nfse_regra" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "ref_client" INTEGER NOT NULL, "tomador" TEXT NOT NULL, "justificativa" TEXT NOT NULL, "bloquear_emissao" INTEGER NOT NULL DEFAULT 0, "created_at" TEXT, "created_by" INTEGER, "updated_at" TEXT, "updated_by" INTEGER, "separar_nf_grupo_despesas" INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE "fin_clients_nfse_regra" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "ref_client" INTEGER NOT NULL, "impor_expor" TEXT NOT NULL, "tomador" TEXT NOT NULL, "justificativa" TEXT NOT NULL, "bloquear_emissao" INTEGER NOT NULL DEFAULT 0, "created_at" TEXT, "created_by" INTEGER, "updated_at" TEXT, "updated_by" INTEGER, "separar_nf_grupo_despesas" INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE "fin_clients_nfse_regra_despesa" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "ref_nfse_regra" INTEGER NOT NULL, "regra_despesa_cobranca_id" INTEGER NOT NULL);
 CREATE TABLE "fin_companies_rates" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "ref_pessoa" INTEGER NOT NULL, "ref_currency_rate" INTEGER NOT NULL, "tax" REAL NOT NULL);
 CREATE TABLE "fin_contato_cobranca" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "ref_pessoa" INTEGER NOT NULL, "email" TEXT NOT NULL, "created_by" INTEGER NOT NULL, "created_at" TEXT NOT NULL, "descr" TEXT NOT NULL);
@@ -440,7 +440,7 @@ CREATE UNIQUE INDEX "crm_trade_company_exclusion_crm_trade_company_exclusion_ana
 CREATE UNIQUE INDEX "crm_trade_company_exclusion_crm_trade_company_exclusion_cnpj_nome_unique" ON "crm_trade_company_exclusion" ("cnpj", "nome");
 CREATE UNIQUE INDEX "enviareserva_enviareserva_id" ON "enviareserva" ("enviareserva_id");
 CREATE UNIQUE INDEX "failed_jobs_failed_jobs_uuid_unique" ON "failed_jobs" ("uuid");
-CREATE UNIQUE INDEX "fin_clients_nfse_regra_uk_fin_clients_nfse_regra_ref_client" ON "fin_clients_nfse_regra" ("ref_client");
+CREATE UNIQUE INDEX "fin_clients_nfse_regra_uk_fin_clients_nfse_regra_client_tipo" ON "fin_clients_nfse_regra" ("ref_client", "impor_expor");
 CREATE UNIQUE INDEX "fin_clients_nfse_regra_despesa_uk_regra_despesa" ON "fin_clients_nfse_regra_despesa" ("ref_nfse_regra", "regra_despesa_cobranca_id");
 CREATE UNIQUE INDEX "fin_currencies_rates_values_uk_rate_date" ON "fin_currencies_rates_values" ("ref_currency_rate", "rate_date");
 CREATE UNIQUE INDEX "fin_email_texto_uk_fin_email_texto_mnemonico" ON "fin_email_texto" ("mnemonico");

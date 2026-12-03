@@ -20,12 +20,16 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 use UnitEnum;
 
-/** nfseRegraCliente (legado): regras de NFS-e por cliente, lidas na emissão (tomador padrão e bloqueio). */
+/** nfseRegraCliente (legado): regras de NFS-e por cliente e operação, lidas na emissão (tomador padrão e bloqueio) pela operação do embarque. */
 class NfseRuleResource extends Resource
 {
     public const TAKERS = [ServiceTaker::CLIENT => 'Cliente da Reserva', ServiceTaker::BL => 'Dados do BL'];
+
+    public const OPERATIONS = ['i' => 'Importação', 'e' => 'Exportação'];
 
     protected static ?string $model = FinClientsNfseRegra::class;
 
@@ -61,6 +65,17 @@ class NfseRuleResource extends Resource
                         ->pluck('nome', 'pessoa_id'))
                     ->getOptionLabelUsing(fn ($value) => Pessoa::query()->whereKey($value)->value('nome'))
                     ->columnSpanFull(),
+                Select::make('impor_expor')
+                    ->label('Operação')
+                    ->options(self::OPERATIONS)
+                    ->default('i')
+                    ->required()
+                    ->helperText('Cada cliente pode ter uma regra de importação e outra de exportação.')
+                    // incluir para um cliente e operação que já têm regra atualiza a regra (legado); só a edição pode colidir
+                    ->rule(fn (?FinClientsNfseRegra $record, Get $get) => Rule::unique('fin_clients_nfse_regra', 'impor_expor')
+                        ->where('ref_client', $get('ref_client'))
+                        ->ignore($record?->getKey()), fn (?FinClientsNfseRegra $record) => $record !== null)
+                    ->validationMessages(['unique' => 'Já existe regra deste cliente para esta operação.']),
                 Select::make('tomador')
                     ->label('Tomador')
                     ->options(self::TAKERS)
@@ -93,11 +108,16 @@ class NfseRuleResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with(['client', 'updatedBy', 'expenseRules']))
-            ->defaultSort('ref_client')
+            ->defaultSort(fn (Builder $query) => $query
+                ->orderBy(Pessoa::select('nome')->whereColumn('pessoa.pessoa_id', 'fin_clients_nfse_regra.ref_client'))
+                ->orderByDesc('impor_expor'))
             ->columns([
                 TextColumn::make('client.nome')
                     ->label('Cliente')
                     ->searchable(),
+                TextColumn::make('impor_expor')
+                    ->label('Operação')
+                    ->formatStateUsing(fn ($state) => self::OPERATIONS[$state] ?? $state),
                 TextColumn::make('tomador')
                     ->label('Tomador')
                     ->formatStateUsing(fn ($state) => self::TAKERS[$state] ?? $state),

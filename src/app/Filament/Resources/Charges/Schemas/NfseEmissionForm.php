@@ -351,6 +351,10 @@ class NfseEmissionForm
         $set('endereco_bairro', $found['bairro']);
         $set('endereco_uf', $found['uf']);
         $set('endereco_codigo_municipio', $found['codigo_municipio']);
+
+        if ($found['logradouro'] === '' || $found['bairro'] === '') {
+            Notification::make()->title('CEP de localidade: informe logradouro, número e bairro.')->warning()->send();
+        }
     }
 
     /** @return array{?float, ?float} valor emitido na nota e valor atual da fatia da operação na IC */

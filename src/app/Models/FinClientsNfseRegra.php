@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-/** Regra de NFS-e do cliente (fin_clients_nfse_regra): tomador padrão, bloqueio da emissão e NFS por grupo de despesas. */
+/** Regra de NFS-e do cliente por operação (fin_clients_nfse_regra, impor_expor i/e): tomador padrão, bloqueio da emissão e NFS por grupo de despesas. */
 class FinClientsNfseRegra extends Model
 {
     protected $table = 'fin_clients_nfse_regra';
