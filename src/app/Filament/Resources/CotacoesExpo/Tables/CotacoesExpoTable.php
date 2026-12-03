@@ -121,7 +121,7 @@ class CotacoesExpoTable
      * getResponsaveisFechamentoChoices (legado): usuários da DMF com as credenciais fechamento e export.
      * Lê usuario e pessoa_usuario (pessoa 2, a DMF) em vez da view vw_usuarios_dmf, que é só essa junção e quebra quando o definer da view não existe no banco.
      */
-    private static function authors(): array
+    public static function authors(): array
     {
         return DB::table('usuario as u')
             ->join('pessoa_usuario as pu', 'pu.usuario_id', '=', 'u.usuario_id')
