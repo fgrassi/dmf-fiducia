@@ -302,7 +302,7 @@ class CotacaoImpoForm
     }
 
     /** @param  list<?string>  $warnings */
-    private static function lines(array $warnings): ?HtmlString
+    public static function lines(array $warnings): ?HtmlString
     {
         $warnings = array_filter($warnings);
 
