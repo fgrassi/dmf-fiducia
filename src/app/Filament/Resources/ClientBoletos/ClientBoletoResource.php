@@ -110,6 +110,7 @@ class ClientBoletoResource extends Resource
                     ->sortable(),
                 TextColumn::make('client.cnpj')
                     ->label('CNPJ')
+                    ->wrap()
                     ->searchable(),
                 TextColumn::make('prazo')
                     ->label('OBS')
