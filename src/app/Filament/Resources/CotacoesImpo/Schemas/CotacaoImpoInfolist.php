@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\CotacoesImpo\Schemas;
 
+use App\Actions\CotacaoImpo\QuotationWarnings;
 use App\Models\CotacaoImpo;
 use App\Models\CotacaoImpoArquivo;
+use Filament\Actions\Action;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
@@ -12,8 +14,12 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 
-/** cotacaoImpo/show (legado): os dados da cotação, os equipamentos e os PDFs já gerados. As despesas ficam na aba própria. */
+/**
+ * cotacaoImpo/show (legado): os dados da cotação, com a observação do armador num aviso ao lado dele, os equipamentos e os PDFs já
+ * gerados. As despesas ficam na aba própria.
+ */
 class CotacaoImpoInfolist
 {
     public static function configure(Schema $schema): Schema
@@ -48,7 +54,12 @@ class CotacaoImpoInfolist
                             ->label('Porto Destino')
                             ->state(fn (CotacaoImpo $record) => $record->portoDestino?->label)
                             ->placeholder('-'),
-                        self::text('armador.nome', 'Armador'),
+                        self::text('armador.nome', 'Armador')
+                            ->suffixAction(self::carrierNoteAction('verObservacaoArmador')
+                                ->icon('heroicon-o-exclamation-triangle')
+                                ->color('warning')
+                                ->tooltip('Observação do Armador')
+                                ->visible(fn (CotacaoImpo $record) => self::carrierNote($record) !== null)),
                         self::text('coloader.nome', 'Coloader'),
                         TextEntry::make('incoterm')
                             ->label('Incoterm')
@@ -123,6 +134,24 @@ class CotacaoImpoInfolist
                             ->placeholder('Nenhum arquivo gerado'),
                     ]),
             ]);
+    }
+
+    /** O aviso com a observação do armador: abre pelo ícone ao lado do armador e sozinho ao abrir a cotação. */
+    public static function carrierNoteAction(string $name): Action
+    {
+        return Action::make($name)
+            ->modalHeading(fn (CotacaoImpo $record) => $record->armador?->nome)
+            ->modalDescription(fn (CotacaoImpo $record) => new HtmlString(nl2br(e((string) self::carrierNote($record)))))
+            ->modalIcon('heroicon-o-exclamation-triangle')
+            ->modalIconColor('warning')
+            ->modalWidth('md')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Fechar');
+    }
+
+    public static function carrierNote(CotacaoImpo $record): ?string
+    {
+        return $record->armador_id ? app(QuotationWarnings::class)->carrier((int) $record->armador_id) : null;
     }
 
     private static function text(string $name, string $label): TextEntry

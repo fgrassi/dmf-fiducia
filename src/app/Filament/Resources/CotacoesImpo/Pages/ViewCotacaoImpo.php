@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CotacoesImpo\Pages;
 use App\Actions\CotacaoImpo\DuplicateQuotation;
 use App\Actions\CotacaoImpo\GenerateQuotationPdf;
 use App\Filament\Resources\CotacoesImpo\CotacaoImpoResource;
+use App\Filament\Resources\CotacoesImpo\Schemas\CotacaoImpoInfolist;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
@@ -13,6 +14,22 @@ use Filament\Resources\Pages\ViewRecord;
 class ViewCotacaoImpo extends ViewRecord
 {
     protected static string $resource = CotacaoImpoResource::class;
+
+    /** A observação do armador abre num pop-up ao abrir a cotação, quando o armador tem uma. */
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        if (CotacaoImpoInfolist::carrierNote($this->getRecord())) {
+            $this->defaultAction = 'observacaoArmador';
+        }
+    }
+
+    public function observacaoArmadorAction(): Action
+    {
+        return CotacaoImpoInfolist::carrierNoteAction('observacaoArmador')
+            ->record(fn () => $this->getRecord());
+    }
 
     protected function getHeaderActions(): array
     {

@@ -9,6 +9,7 @@ use App\Filament\Resources\CotacoesImpo\RelationManagers\ItemsRelationManager;
 use App\Models\CotacaoImpo;
 use App\Models\CotacaoImpoItem;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -108,6 +109,29 @@ class CotacaoImpoResourceTest extends TestCase
             ->assertDontSee('-0001')
             ->assertSee('02/11/2026 10:11:12')
             ->assertSeeHtml('https://tracking.test/uploads/cotacao_impo/cotacao_impo_AB%20123.pdf');
+    }
+
+    public function test_shows_the_carrier_note_and_opens_it_in_a_popup(): void
+    {
+        $carrier = DB::table('armador')->insertGetId(['nome' => 'MSC', 'obs' => 'Sem reefer']);
+
+        $quotation = $this->quotation(['armador_id' => $carrier]);
+        Livewire::test(ViewCotacaoImpo::class, ['record' => $quotation->getKey()])
+            ->mountAction(TestAction::make('verObservacaoArmador')->schemaComponent('armador.nome', 'infolist'))
+            ->assertMountedActionModalSee('Observação do Armador: Sem reefer');
+
+        Livewire::test(ViewCotacaoImpo::class, ['record' => $quotation->getKey()])
+            ->assertDontSee('Observação do Armador: Sem reefer')
+            ->call('mountDefaultActions')
+            ->assertSet('mountedActions.0.name', 'observacaoArmador')
+            ->assertMountedActionModalSee(['MSC', 'Observação do Armador: Sem reefer'])
+            ->assertActionVisible(TestAction::make('verObservacaoArmador')->schemaComponent('armador.nome', 'infolist'));
+
+        $quiet = DB::table('armador')->insertGetId(['nome' => 'ONE', 'obs' => '']);
+        Livewire::test(ViewCotacaoImpo::class, ['record' => $this->quotation(['armador_id' => $quiet])->getKey()])
+            ->call('mountDefaultActions')
+            ->assertSet('mountedActions', [])
+            ->assertActionHidden(TestAction::make('verObservacaoArmador')->schemaComponent('armador.nome', 'infolist'));
     }
 
     public function test_typed_html_in_the_remarks_stays_as_text(): void
