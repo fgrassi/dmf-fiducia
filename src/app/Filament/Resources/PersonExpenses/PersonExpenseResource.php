@@ -176,9 +176,11 @@ class PersonExpenseResource extends Resource
             ])
             ->columns([
                 TextColumn::make('pessoa.nome')
-                    ->label('Cliente'),
+                    ->label('Cliente')
+                    ->wrap(),
                 TextColumn::make('expense.name')
-                    ->label('Despesa'),
+                    ->label('Despesa')
+                    ->wrap(),
                 TextColumn::make('impor_expor')
                     ->label('Tipo')
                     ->formatStateUsing(fn (?string $state) => self::TYPES[$state] ?? null),
@@ -193,6 +195,7 @@ class PersonExpenseResource extends Resource
                     ->label('Moeda'),
                 TextInputColumn::make('expense_value')
                     ->label('Valor')
+                    ->extraAttributes(['style' => 'min-width: 0; width: 8rem'])
                     ->type('number')
                     ->step(0.01)
                     ->rules(['required', 'numeric', 'min:0'])
