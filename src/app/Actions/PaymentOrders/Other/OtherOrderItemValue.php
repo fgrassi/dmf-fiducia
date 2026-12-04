@@ -50,13 +50,13 @@ class OtherOrderItemValue
         };
     }
 
-    /** indice: quantas vezes o valor se repete (BLs, equipamentos) ou 1. */
-    public function index(object $expense, Embarque $booking): float
+    /** indice: quantas vezes o valor se repete (BLs, equipamentos) ou 1. Por BL sem quantidade de BLs, NULL como o legado grava. */
+    public function index(object $expense, Embarque $booking): ?float
     {
         $unity = (int) DB::table('fin_expenses')->where('id', $expense->ref_expense)->value('ref_unity');
 
         return match ($unity) {
-            self::UNIT_BL => (float) $booking->qtd_bl,
+            self::UNIT_BL => $booking->qtd_bl === null ? null : (float) $booking->qtd_bl,
             self::UNIT_CONTAINER => $this->containers($booking, $expense),
             default => 1.0,
         };

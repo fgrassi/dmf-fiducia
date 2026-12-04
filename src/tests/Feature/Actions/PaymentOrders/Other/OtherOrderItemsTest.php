@@ -75,6 +75,7 @@ class OtherOrderItemsTest extends TestCase
         $value = app(OtherOrderItemValue::class);
 
         $this->assertSame([4.0, 1.0], [$value->index($freight, $booking), $value->index($this->expense(11), $booking)]);
+        $this->assertNull($value->index($freight, $this->booking(['qtd_bl' => null])));
         $this->assertSame(100.0, $value->unitWithCommissions($booking, $freight));
 
         $one = $this->expense(1, ['buying_rate' => 300]);
@@ -165,6 +166,11 @@ class OtherOrderItemsTest extends TestCase
 
         $this->assertStringContainsString('Apenas administradores', $remove($free, 'financial'));
         $this->assertStringContainsString('Instrução de Pagamento', $remove($instructed, 'admin'));
+        $paid = $this->item($order, 12, unit: 1, rate: 1, index: 1, value: 1, status: 1, dueTo: 5);
+        $this->taPayment($order, $paid);
+        $this->assertStringContainsString('baixa de TA', $remove($paid, 'admin'));
+        DB::table('ta_baixa')->delete();
+        $paid->delete();
         $this->assertNull($remove($free, 'admin,financial'));
         $this->assertSame([$instructed->getKey()], DB::table('ordem_pagamento_item')->pluck('ordem_pagamento_item_id')->all());
     }
@@ -253,6 +259,40 @@ class OtherOrderItemsTest extends TestCase
         $this->assertModelExists($other);
         $this->assertSame([0, 0, 1, 1], [DB::table('instrucao_pagamento_outros')->count(), DB::table('instrucao_pagamento_item_outros')->count(), OrdemPagamentoItem::count(), (int) $booking->fresh()->ctr_pgto_outros]);
         $this->assertSame(['Ordem de Pagamento Excluída', 7], [DB::table('rastreamento')->where('ref_embarque', $booking->getKey())->value('assunto'), (int) DB::table('rastreamento')->where('ref_embarque', $booking->getKey())->value('created_by')]);
+    }
+
+    public function test_an_order_with_a_ta_payment_is_not_deleted_and_keeps_its_instruction_lines(): void
+    {
+        $booking = $this->booking();
+        $order = $this->order();
+        $item = $this->item($order, 10, unit: 1, rate: 1, index: 1, value: 1, status: 1, dueTo: 5);
+        $instruction = DB::table('instrucao_pagamento_outros')->insertGetId(['ordem_pagamento_id' => $order->getKey(), 'created_at' => '2026-10-01']);
+        DB::table('instrucao_pagamento_item_outros')->insert(['instrucao_pagamento_outros_id' => $instruction, 'ordem_pagamento_item_id' => $item->getKey(), 'valor' => 1]);
+        $this->taPayment($order, $item);
+
+        try {
+            app(DeleteOtherPaymentOrder::class)($order, 7);
+            $this->fail('A ordem com baixa de TA foi excluída.');
+        } catch (DomainException $e) {
+            $this->assertStringContainsString('baixa de TA', $e->getMessage());
+        }
+
+        $this->assertModelExists($order);
+        $this->assertSame([1, 0], [DB::table('instrucao_pagamento_item_outros')->count(), DB::table('rastreamento')->where('ref_embarque', $booking->getKey())->count()]);
+    }
+
+    private function taPayment(OrdemPagamento $order, OrdemPagamentoItem $item): void
+    {
+        DB::table('ta_baixa')->insert([
+            'fin_expenses_values_id' => $item->ref_expense,
+            'embarque_id' => $order->ref_embarque,
+            'ordem_pagamento_id' => $order->getKey(),
+            'ordem_pagamento_item_id' => $item->getKey(),
+            'valor_ta' => 1,
+            'taxa' => 1,
+            'valor_pago' => 1,
+            'data_pagamento' => '2026-11-20',
+        ]);
     }
 
     /** @param  array<string, mixed>  $attributes */

@@ -60,8 +60,14 @@ class ViewOtherPaymentOrder extends ViewRecord
                 ->requiresConfirmation()
                 ->modalHeading('Excluir a ordem de pagamento?')
                 ->modalDescription('Apaga a ordem, os itens e as instruções de pagamento e devolve a reserva à fila de pagamento de outros.')
-                ->action(function (OrdemPagamento $record) {
-                    app(DeleteOtherPaymentOrder::class)($record, auth()->id());
+                ->action(function (OrdemPagamento $record, Action $action) {
+                    try {
+                        app(DeleteOtherPaymentOrder::class)($record, auth()->id());
+                    } catch (DomainException $e) {
+                        Notification::make()->title($e->getMessage())->warning()->send();
+                        $action->halt();
+                    }
+
                     Notification::make()->title('Registro excluído com sucesso.')->success()->send();
 
                     return redirect(OtherPaymentOrderResource::getUrl());
