@@ -6,6 +6,7 @@ use App\Actions\CotacaoXls\AddCarrier;
 use App\Actions\CotacaoXls\CarrierNotes;
 use App\Actions\CotacaoXls\ImportMatrices;
 use App\Actions\CotacaoXls\SaveRoute;
+use App\Filament\Resources\CotacoesXls\CotacaoXlsResource;
 use App\Models\Armador;
 use App\Models\CmnCurrency;
 use App\Models\CotacaoXlsItem;
@@ -20,21 +21,19 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
-use Filament\Tables\Columns\ColumnGroup;
-use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * cotacaoXls/loadItens, a parte de cima (legado): uma linha por rota de armador, com o frete de cada equipamento (moeda, valor e
- * profit) e o transit time, a rota e o free time editáveis na própria tabela. Armador, agente, portos e validades mudam pela edição
- * da linha, que reimporta as matrizes.
+ * profit), o transit time, a rota e o free time editados num modal ao clicar no texto da célula. Armador, agente, portos e validades
+ * mudam pela edição da linha, que reimporta as matrizes.
  */
 class RoutesRelationManager extends RelationManager
 {
@@ -82,7 +81,7 @@ class RoutesRelationManager extends RelationManager
         $equipments = TipoContainer::query()->whereKey($this->getOwnerRecord()->equipmentIds())->pluck('nome', 'tipo_container_id');
 
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['armador', 'agente', 'portoOrigem', 'portoDestino', 'valores']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['armador', 'agente', 'portoOrigem', 'portoDestino', 'valores.moeda']))
             ->paginated(false)
             ->columns([
                 TextColumn::make('armador.nome')
@@ -97,34 +96,21 @@ class RoutesRelationManager extends RelationManager
                 TextColumn::make('portoDestino.nome')
                     ->label('Destino')
                     ->wrap(),
-                ...$this->getOwnerRecord()->equipmentIds()->map(fn (int $equipment) => ColumnGroup::make((string) ($equipments[$equipment] ?? $equipment), [
-                    SelectColumn::make("frete_{$equipment}_moeda")
-                        ->label('Moeda')
-                        ->options(fn () => CmnCurrency::query()->orderBy('name')->pluck('symbol', 'id'))
-                        ->selectablePlaceholder(false)
-                        ->state(fn (CotacaoXlsItem $record) => self::freight($record, $equipment)?->moeda_id)
-                        ->disabled(fn (CotacaoXlsItem $record) => ! self::freight($record, $equipment))
-                        ->updateStateUsing(fn (CotacaoXlsItem $record, $state) => self::freight($record, $equipment)?->update(['moeda_id' => $state])),
-                    self::amount("frete_{$equipment}_valor", 'Valor', fn (CotacaoXlsItem $record) => self::freight($record, $equipment), 'valor'),
-                    self::amount("frete_{$equipment}_profit", 'Profit', fn (CotacaoXlsItem $record) => self::freight($record, $equipment), 'profit'),
-                ]))->all(),
-                TextInputColumn::make('transit_time')
-                    ->label('Transit Time')
-                    ->type('number')
-                    ->rules(['nullable', 'integer', 'min:0']),
-                TextInputColumn::make('rota')
-                    ->label('Rota')
-                    ->rules(['nullable', 'max:255']),
+                ...$this->getOwnerRecord()->equipmentIds()->map(fn (int $equipment) => self::freightColumn($equipment, (string) ($equipments[$equipment] ?? $equipment)))->all(),
+                self::field('transit_time', 'Transit Time', TextInput::make('transit_time')
+                    ->integer()
+                    ->minValue(0)),
+                self::field('rota', 'Rota', TextInput::make('rota')
+                    ->maxLength(255)),
                 TextColumn::make('validade')
                     ->label('Validade Inicial')
                     ->date('d/m/Y'),
                 TextColumn::make('validade_final')
                     ->label('Validade Final')
                     ->date('d/m/Y'),
-                TextInputColumn::make('free_time')
-                    ->label('Free Time')
-                    ->type('number')
-                    ->rules(['nullable', 'integer', 'min:0']),
+                self::field('free_time', 'Free Time', TextInput::make('free_time')
+                    ->integer()
+                    ->minValue(0)),
             ])
             ->headerActions([
                 Action::make('incluirArmador')
@@ -138,7 +124,11 @@ class RoutesRelationManager extends RelationManager
                             ->searchable()
                             ->options(fn () => self::carriers()),
                     ])
-                    ->action(fn (array $data) => app(AddCarrier::class)($this->getOwnerRecord(), (int) $data['armador_id'])),
+                    ->action(function (array $data) {
+                        app(AddCarrier::class)($this->getOwnerRecord(), (int) $data['armador_id']);
+
+                        $this->redirect(CotacaoXlsResource::getUrl('view', ['record' => $this->getOwnerRecord()]));
+                    }),
             ])
             ->recordActions([
                 EditAction::make()
@@ -185,17 +175,55 @@ class RoutesRelationManager extends RelationManager
         return $route->valores->firstWhere('tipo_container_id', $equipment);
     }
 
-    /** @param  callable(CotacaoXlsItem): ?CotacaoXlsItemValor  $freight */
-    private static function amount(string $name, string $label, callable $freight, string $column): TextInputColumn
+    /** O frete do equipamento: a moeda e o valor, com o profit embaixo, editados num modal ao clicar. */
+    private static function freightColumn(int $equipment, string $label): TextColumn
     {
-        return TextInputColumn::make($name)
+        $amount = fn ($value) => $value === null ? null : number_format((float) $value, 2, ',', '.');
+
+        return TextColumn::make("frete_{$equipment}")
             ->label($label)
-            ->type('number')
-            ->step(0.01)
-            ->rules(['nullable', 'numeric'])
-            ->state(fn (CotacaoXlsItem $record) => $freight($record)?->{$column})
-            ->disabled(fn (CotacaoXlsItem $record) => ! $freight($record))
-            ->updateStateUsing(fn (CotacaoXlsItem $record, $state) => $freight($record)?->update([$column => (float) $state]));
+            ->state(fn (CotacaoXlsItem $record) => ($freight = self::freight($record, $equipment)) ? trim($freight->moeda?->symbol.' '.($amount($freight->valor) ?? '—')) : null)
+            ->description(fn (CotacaoXlsItem $record) => ($profit = $amount(self::freight($record, $equipment)?->profit)) === null ? null : "Profit {$profit}")
+            ->action(Action::make("frete_{$equipment}")
+                ->modalHeading(fn (CotacaoXlsItem $record) => "Frete {$label} · {$record->armador?->nome}")
+                ->modalWidth('md')
+                ->modalSubmitActionLabel('Salvar')
+                ->disabled(fn (CotacaoXlsItem $record) => ! self::freight($record, $equipment))
+                ->fillForm(fn (CotacaoXlsItem $record) => self::freight($record, $equipment)?->only(['moeda_id', 'valor', 'profit']) ?? [])
+                ->schema([
+                    Select::make('moeda_id')
+                        ->label('Moeda')
+                        ->required()
+                        ->options(fn () => CmnCurrency::query()->orderBy('name')->pluck('symbol', 'id')),
+                    TextInput::make('valor')
+                        ->label('Valor')
+                        ->numeric()
+                        ->step(0.01),
+                    TextInput::make('profit')
+                        ->label('Profit')
+                        ->numeric()
+                        ->step(0.01),
+                ])
+                ->action(fn (CotacaoXlsItem $record, array $data) => self::freight($record, $equipment)?->update([
+                    'moeda_id' => $data['moeda_id'],
+                    'valor' => (float) $data['valor'],
+                    'profit' => (float) $data['profit'],
+                ])));
+    }
+
+    /** Um campo da rota editado num modal ao clicar no texto. */
+    private static function field(string $name, string $label, TextInput $input): TextColumn
+    {
+        return TextColumn::make($name)
+            ->label($label)
+            ->placeholder('definir')
+            ->action(Action::make($name)
+                ->modalHeading(fn (CotacaoXlsItem $record) => "{$label} · {$record->armador?->nome}")
+                ->modalWidth('md')
+                ->modalSubmitActionLabel('Salvar')
+                ->fillForm(fn (CotacaoXlsItem $record) => [$name => $record->{$name}])
+                ->schema([$input->label($label)])
+                ->action(fn (CotacaoXlsItem $record, array $data) => $record->update([$name => $data[$name] === '' ? null : $data[$name]])));
     }
 
     /** @return array<int, string> */

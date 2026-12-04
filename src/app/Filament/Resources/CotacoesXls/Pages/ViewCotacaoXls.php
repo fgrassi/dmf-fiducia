@@ -6,14 +6,20 @@ use App\Actions\CotacaoXls\DuplicateTariff;
 use App\Actions\CotacaoXls\ExportTariff;
 use App\Actions\CotacaoXls\TariffEquipment;
 use App\Filament\Resources\CotacoesXls\CotacaoXlsResource;
+use App\Filament\Resources\CotacoesXls\RelationManagers\FeesRelationManager;
+use App\Models\Armador;
 use App\Models\TipoContainer;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Resources\RelationManagers\RelationGroup;
 
-/** A página é recarregada depois das ações que mudam os equipamentos, porque eles são as colunas das duas abas. */
+/**
+ * A página é recarregada depois das ações que mudam os equipamentos, porque eles são as colunas das duas abas, e depois de incluir um
+ * armador, porque cada armador tem a sua tabela de taxas de destino.
+ */
 class ViewCotacaoXls extends ViewRecord
 {
     protected static string $resource = CotacaoXlsResource::class;
@@ -71,6 +77,23 @@ class ViewCotacaoXls extends ViewRecord
                         ->helperText('Em branco, a cópia é para o mesmo cliente. Para um cliente com armadores vinculados, só vão os armadores dele.'),
                 ])
                 ->action(fn (array $data) => $this->duplicate(($data['cliente_id'] ?? null) ? (int) $data['cliente_id'] : null)),
+        ];
+    }
+
+    /** As taxas de destino numa tabela por armador, uma embaixo da outra na mesma aba. */
+    protected function getAllRelationManagers(): array
+    {
+        $tariff = $this->getRecord();
+        $carrierIds = $tariff->carrierIds()->merge($tariff->despesas()->pluck('armador_id'));
+
+        return [
+            ...parent::getAllRelationManagers(),
+            RelationGroup::make('Taxas de destino', Armador::query()
+                ->whereKey($carrierIds->unique()->all())
+                ->orderBy('nome')
+                ->pluck('armador_id')
+                ->map(fn (int $carrierId) => FeesRelationManager::make(['armadorId' => $carrierId]))
+                ->all()),
         ];
     }
 

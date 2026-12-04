@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CotacoesXls\RelationManagers;
 
 use App\Actions\CotacaoXls\TariffFees;
+use App\Models\Armador;
 use App\Models\CmnCurrency;
 use App\Models\CotacaoXlsArmadorDespesa;
 use App\Models\FinExpenses;
@@ -10,19 +11,17 @@ use App\Models\Porto;
 use App\Models\TipoContainer;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Tables\Columns\ColumnGroup;
-use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
- * cotacaoXls/loadItens, a parte de baixo (legado): as taxas de destino, uma linha por armador e despesa, com a moeda, o valor e o
- * profit de cada destino e equipamento do tarifário. A célula que ainda não existe é criada ao ser editada (editMoedaE, editValorE
- * e editProfitE).
+ * cotacaoXls/loadItens, a parte de baixo (legado): as taxas de destino de um armador (a página monta uma tabela por armador), uma
+ * linha por despesa e uma coluna por destino e equipamento do tarifário, com a moeda, o valor e o profit editados num modal ao clicar
+ * na célula. A célula que ainda não existe é criada ao ser editada (editMoedaE, editValorE e editProfitE).
  *
  * Diferença do legado, por correção: o profit de uma célula nova é gravado no profit (editProfitE gravava no valor).
  */
@@ -31,6 +30,8 @@ class FeesRelationManager extends RelationManager
     protected static string $relationship = 'despesas';
 
     protected static ?string $title = 'Taxas de destino';
+
+    public int $armadorId;
 
     public function isReadOnly(): bool
     {
@@ -42,47 +43,56 @@ class FeesRelationManager extends RelationManager
         $quotation = $this->getOwnerRecord();
         $equipments = TipoContainer::query()->whereKey($quotation->equipmentIds())->pluck('nome', 'tipo_container_id');
         $ports = Porto::query()->whereKey($quotation->destinationIds())->pluck('nome', 'porto_id');
+        $currencies = CmnCurrency::query()->orderBy('name')->pluck('symbol', 'id');
+        $amount = fn ($value) => $value === null ? null : number_format((float) $value, 2, ',', '.');
         $columns = [];
 
         foreach ($quotation->destinationIds() as $port) {
             foreach ($quotation->equipmentIds() as $equipment) {
+                $label = ($ports[$port] ?? $port).' · '.($equipments[$equipment] ?? $equipment);
                 $cell = fn (CotacaoXlsArmadorDespesa $record) => app(TariffFees::class)->cell($quotation, (int) $record->armador_id, (int) $record->despesa_id, $port, $equipment);
 
-                $columns[] = ColumnGroup::make(($ports[$port] ?? $port).' · '.($equipments[$equipment] ?? $equipment), [
-                    SelectColumn::make("taxa_{$port}_{$equipment}_moeda")
-                        ->label('Moeda')
-                        ->options(fn () => CmnCurrency::query()->orderBy('name')->pluck('symbol', 'id'))
-                        ->state(fn (CotacaoXlsArmadorDespesa $record) => $cell($record)->moeda_id)
-                        ->updateStateUsing(fn (CotacaoXlsArmadorDespesa $record, $state) => $cell($record)->fill(['moeda_id' => $state])->save()),
-                    ...collect(['valor' => 'Valor', 'profit' => 'Profit'])->map(fn (string $label, string $column) => TextInputColumn::make("taxa_{$port}_{$equipment}_{$column}")
-                        ->label($label)
-                        ->type('number')
-                        ->step(0.01)
-                        ->rules(['nullable', 'numeric'])
-                        ->state(fn (CotacaoXlsArmadorDespesa $record) => $cell($record)->{$column})
-                        ->updateStateUsing(fn (CotacaoXlsArmadorDespesa $record, $state) => $cell($record)->fill([$column => $state === null || $state === '' ? null : (float) $state])->save()))
-                        ->values()
-                        ->all(),
-                ]);
+                $columns[] = TextColumn::make("taxa_{$port}_{$equipment}")
+                    ->label($label)
+                    ->state(fn (CotacaoXlsArmadorDespesa $record) => ($fee = $cell($record))->valor === null && $fee->profit === null ? null : trim(($currencies[$fee->moeda_id] ?? '').' '.($amount($fee->valor) ?? '—')))
+                    ->description(fn (CotacaoXlsArmadorDespesa $record) => ($profit = $amount($cell($record)->profit)) === null ? null : "Profit {$profit}")
+                    ->placeholder('definir')
+                    ->action(Action::make("taxa_{$port}_{$equipment}")
+                        ->modalHeading(fn (CotacaoXlsArmadorDespesa $record) => $record->expense?->label.' · '.$label)
+                        ->modalWidth('md')
+                        ->modalSubmitActionLabel('Salvar')
+                        ->fillForm(fn (CotacaoXlsArmadorDespesa $record) => $cell($record)->only(['moeda_id', 'valor', 'profit']))
+                        ->schema([
+                            Select::make('moeda_id')
+                                ->label('Moeda')
+                                ->options($currencies),
+                            TextInput::make('valor')
+                                ->label('Valor')
+                                ->numeric()
+                                ->step(0.01),
+                            TextInput::make('profit')
+                                ->label('Profit')
+                                ->numeric()
+                                ->step(0.01),
+                        ])
+                        ->action(fn (CotacaoXlsArmadorDespesa $record, array $data) => $cell($record)->fill($data)->save()));
             }
         }
 
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query
-                ->with(['armador', 'expense.unity'])
+                ->with('expense.unity')
                 ->whereIn('cotacao_xls_armador_despesa_id', fn (QueryBuilder $q) => $q
                     ->from('cotacao_xls_armador_despesa')
                     ->selectRaw('min(cotacao_xls_armador_despesa_id)')
                     ->where('cotacao_xls_id', $quotation->getKey())
-                    ->groupBy('armador_id', 'despesa_id'))
+                    ->where('armador_id', $this->armadorId)
+                    ->groupBy('despesa_id'))
                 ->reorder()
-                ->orderBy('armador_id')
                 ->orderBy('cotacao_xls_armador_despesa_id'))
+            ->heading(Armador::query()->whereKey($this->armadorId)->value('nome'))
             ->paginated(false)
             ->columns([
-                TextColumn::make('armador.nome')
-                    ->label('Armador')
-                    ->wrap(),
                 TextColumn::make('expense.label')
                     ->label('Despesa')
                     ->wrap(),
@@ -94,10 +104,6 @@ class FeesRelationManager extends RelationManager
                     ->icon('heroicon-o-plus')
                     ->modalWidth('md')
                     ->schema([
-                        Select::make('armador_id')
-                            ->label('Armador')
-                            ->required()
-                            ->options(fn () => $quotation->items()->with('armador')->get()->pluck('armador.nome', 'armador_id')),
                         Select::make('despesa_id')
                             ->label('Despesa')
                             ->required()
@@ -109,7 +115,7 @@ class FeesRelationManager extends RelationManager
                                 ->get()
                                 ->mapWithKeys(fn (FinExpenses $expense) => [$expense->getKey() => $expense->label])),
                     ])
-                    ->action(fn (array $data) => app(TariffFees::class)->add($quotation, (int) $data['armador_id'], (int) $data['despesa_id'])),
+                    ->action(fn (array $data) => app(TariffFees::class)->add($quotation, $this->armadorId, (int) $data['despesa_id'])),
             ])
             ->recordActions([
                 Action::make('remover')

@@ -4,7 +4,6 @@ namespace App\Filament\Resources\CotacoesXls;
 
 use App\Filament\Resources\CotacoesXls\Pages\ListCotacoesXls;
 use App\Filament\Resources\CotacoesXls\Pages\ViewCotacaoXls;
-use App\Filament\Resources\CotacoesXls\RelationManagers\FeesRelationManager;
 use App\Filament\Resources\CotacoesXls\RelationManagers\RoutesRelationManager;
 use App\Models\CotacaoXls;
 use App\Models\Pessoa;
@@ -117,7 +116,6 @@ class CotacaoXlsResource extends Resource
     {
         return [
             RoutesRelationManager::class,
-            FeesRelationManager::class,
         ];
     }
 

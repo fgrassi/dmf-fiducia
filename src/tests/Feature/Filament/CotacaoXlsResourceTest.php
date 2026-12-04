@@ -98,9 +98,9 @@ class CotacaoXlsResourceTest extends TestCase
         $this->assertDatabaseHas('cotacao_xls_armador_despesa', ['cotacao_xls_id' => $tariff->getKey(), 'despesa_id' => 13, 'porto_id' => 2]);
 
         $routes()
-            ->call('updateTableColumnState', 'frete_6_valor', (string) $route->getKey(), '1200')
-            ->call('updateTableColumnState', 'frete_6_profit', (string) $route->getKey(), '80')
-            ->call('updateTableColumnState', 'transit_time', (string) $route->getKey(), '35');
+            ->callAction(TestAction::make('frete_6')->table($route), ['moeda_id' => 2, 'valor' => 1200, 'profit' => 80])
+            ->callAction(TestAction::make('transit_time')->table($route), ['transit_time' => 35]);
+        $routes()->assertSee('USD 1.200,00')->assertSee('Profit 80,00');
         $freight = $route->valores()->sole();
         $this->assertSame([1200.0, 80.0, 35], [(float) $freight->valor, (float) $freight->profit, (int) $route->refresh()->transit_time]);
 
@@ -112,19 +112,34 @@ class CotacaoXlsResourceTest extends TestCase
     {
         $tariff = app(CreateTariff::class)(1, [1], [6, 7], $this->user);
         $tariff->items()->sole()->update(['porto_destino_id' => 2]);
-        $fees = fn () => Livewire::test(FeesRelationManager::class, ['ownerRecord' => $tariff->fresh(), 'pageClass' => ViewCotacaoXls::class]);
+        $fees = fn () => Livewire::test(FeesRelationManager::class, ['ownerRecord' => $tariff->fresh(), 'pageClass' => ViewCotacaoXls::class, 'armadorId' => 1]);
 
-        $fees()->callAction(TestAction::make('incluirDespesa')->table(), ['armador_id' => 1, 'despesa_id' => 30]);
+        $fees()->callAction(TestAction::make('incluirDespesa')->table(), ['despesa_id' => 30]);
         $this->assertSame(2, $tariff->despesas()->where('despesa_id', 30)->count());
 
         $row = $tariff->despesas()->where('despesa_id', 30)->orderBy('cotacao_xls_armador_despesa_id')->first();
         $tariff->despesas()->where('despesa_id', 30)->where('tipo_container_id', 7)->delete();
         $fees()
             ->assertCanSeeTableRecords([$row])
-            ->call('updateTableColumnState', 'taxa_2_7_profit', (string) $row->getKey(), '15');
-        $this->assertDatabaseHas('cotacao_xls_armador_despesa', ['despesa_id' => 30, 'tipo_container_id' => 7, 'profit' => 15, 'valor' => null]);
+            ->callAction(TestAction::make('taxa_2_7')->table($row), ['moeda_id' => 2, 'valor' => null, 'profit' => 15]);
+        $this->assertDatabaseHas('cotacao_xls_armador_despesa', ['despesa_id' => 30, 'tipo_container_id' => 7, 'moeda_id' => 2, 'profit' => 15, 'valor' => null]);
+
+        $fees()->assertSee('Profit 15,00')->assertSee('definir');
 
         $fees()->callAction(TestAction::make('remover')->table($row));
         $this->assertSame(0, $tariff->despesas()->where('despesa_id', 30)->count());
+    }
+
+    public function test_the_fees_are_one_table_per_carrier(): void
+    {
+        $tariff = app(CreateTariff::class)(1, [1, 2], [6], $this->user);
+        $tariff->items()->update(['porto_destino_id' => 2]);
+        $fees = fn (int $carrierId) => Livewire::test(FeesRelationManager::class, ['ownerRecord' => $tariff->fresh(), 'pageClass' => ViewCotacaoXls::class, 'armadorId' => $carrierId]);
+        $fees(1)->callAction(TestAction::make('incluirDespesa')->table(), ['despesa_id' => 30]);
+
+        $group = Livewire::test(ViewCotacaoXls::class, ['record' => $tariff->getKey()])->instance()->getRelationManagers()[1];
+        $this->assertEqualsCanonicalizing([1, 2], array_map(fn ($manager) => $manager->getProperties()['armadorId'], $group->getManagers()));
+        $fees(1)->assertCountTableRecords(1)->assertSee('MSC');
+        $fees(2)->assertCountTableRecords(0)->assertSee('Maersk');
     }
 }
