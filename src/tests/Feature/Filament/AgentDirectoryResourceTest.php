@@ -106,7 +106,8 @@ class AgentDirectoryResourceTest extends TestCase
             ->assertActionHidden(TestAction::make('restriction')->table($row))
             ->assertActionHidden(TestAction::make('remove')->table($row))
             ->assertActionHidden('addAgent')
-            ->assertActionHidden('release');
+            ->assertActionHidden('release')
+            ->assertActionHidden('countryNote');
 
         $this->actingAs($this->user('auxiliares', 'director'));
         Livewire::test(CountryAgents::class, ['record' => $usa->getKey()])
@@ -116,12 +117,14 @@ class AgentDirectoryResourceTest extends TestCase
             ])
             ->assertHasNoFormErrors()
             ->callAction(TestAction::make('restriction')->table($row))
-            ->callAction('release');
+            ->callAction('release')
+            ->callAction('countryNote', ['observacao' => 'Só pelo diretor']);
 
         $row->refresh();
         $this->assertSame([3, 'e', 's', 1500.5, 'Só FCL', 1], [(int) $row->ordem, $row->impor_expor, $row->restricao_exw, (float) $row->valor_restricao_exw, $row->obs, (int) $row->restricao]);
         $this->assertSame(['Agente Renomeado', 1], [DB::table('pessoa')->where('pessoa_id', 5)->value('nome'), (int) DB::table('pessoa')->where('pessoa_id', 5)->value('usar_bl_agente')]);
         $this->assertSame('n', $usa->fresh()->ctr_diretorio);
+        $this->assertSame('Só pelo diretor', $usa->fresh()->observacao);
 
         Livewire::test(CountryAgents::class, ['record' => $usa->getKey()])
             ->callAction(TestAction::make('remove')->table($row));

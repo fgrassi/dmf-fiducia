@@ -8,6 +8,7 @@ use App\Filament\Resources\Agents\AgentResource;
 use App\Models\AgenteContato;
 use App\Models\Pessoa;
 use App\Models\Porto;
+use Closure;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -56,7 +57,14 @@ class ManageAgentContacts extends ManageRelatedRecords
                     ->email()
                     ->required()
                     ->live(onBlur: true)
-                    ->maxLength(100),
+                    ->maxLength(100)
+                    ->rules([
+                        fn (string $operation, ?AgenteContato $record) => function (string $attribute, mixed $value, Closure $fail) use ($operation, $record) {
+                            if ($operation === 'edit' && $value !== $record?->email && ! auth()->user()?->hasLegacyCredential('director') && $this->differsFromAgentDomain((string) $value)) {
+                                $fail("O e-mail deve ser do domínio do agente ({$this->getOwnerRecord()->domain}). Só o diretor pode alterá-lo para outro domínio.");
+                            }
+                        },
+                    ]),
                 Textarea::make('justificativa')
                     ->label('Justificativa')
                     ->helperText(fn () => "O domínio informado é diferente do cadastrado para essa empresa ({$this->getOwnerRecord()->domain}). Por favor insira uma justificativa.")

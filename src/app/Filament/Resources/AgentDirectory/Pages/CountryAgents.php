@@ -81,6 +81,7 @@ class CountryAgents extends ManageRelatedRecords
                 ->label('Observações do país')
                 ->icon('heroicon-o-pencil-square')
                 ->color('gray')
+                ->visible(fn () => AgentDirectoryResource::isDirector())
                 ->fillForm(fn () => ['observacao' => $this->getOwnerRecord()->observacao])
                 ->schema([
                     Textarea::make('observacao')

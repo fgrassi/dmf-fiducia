@@ -95,6 +95,28 @@ class AgentResourceTest extends TestCase
         $this->assertSame(1, DB::table('cmn_messages')->count());
     }
 
+    public function test_only_director_moves_a_contact_email_outside_the_domain(): void
+    {
+        $agent = $this->agent();
+        $contact = $this->contact($agent, 'i');
+        $edit = TestAction::make('edit')->table($contact);
+
+        $this->actingAs($this->user('auxiliares'));
+        Livewire::test(ManageAgentContacts::class, ['record' => $agent->getKey()])
+            ->callAction($edit, ['name' => 'Contato', 'email' => 'x@gmail.com'])
+            ->assertHasFormErrors(['email']);
+        Livewire::test(ManageAgentContacts::class, ['record' => $agent->getKey()])
+            ->callAction($edit, ['name' => 'Novo nome', 'email' => 'c@agente.cl'])
+            ->assertHasNoFormErrors();
+
+        $this->actingAs($this->user('auxiliares', 'director'));
+        Livewire::test(ManageAgentContacts::class, ['record' => $agent->getKey()])
+            ->callAction($edit, ['name' => 'Novo nome', 'email' => 'x@gmail.com'])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('x@gmail.com', $contact->fresh()->email);
+    }
+
     public function test_justification_is_required_only_for_an_email_outside_the_domain(): void
     {
         $agent = $this->agent();
