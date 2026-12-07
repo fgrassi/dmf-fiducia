@@ -59,9 +59,6 @@ class ChangeStatus
 
     private function warnExport(Embarque $booking, string $justification): void
     {
-        $html = 'A reserva '.e($booking->booking).' foi cancelada, gentileza verificar, pois existe seguro adicionado.'
-            .'<br/><br/>Segue a justificativa do cancelamento:<br/>'.nl2br(e($justification));
-
-        Alert::InsuredBookingCancelled->send('AVISO! Cancelamento de Reserva com Seguro', $html, fn ($mail) => $mail->from('system@dmflog.com.br', 'DMF Logistics'));
+        Alert::InsuredBookingCancelled->sendTemplate(['justificativa' => nl2br(e($justification))], $booking->getKey(), fn ($mail) => $mail->from('system@dmflog.com.br', 'DMF Logistics'));
     }
 }

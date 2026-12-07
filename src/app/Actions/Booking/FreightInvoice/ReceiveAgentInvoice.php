@@ -40,12 +40,7 @@ class ReceiveAgentInvoice
 
         if ($stored) {
             // o arquivo já está gravado: falha no aviso não pode virar erro para o agente
-            rescue(fn () => Alert::AgentInvoiceReceived->send(
-                "Freight Invoice recebida do agente | {$booking->booking}",
-                '<p>O agente de origem enviou a freight invoice da reserva <strong>'.e($booking->booking).'</strong>.</p>'
-                    .'<p>O arquivo está em Documentos de Embarque, tipo FREIGHT INVOICE.</p>'
-                    .'<p>House BL: '.e($booking->house_bl).'<br />Master BL: '.e($booking->master_bl).'</p>',
-            ));
+            rescue(fn () => Alert::AgentInvoiceReceived->sendTemplate([], $booking->getKey()));
         }
 
         return $stored;

@@ -400,9 +400,9 @@ class UpdateBooking
             : [];
 
         DB::afterCommit(function () use ($booking, $justification, $attachments) {
-            Alert::QuotationValidityChanged->send(
-                self::VALIDITY_SUBJECT." - {$booking->booking} - {$booking->exportador?->nome}",
-                'Justificativa: '.nl2br(e($justification)),
+            Alert::QuotationValidityChanged->sendTemplate(
+                ['exportador' => $booking->exportador?->nome, 'justificativa' => nl2br(e($justification))],
+                $booking->getKey(),
                 function (Message $mail) use ($attachments) {
                     foreach ($attachments as $name) {
                         if (Storage::disk('tracking_uploads')->exists("docs_emb/{$name}")) {
@@ -463,10 +463,7 @@ class UpdateBooking
 
         DB::afterCommit(function () use ($booking, $reasons) {
             foreach ($reasons as $reason) {
-                Alert::InsurancePolicyUpdate->send(
-                    "AVISO! Atualização de Apólice: {$booking->booking} - {$booking->cliente?->nome}",
-                    "{$reason} e o embarque possui seguro contratado. Gentileza atualizar a Apólice da Reserva<br/>".e((string) $booking->booking),
-                );
+                Alert::InsurancePolicyUpdate->sendTemplate(['cliente' => $booking->cliente?->nome, 'motivo' => $reason], $booking->getKey());
             }
         });
     }

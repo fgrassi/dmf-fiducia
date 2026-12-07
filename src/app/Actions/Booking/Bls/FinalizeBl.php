@@ -114,6 +114,6 @@ class FinalizeBl
             return;
         }
 
-        Alert::BlExpensesReview->send('Verificar despesas - '.$booking->booking, 'Favor atualizar os valores conforme os dados atualizados da carga');
+        Alert::BlExpensesReview->sendTemplate([], $booking->getKey());
     }
 }

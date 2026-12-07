@@ -109,6 +109,23 @@ class NoticeSettingsTest extends TestCase
         }
     }
 
+    public function test_email_page_opens_and_saves_the_default_for_every_alert(): void
+    {
+        $this->actingAs($this->user('financial'));
+
+        foreach (Alert::cases() as $alert) {
+            Livewire::test(EditNoticeEmail::class, ['notice' => $alert->value])->call('save')->assertHasNoFormErrors();
+
+            $setting = NoticeSetting::firstWhere('notice', $alert->value);
+            $this->assertNull($setting->subject, $alert->value);
+            $this->assertNull($setting->body, $alert->value);
+        }
+
+        Livewire::test(NoticeSettings::class)
+            ->set('activeTab', 'alertas')
+            ->assertTableActionHasUrl('email', EditNoticeEmail::getUrl(['notice' => Alert::ChargeDeleted->value]), Alert::ChargeDeleted->value);
+    }
+
     public function test_email_page_select_appends_the_variable_to_the_body(): void
     {
         $this->actingAs($this->user('financial'));

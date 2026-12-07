@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Actions\Notices;
 
+use App\Actions\Notices\NoticeTexts;
 use App\Actions\Notices\UpdateNoticeSetting;
 use App\Enums\Alert;
 use Tests\Concerns\LegacySchema;
@@ -46,6 +47,35 @@ class AlertTest extends TestCase
         Alert::ManualSettlement->send('Assunto', '<p>oi</p>');
 
         $this->assertCount(0, $this->sentSubjects());
+    }
+
+    public function test_every_alert_has_a_default_text_whose_variables_are_all_declared(): void
+    {
+        foreach (Alert::cases() as $alert) {
+            $text = NoticeTexts::for($alert);
+            preg_match_all('/\{\{(\w+)\}\}/', $text['subject'].$text['body'], $used);
+
+            $this->assertNotSame('', $text['subject'], $alert->value);
+            $this->assertSame([], array_values(array_diff($used[1], array_keys($text['tags']))), $alert->value);
+        }
+    }
+
+    public function test_the_text_saved_on_the_email_page_replaces_the_default_of_the_alert(): void
+    {
+        app(UpdateNoticeSetting::class)(Alert::ClientBoletoRemoved, ['subject' => 'Prazo de {{cliente}} removido', 'body' => '<p>{{usuario}} removeu o prazo: {{justificativa}}</p>']);
+
+        Alert::ClientBoletoRemoved->sendTemplate(['cliente' => 'Cliente <A>', 'cnpj' => '1', 'justificativa' => 'Encerrou', 'usuario' => 'Ana']);
+
+        $this->assertSame(['Prazo de Cliente <A> removido'], $this->sentSubjects()->all());
+        $this->assertStringContainsString('<p>Ana removeu o prazo: Encerrou</p>', $this->sentHtml());
+    }
+
+    public function test_the_default_text_reproduces_the_message_of_the_legacy(): void
+    {
+        Alert::ClientBoletoRemoved->sendTemplate(['cliente' => 'Cliente <A>', 'cnpj' => '12', 'justificativa' => 'Encerrou', 'usuario' => 'Ana']);
+
+        $this->assertSame(['Remoção de Prazo Negociado de Cliente: Cliente <A>'], $this->sentSubjects()->all());
+        $this->assertStringContainsString('Cliente: Cliente &lt;A&gt;<br/>CNPJ: 12<br/>Justificativa: Encerrou<br/>Responsável: Ana', $this->sentHtml());
     }
 
     public function test_every_alert_has_a_description_and_valid_default_addresses(): void

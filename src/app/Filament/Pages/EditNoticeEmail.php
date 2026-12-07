@@ -7,6 +7,7 @@ use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\NoticeTexts;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\UpdateNoticeSetting;
+use App\Enums\Alert;
 use App\Enums\Notice;
 use App\Models\NoticeSetting;
 use Filament\Actions\Action;
@@ -52,7 +53,7 @@ class EditNoticeEmail extends Page
 
     public function mount(string $notice): void
     {
-        abort_unless(Notice::tryFrom($notice), 404);
+        abort_unless(Notice::tryFrom($notice) ?? Alert::tryFrom($notice), 404);
 
         $this->notice = $notice;
         $this->form->fill($this->saved());
@@ -192,9 +193,9 @@ class EditNoticeEmail extends Page
         Notification::make()->title('E-mail salvo')->success()->send();
     }
 
-    private function case(): Notice
+    private function case(): Notice|Alert
     {
-        return Notice::from($this->notice);
+        return Notice::tryFrom($this->notice) ?? Alert::from($this->notice);
     }
 
     /** @return array<string, string> campo => rótulo da tabela; vazio nos avisos sem tabela editável */

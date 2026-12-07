@@ -87,6 +87,6 @@ class ReviewContainerTimes
             ? [Alert::Demurrage, 'system@dmflog.com.br']
             : [Alert::Detention, 'detention@dmflog.com.br'];
 
-        $alert->send("Embarque com incidencia de {$label}", $html, fn ($mail) => $mail->from($from, 'DMF Logistics'));
+        $alert->sendTemplate(['tipo' => $label, 'detalhes' => $html], $booking->getKey(), fn ($mail) => $mail->from($from, 'DMF Logistics'));
     }
 }

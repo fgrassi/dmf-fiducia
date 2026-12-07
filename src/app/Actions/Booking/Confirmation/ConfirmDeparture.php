@@ -96,7 +96,7 @@ class ConfirmDeparture
         $booking->refresh();
 
         if ($releaseCreated) {
-            Alert::ReleasePending->send('Nova pendência de Liberação de Embarque - '.$booking->booking, 'Gentileza verificar sobre a liberação de embarque - '.$booking->booking);
+            Alert::ReleasePending->sendTemplate([], $booking->getKey());
         }
 
         if ($first) {
@@ -212,11 +212,11 @@ class ConfirmDeparture
         if ($booking->impor_expor === 'e' && DB::table('fin_expenses_values')->where('ref_embarque', $booking->getKey())->where('billing', 'a')->exists()) {
             $shipper = DB::table('pessoa')->where('pessoa_id', $booking->pessoa_id_cliente)->value('nome');
 
-            Alert::DeparturePa->send("Embarque com despesas do tipo PA / {$shipper}", "É necessário revisar o embarque {$booking->booking}, pois existem despesas do tipo PA");
+            Alert::DeparturePa->sendTemplate(['exportador' => $shipper], $booking->getKey());
         }
 
         if ([(int) $booking->cliente_id, (int) $booking->pessoa_id_importador] === self::DUROLINE) {
-            Alert::Momast->send("[DMF] Nova reserva Duroline/Stemco com embarque confirmado: {$booking->booking}", "A reserva {$booking->booking} teve seu embarque confirmado e é necessário gerar o arquivo MOMAST");
+            Alert::Momast->sendTemplate([], $booking->getKey());
         }
     }
 

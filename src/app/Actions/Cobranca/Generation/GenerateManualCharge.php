@@ -33,8 +33,7 @@ class GenerateManualCharge
             $user->getKey(),
         );
 
-        BookingChecks::notify("Cobrança gerada manualmente:{$b->booking}",
-            "<p>A reserva {$b->booking} teve a cobrança gerada manualmente pelo usuario {$user->getFilamentName()}.", alert: Alert::ChargeGeneratedManually);
+        Alert::ChargeGeneratedManually->sendTemplate(['usuario' => $user->getFilamentName()], $b->getKey());
 
         return $created;
     }

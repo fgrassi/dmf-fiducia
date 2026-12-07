@@ -3,6 +3,7 @@
 namespace App\Actions\Notices;
 
 use App\Actions\Booking\Ams\SendAms;
+use App\Enums\Alert;
 use App\Enums\Notice;
 
 /**
@@ -12,8 +13,14 @@ use App\Enums\Notice;
 class NoticeTexts
 {
     /** @return array{subject: string, body: string, tags: array<string, array{label: string, sample: string, html?: bool}>} */
-    public static function for(Notice $notice): array
+    public static function for(Notice|Alert $notice): array
     {
+        if ($notice instanceof Alert) {
+            [$subject, $body, $tags] = AlertTexts::for($notice);
+
+            return ['subject' => $subject, 'body' => $body, 'tags' => [...self::bookingTags(), ...$tags]];
+        }
+
         $list = self::tag('Lista (tabela) calculada pela rotina', '<table border="1"><tr><th>Reserva</th><th>Cliente</th></tr><tr><td>BKG123</td><td>Cliente Exemplo</td></tr></table>', true);
         $date = self::tag('Data de hoje', '18/11/2026');
 
@@ -220,13 +227,13 @@ class NoticeTexts
     }
 
     /** @return array<string, array{label: string, sample: string, html: bool}> variáveis prontas da reserva (BookingTags) */
-    private static function bookingTags(): array
+    public static function bookingTags(): array
     {
         return array_map(fn (array $tag) => self::tag($tag[0], $tag[1]), BookingTags::TAGS);
     }
 
     /** @return array{label: string, sample: string, html: bool} */
-    private static function tag(string $label, string $sample, bool $html = false): array
+    public static function tag(string $label, string $sample, bool $html = false): array
     {
         return ['label' => $label, 'sample' => $sample, 'html' => $html];
     }

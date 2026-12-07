@@ -85,10 +85,7 @@ class ManualSettlement
 
         $what = $swap ? 'teve a baixa por boleto trocada por baixa manual' : 'sofreu baixa manual';
 
-        Alert::ManualSettlement->send(
-            'DMF Logistics: Cobrança com Baixa Manual',
-            "A cobranca do embarque {$charge->embarque->booking} {$what}, com a seguinte justificativa e responsável: ".e($obs),
-        );
+        Alert::ManualSettlement->sendTemplate(['acao' => $what, 'justificativa' => $obs], $charge->embarque->getKey());
 
         return $this->nfse->forCharge($charge, $nfse, IssueNfse::SETTLEMENT, $user->getKey());
     }

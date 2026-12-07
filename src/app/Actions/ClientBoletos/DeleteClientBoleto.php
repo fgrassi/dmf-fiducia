@@ -13,14 +13,12 @@ class DeleteClientBoleto
     {
         $client = $row->client;
 
-        Alert::ClientBoletoRemoved->send(
-            'Remoção de Prazo Negociado de Cliente: '.$client?->nome,
-            'Prazo negociado de cliente removido com sucesso.<br/>'
-                .'Cliente: '.e($client?->nome).'<br/>'
-                .'CNPJ: '.e($client?->cnpj).'<br/>'
-                .'Justificativa: '.e($justification).'<br/>'
-                .'Responsável: '.e($user->getFilamentName()),
-        );
+        Alert::ClientBoletoRemoved->sendTemplate([
+            'cliente' => $client?->nome,
+            'cnpj' => $client?->cnpj,
+            'justificativa' => $justification,
+            'usuario' => $user->getFilamentName(),
+        ]);
 
         $row->delete();
     }

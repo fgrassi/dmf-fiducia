@@ -21,15 +21,13 @@ class AddShipmentDocument
         $document = ($this->store)($booking, $typeId, $file, $user->getKey(), instruction: false);
 
         if ($typeId === ShipmentDocuments::MASTER_BL && $booking->impor_expor === 'i') {
-            Alert::MblAwaitingApproval->send(
-                "[AVISO] MBL disponível para aprovação - {$booking->booking} - {$booking->cliente?->nome}",
-                MblNotice::html('Segue abaixo informações do MBL que está disponível para aprovação.', [
-                    'Reserva' => $booking->booking,
-                    'Arquivo' => $document->file->name,
-                    'Incluído por' => $user->nome,
-                    'Incluído em' => now()->format('d-m-Y H:i:s'),
-                ]),
-            );
+            Alert::MblAwaitingApproval->sendTemplate([
+                'cliente' => $booking->cliente?->nome,
+                'logo' => MblNotice::logo(),
+                'arquivo' => $document->file->name,
+                'usuario' => $user->nome,
+                'data_hora' => now()->format('d-m-Y H:i:s'),
+            ], $booking->getKey());
         }
 
         return $document;

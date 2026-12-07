@@ -106,15 +106,12 @@ class SaveBl
             default => 'N/D',
         };
 
-        ($booking->impor_expor === 'i' ? Alert::FreightPlaceImport : Alert::FreightPlaceExport)->send(
-            '[ALERTA] Inconsistência de Local de Pagamento de Frete: '.$booking->booking,
-            '<p>Gentileza notar que há inconsistência entre a informação de local de pagamento do frete e as depesas lançadas no sistema. Gentileza verificar.</p><ul>'
-                .'<li>Reserva: '.e($booking->booking).'</li>'
-                .'<li>BL: '.e($bl->bl).'</li>'
-                .'<li>Cliente: '.e($client).'</li>'
-                .'<li>Local de Pagamento do Frete (BL): '.e($freightAt).'</li>'
-                ."<li>Local de Pagamento do Frete (Reserva): {$bookingFreight}</li></ul>",
-        );
+        ($booking->impor_expor === 'i' ? Alert::FreightPlaceImport : Alert::FreightPlaceExport)->sendTemplate([
+            'bl' => $bl->bl,
+            'cliente' => $client,
+            'local_bl' => $freightAt,
+            'local_reserva' => $bookingFreight,
+        ], $booking->getKey());
 
         $this->log->track($booking->getKey(), 'Inconsistência de Local de Pagamento de Frete', 'Inconsistência de Local de Pagamento de Frete', $userId, 'u');
     }

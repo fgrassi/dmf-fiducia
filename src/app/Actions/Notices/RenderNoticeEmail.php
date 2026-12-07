@@ -2,6 +2,7 @@
 
 namespace App\Actions\Notices;
 
+use App\Enums\Alert;
 use App\Enums\Notice;
 use App\Models\NoticeSetting;
 
@@ -15,7 +16,7 @@ class RenderNoticeEmail
      * @param  array<string, scalar|null>  $values
      * @return array{0: string, 1: string} assunto e HTML
      */
-    public function __invoke(Notice $notice, array $values): array
+    public function __invoke(Notice|Alert $notice, array $values): array
     {
         $setting = NoticeSetting::for($notice->value);
 
@@ -26,7 +27,7 @@ class RenderNoticeEmail
      * @param  array<string, scalar|null>  $values
      * @return array{0: string, 1: string}
      */
-    public function render(Notice $notice, ?string $subject, ?string $body, array $values): array
+    public function render(Notice|Alert $notice, ?string $subject, ?string $body, array $values): array
     {
         $text = NoticeTexts::for($notice);
         // variável que a rotina não preenche (ex.: {{reserva}} num aviso de lista) sai em branco, não como {{texto}}

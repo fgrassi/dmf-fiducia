@@ -131,6 +131,6 @@ class ChargeRates
 
     private function notify(string $title, string $message): void
     {
-        Alert::CurrencyRate->send("DMF Logistics: {$title}", $message);
+        Alert::CurrencyRate->sendTemplate(['titulo' => $title, 'mensagem' => $message]);
     }
 }

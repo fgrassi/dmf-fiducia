@@ -521,9 +521,10 @@ class GenerateCharges
             return;
         }
 
-        BookingChecks::notify(count($this->created).' cobrança(s) gerada(s) com sucesso',
-            'As seguintes cobranças foram geradas com sucesso. <table cellpadding=1><tr>'
-            .'<th>Booking</th><th>Valor Total</th><th>Cliente</th><th>Navio</th><th>POO</th><th>POD</th><th>Armador</th></tr>'
-            .implode('', $this->created).'</table>', alert: Alert::ChargesGenerated);
+        Alert::ChargesGenerated->sendTemplate([
+            'quantidade' => count($this->created),
+            'lista' => '<table cellpadding=1><tr><th>Booking</th><th>Valor Total</th><th>Cliente</th><th>Navio</th><th>POO</th><th>POD</th><th>Armador</th></tr>'
+                .implode('', $this->created).'</table>',
+        ]);
     }
 }

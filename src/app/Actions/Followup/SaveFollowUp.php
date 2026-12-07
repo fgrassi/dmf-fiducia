@@ -70,11 +70,16 @@ class SaveFollowUp
     private function update(CmnClientFup $fup, array $data, User $user): void
     {
         if ($fup->status == 1 && Alert::FollowUpChanged->enabled()) {
+            [$subject, $html] = Alert::FollowUpChanged->render([
+                'usuario' => $user->nome,
+                'cliente' => $fup->pessoa?->nome,
+                'descricao_antiga' => nl2br(e($fup->descr)),
+                'descricao_nova' => nl2br(e($data['descr'])),
+            ]);
+
             (new SendNoticeMail)(
-                'FUP alterado',
-                'O FUP abaixo já havia sido enviado e foi alterado pelo usuario '.e($user->nome)
-                .' <br />Cliente: '.e($fup->pessoa?->nome).'<br /><br />Antiga descricão: <br />'.nl2br(e($fup->descr))
-                .' <br /> Nova descricão: <br />'.nl2br(e($data['descr'])),
+                $subject,
+                $html,
                 Alert::FollowUpChanged->recipients(),
                 cc: Alert::FollowUpChanged->copies(),
                 from: 'system@dmflog.com.br',

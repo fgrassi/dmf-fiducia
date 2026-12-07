@@ -184,7 +184,7 @@ class NoticeSettings extends Page implements HasTable
                 'enabled' => $case->enabled(),
                 'to' => $case instanceof Alert || ($case instanceof Notice && $case->hasFixedRecipients()) ? $case->recipients() : [],
                 'cc' => $case instanceof Routine ? [] : $case->copies(),
-                'tags' => $case instanceof Notice ? array_map(fn (array $tag): string => $tag['label'], NoticeTexts::for($case)['tags']) : [],
+                'tags' => $case instanceof Notice || $case instanceof Alert ? array_map(fn (array $tag): string => $tag['label'], NoticeTexts::for($case)['tags']) : [],
                 'copy_label' => $case instanceof Notice && $case->copiesAreBlind() ? 'Cópia oculta' : 'Cópia',
             ])
             ->filter(fn (array $record): bool => blank($search)

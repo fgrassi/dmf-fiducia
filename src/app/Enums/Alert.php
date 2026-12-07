@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Actions\Notices\BookingTags;
+use App\Actions\Notices\RenderNoticeEmail;
 use App\Enums\Concerns\StoresNoticeSetting;
 use Closure;
 use Illuminate\Mail\Message;
@@ -159,6 +161,31 @@ enum Alert: string
     public function copies(): array
     {
         return $this->setting()?->cc ?? $this->definition()[2] ?? [];
+    }
+
+    /**
+     * Assunto e HTML do alerta com o texto da tela (ou o padrão de AlertTexts); com a reserva, as variáveis dela também valem.
+     *
+     * @param  array<string, scalar|null>  $values
+     * @return array{0: string, 1: string}
+     */
+    public function render(array $values, ?int $bookingId = null): array
+    {
+        return app(RenderNoticeEmail::class)($this, [...($bookingId ? app(BookingTags::class)($bookingId) : []), ...$values]);
+    }
+
+    /**
+     * render() e send() de uma vez.
+     *
+     * @param  array<string, scalar|null>  $values
+     * @param  ?Closure(Message): mixed  $configure  remetente, anexos etc.
+     * @param  list<string>  $also  destinatários do caso, somados aos configurados
+     */
+    public function sendTemplate(array $values, ?int $bookingId = null, ?Closure $configure = null, array $also = []): void
+    {
+        if ($this->enabled()) {
+            $this->send(...$this->render($values, $bookingId), configure: $configure, also: $also);
+        }
     }
 
     /**

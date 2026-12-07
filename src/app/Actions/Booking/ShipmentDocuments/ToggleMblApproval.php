@@ -38,15 +38,13 @@ class ToggleMblApproval
             ->save();
 
         if ($approve) {
-            Alert::MblApproved->send(
-                "[AVISO] MBL Aprovado - {$booking->booking} - {$booking->cliente?->nome}",
-                MblNotice::html('Segue abaixo informações do MBL que foi aprovado.', [
-                    'Reserva' => $booking->booking,
-                    'Arquivo' => $file->name,
-                    'Aprovado por' => $user->nome,
-                    'Aprovado em' => now()->format('d-m-Y H:i:s'),
-                ]),
-            );
+            Alert::MblApproved->sendTemplate([
+                'cliente' => $booking->cliente?->nome,
+                'logo' => MblNotice::logo(),
+                'arquivo' => $file->name,
+                'usuario' => $user->nome,
+                'data_hora' => now()->format('d-m-Y H:i:s'),
+            ], $booking->getKey());
         }
 
         return $approve;

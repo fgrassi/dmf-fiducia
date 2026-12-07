@@ -182,10 +182,13 @@ class DeleteBooking
     {
         $alert = $booking->impor_expor === 'e' ? Alert::BookingDeletedExport : Alert::BookingDeletedImport;
 
-        rescue(fn () => $alert->send(
-            "[Aviso] Reserva Excluída - {$booking->booking}",
-            '<h3>Reserva Excluída</h3>A reserva <b>'.e((string) $booking->booking).'</b> foi excluída pelo usuário '.e((string) $user->nome)
-                .' no dia '.now()->format('d/m/Y').' as '.now()->format('H:i').'<p>Justificativa: '.nl2br(e($justification)).'</p>',
-        ));
+        // a reserva já foi apagada: o número vai direto, sem ler as variáveis dela no banco
+        rescue(fn () => $alert->sendTemplate([
+            'reserva' => $booking->booking,
+            'usuario' => $user->nome,
+            'data' => now()->format('d/m/Y'),
+            'hora' => now()->format('H:i'),
+            'justificativa' => nl2br(e($justification)),
+        ]));
     }
 }

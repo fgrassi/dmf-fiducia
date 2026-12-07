@@ -2,6 +2,7 @@
 
 namespace App\Actions\Booking\Creation;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Alert;
 use App\Models\Embarque;
@@ -346,25 +347,22 @@ class ImportExpenseMatrix
         // Sem gravar, a mesma linha da matriz volta uma vez por mercadoria.
         $rows = $pending
             ->unique(fn (FinExpensesValues $expense) => json_encode($expense->getAttributes()))
-            ->map(fn (FinExpensesValues $expense) => '<tr>'.collect([
-                DB::table('fin_expenses')->where('id', $expense->ref_expense)->value('name'),
-                [self::DUE_TO_CARRIER => 'Armador', self::DUE_TO_BROKER => 'Despachante'][$expense->ref_due_to] ?? 'Cliente/Agente',
-                $currency($expense->ref_currency_br),
-                $money($expense->buying_rate),
-                $currency($expense->ref_currency_sr),
-                $money($expense->selling_rate),
-                DB::table('tipo_container')->where('tipo_container_id', $expense->ref_equipment)->value('nome'),
-                self::BILLINGS[$expense->billing] ?? '',
-            ])->map(fn ($value) => '<td>'.e((string) $value).'</td>')->implode('').'</tr>')
-            ->implode('');
+            ->map(fn (FinExpensesValues $expense) => [
+                'despesa' => DB::table('fin_expenses')->where('id', $expense->ref_expense)->value('name'),
+                'matriz' => [self::DUE_TO_CARRIER => 'Armador', self::DUE_TO_BROKER => 'Despachante'][$expense->ref_due_to] ?? 'Cliente/Agente',
+                'moeda_br' => $currency($expense->ref_currency_br),
+                'br' => $money($expense->buying_rate),
+                'moeda_sr' => $currency($expense->ref_currency_sr),
+                'sr' => $money($expense->selling_rate),
+                'equipamento' => DB::table('tipo_container')->where('tipo_container_id', $expense->ref_equipment)->value('nome'),
+                'billing' => self::BILLINGS[$expense->billing] ?? '',
+            ]);
 
         $client = DB::table('pessoa')->where('pessoa_id', $booking->cliente_id)->value('nome');
 
-        Alert::ExpensesNotImported->send(
-            "Revisão de Reserva: {$booking->booking} - DESPESAS NÃO IMPORTADAS",
-            '<h3>Matriz de Despesas</h3><p>Prezado usuário.<br/>A reserva '.e("{$booking->booking} - {$client}")
-                .' está com status de Despesas Revisadas marcado como <strong>SIM</strong>, mas o sistema identificou as despesas abaixo na Matriz de Despesas e <strong>NÃO FORAM ADICIONADAS À RESERVA</strong>.<br/>É necessário verificar se elas devem ou não ser adicionadas.</p>'
-                .'<table border="1"><tr><th>Despesa</th><th>Matriz</th><th>Moeda B/R</th><th>B/R</th><th>Moeda S/R</th><th>S/R</th><th>Equipamento</th><th>Billing</th></tr>'.$rows.'</table>',
+        Alert::ExpensesNotImported->sendTemplate(
+            ['cliente' => $client, 'lista' => NoticeTable::forNotice(Alert::ExpensesNotImported, $rows)],
+            $booking->getKey(),
             fn ($mail) => $mail->from('system@dmflog.com.br', 'DMF Logistics do Brasil - System Notification'),
         );
     }
@@ -372,10 +370,8 @@ class ImportExpenseMatrix
     private function notifyGuarantee(Embarque $booking): void
     {
         Alert::GuaranteeDepositReview->enabled() && ($this->send)(
-            "Revisão de Reserva - Depósito de Garantia: {$booking->booking}",
-            '<h3>Matriz de Despesas - Depósito de Garantia</h3><p>Prezado usuário.<br/>A reserva '.e((string) $booking->booking)
-                .' teve despesas atualizadas a partir da Matriz de Despesas - Depósito de Garantia.<br/>É necessário verificar os valores de venda (S/R).</p>',
-            Alert::GuaranteeDepositReview->recipients(),
+            ...Alert::GuaranteeDepositReview->render([], $booking->getKey()),
+            to: Alert::GuaranteeDepositReview->recipients(),
             cc: Alert::GuaranteeDepositReview->copies(),
             from: 'system@dmflog.com.br',
             fromName: 'DMF Logistics do Brasil - System Notification',

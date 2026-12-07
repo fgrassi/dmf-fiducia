@@ -149,12 +149,12 @@ class SaveBlContainers
         $drafts = Container::where('bl_id', $bl->getKey())->where('tipo_container_id', Container::LCL)->get()->map(fn (Container $c) => "{$c->numero} - {$c->volume}");
         $goods = DB::table('mercadoria')->where('embarque_id', $booking->getKey())->where('tipo_container_id', Container::LCL)->get()->map(fn (object $m) => "{$m->nome} - ".number_format((float) $m->cubature, 2, ',', '.'));
 
-        Alert::LclVolume->send(
-            "Volume de LCL divergente entre Reserva e Draft: {$booking->booking} - {$bl->bl} - {$client}",
-            '<p>O volume do equipamento LCL no BL '.e($bl->bl).' está divergente do que foi informado na reserva. Gentileza verificar!</p>'
-                .'<p>Equipamentos no Draft '.e($bl->bl).'</p>'.$list($drafts)
-                .'<p>Equipamentos na Reserva '.e($booking->booking).'</p>'.$list($goods),
-        );
+        Alert::LclVolume->sendTemplate([
+            'bl' => $bl->bl,
+            'cliente' => $client,
+            'equipamentos_draft' => $list($drafts),
+            'equipamentos_reserva' => $list($goods),
+        ], $booking->getKey());
     }
 
     /** emitirAlertaLCL: importação com notas já cadastradas e equipamento do BL alterado. */
@@ -164,9 +164,6 @@ class SaveBlContainers
             return;
         }
 
-        Alert::LclNotes->send(
-            '[FINANCEIRO] Alerta de Alterações - LCL: '.$booking->booking,
-            '<p>O embarque '.e($booking->booking).' possui Notas Cadastradas e os dados do Container foram atualizados</p>',
-        );
+        Alert::LclNotes->sendTemplate([], $booking->getKey());
     }
 }

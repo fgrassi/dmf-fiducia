@@ -64,18 +64,13 @@ class SaveRoute
 
     private function warnLargeShip(Embarque $booking, EmbarqueRota $route): void
     {
-        $row = fn (string $label, ?string $value) => '<tr><th align="left">'.e($label).'</th><td>'.e((string) $value).'</td></tr>';
-        $html = '<h3>O navio selecionado possui mais de 300 metros de comprimento.</h3><table border="1" cellpadding="4">'
-            .$row('Navio', $route->navio->nome)
-            .$row('Tamanho', $route->navio->tamanho.'m')
-            .$row('Porto de Destino', $route->portoDestino?->nome)
-            .$row('Saída Prevista', $route->saida_prevista->format('d/m/Y'))
-            .$row('Chegada Prevista', $route->chegada_prevista->format('d/m/Y'))
-            .$row('Armador', $booking->armador?->nome)
-            .$row('Cliente', $booking->cliente?->nome)
-            .$row('Booking', $booking->booking)
-            .'</table>';
-
-        Alert::LargeShip->send('[Aviso] Navio com mais de 300 metros de comprimento', $html, fn ($mail) => $mail->from('system@dmflog.com.br', 'DMF Logistics'));
+        Alert::LargeShip->sendTemplate([
+            'navio' => $route->navio->nome,
+            'tamanho' => $route->navio->tamanho.'m',
+            'porto_destino' => $route->portoDestino?->nome,
+            'saida_prevista' => $route->saida_prevista->format('d/m/Y'),
+            'chegada_prevista' => $route->chegada_prevista->format('d/m/Y'),
+            'cliente' => $booking->cliente?->nome,
+        ], $booking->getKey(), fn ($mail) => $mail->from('system@dmflog.com.br', 'DMF Logistics'));
     }
 }

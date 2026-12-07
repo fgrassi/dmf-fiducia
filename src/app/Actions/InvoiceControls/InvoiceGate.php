@@ -2,8 +2,8 @@
 
 namespace App\Actions\InvoiceControls;
 
-use App\Actions\Cobranca\Generation\BookingChecks;
 use App\Actions\Cobranca\Generation\GenerateCharges;
+use App\Actions\Notices\NoticeTable;
 use App\Enums\Alert;
 use App\Models\Embarque;
 use Carbon\Carbon;
@@ -101,16 +101,7 @@ class InvoiceGate
         $rows = array_values($rows);
         usort($rows, fn (array $a, array $b) => self::legacyOrder($a, $b));
 
-        $lines = collect($rows)
-            ->map(fn (array $r) => '<tr>'.collect(['armador', 'reserva', 'cliente', 'mbl', 'created_at', 'etd', 'eta', 'liberado_at', 'situacao'])
-                ->map(fn ($k) => '<td>'.e($r[$k]).'</td>')
-                ->implode('').'</tr>')
-            ->implode('');
-
-        BookingChecks::notify('Controle de Invoice: pendentes e aguardando arquivo',
-            '<table cellpadding="4" border="1" style="border-collapse:collapse">'
-            .'<tr><th>Armador</th><th>Reserva</th><th>Cliente</th><th>MBL</th><th>Criado em</th><th>ETD</th><th>ETA</th><th>Liberado em</th><th>Situação</th></tr>'
-            .$lines.'</table>', alert: Alert::InvoiceControlPending);
+        Alert::InvoiceControlPending->sendTemplate(['lista' => NoticeTable::forNotice(Alert::InvoiceControlPending, $rows)]);
     }
 
     /** montarItemDigestInvoice. @return array<string, string> */

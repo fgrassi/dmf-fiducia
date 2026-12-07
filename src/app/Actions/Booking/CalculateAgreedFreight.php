@@ -179,18 +179,12 @@ class CalculateAgreedFreight
         $importer = $booking->pessoa_id_importador ? (string) DB::table('pessoa')->where('pessoa_id', $booking->pessoa_id_importador)->value('nome') : '';
         $user = (string) DB::table('usuario')->where('usuario_id', $userId)->value('nome');
 
-        $row = fn (string $label, string $content) => "<tr><th style='white-space: nowrap' align='left'>{$label}:</th><td>{$content}</td></tr>";
-
-        $html = '<table><tr><td>Segue abaixo informações de atualização do valor House BL.</td></tr>'
-            ."<tr style='height:15px;'></tr><tr><td><table>"
-            .$row('Reserva', e($booking->booking))
-            .$row('Importador', e($importer))
-            .$row('Valor', nl2br(e($value)))
-            .$row('Justificativa', e($justification))
-            .$row('Atualizado por', e($user))
-            .$row('Atualizado em', now()->format('d/m/Y H:i:s'))
-            .'</table></td></tr><tr><td><hr/></td></tr></table>';
-
-        Alert::HouseBlValue->send("[AVISO] Atualização de valor House BL | {$booking->booking} | {$importer}", $html);
+        Alert::HouseBlValue->sendTemplate([
+            'importador' => $importer,
+            'valor' => nl2br(e($value)),
+            'justificativa' => $justification,
+            'usuario' => $user,
+            'data_hora' => now()->format('d/m/Y H:i:s'),
+        ], $booking->getKey());
     }
 }

@@ -69,14 +69,10 @@ class ReeferTemperature
             }
         }
 
-        Alert::ReeferTemperature->send(
-            '[Aviso] Temperatura REEFER divergente - '.$booking->booking,
-            '<p>Foi identificada divergência entre a temperatura informada na <strong>reserva</strong> e na <strong>aprovação de BL</strong> para o booking <strong>'.e($booking->booking).'</strong>:</p>'
-                .'<table cellpadding="0" cellspacing="0" border="0"><tr>'
-                .'<td valign="top" style="padding-right: 16px"><p>Reserva:</p>'.$this->table($sides['booking']).'</td>'
-                .'<td valign="top"><p>Aprovação de BL:</p>'.$this->table($sides['bl']).'</td>'
-                .'</tr></table><p>Solicitamos a revisão deste booking para validação das informações.</p>',
-        );
+        Alert::ReeferTemperature->sendTemplate([
+            'tabela_reserva' => $this->table($sides['booking']),
+            'tabela_bl' => $this->table($sides['bl']),
+        ], $booking->getKey());
     }
 
     /** @param list<array{type: string, temperature: ?int, diverges: bool}> $lines */

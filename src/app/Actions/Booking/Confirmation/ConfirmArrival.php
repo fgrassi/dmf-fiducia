@@ -112,7 +112,7 @@ class ConfirmArrival
         }
 
         if ($kind === ArrivalMessage::ARRIVAL && $this->matrix->hasArrivalDivergence($booking, $arrival->toDateTimeString())) {
-            Alert::ArrivalDivergence->send("[FINANCEIRO] Alerta de Alterações: {$booking->booking}", '<p>Existe inconsistência entre as despesas da reserva e as despesas do cadastro do armador/porto. Verifique!</p>');
+            Alert::ArrivalDivergence->sendTemplate([], $booking->getKey());
         }
 
         return $tracking;
@@ -140,6 +140,6 @@ class ConfirmArrival
             return;
         }
 
-        Alert::Deconsolidation->send('AVISO: Desconsolidação inferior à 3 dias da atracação do navio', "Gentileza verificar o embarque: {$booking->booking}");
+        Alert::Deconsolidation->sendTemplate([], $booking->getKey());
     }
 }

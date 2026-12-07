@@ -369,11 +369,13 @@ class CreateBooking
         );
 
         DB::afterCommit(fn () => Alert::MandatoryInsuranceWaived->enabled() && ($this->send)(
-            "[Aviso] Cliente com Seguro Obrigatório sem Reserva de Seguro - {$booking->booking}",
-            "<h3>Seguro Obrigatório</h3><p>O cliente <b>{$client}</b> possui em nosso sistema o controle de Seguro Obrigatório.</p>"
-                ."<p>Entretanto, o usuário {$who} informou que não é necessário contratar seguro para a reserva <b>".e((string) $booking->booking).'</b> criada no dia '
-                .now()->format('d/m/Y \à\s H:i').' conforme justificativa abaixo:</p><p>Justificativa: '.nl2br(e($justification)).'</p>',
-            Alert::MandatoryInsuranceWaived->recipients(),
+            ...Alert::MandatoryInsuranceWaived->render([
+                'cliente' => $client,
+                'usuario' => $who,
+                'data_hora' => now()->format('d/m/Y \à\s H:i'),
+                'justificativa' => nl2br(e($justification)),
+            ], $booking->getKey()),
+            to: Alert::MandatoryInsuranceWaived->recipients(),
             cc: Alert::MandatoryInsuranceWaived->copies(),
         ));
     }
@@ -381,20 +383,9 @@ class CreateBooking
     /** BookingBlDiretoNotification: BL direto com pagamento do frete em CC. */
     public function warnDirectBl(Embarque $booking): void
     {
-        $lines = [
-            'Booking' => $booking->booking,
-            'Cliente' => $booking->cliente?->nome,
-            'Armador' => $booking->armador?->nome,
-            'Porto de Destino' => $booking->portoDestino?->nome,
-        ];
-
         Alert::DirectBlCollect->enabled() && ($this->send)(
-            "[Aviso] Reserva com BL DIRETO: SIM e Local Pagamento: CC - {$booking->booking}",
-            '<p>Gentileza notar que a reserva <strong>'.e((string) $booking->booking).'</strong> atende as condições:</p>'
-                .'<ul><li>BL DIRETO: Sim</li><li>Local de Pagamento do Frete: CC</li></ul>'
-                .'<p>Solicitamos a revisão deste booking para validação das informações.</p><p><strong>Dados do Booking:</strong></p><ul>'
-                .collect($lines)->map(fn ($value, $label) => "<li>{$label}: ".e((string) $value).'</li>')->implode('').'</ul>',
-            Alert::DirectBlCollect->recipients(),
+            ...Alert::DirectBlCollect->render(['cliente' => $booking->cliente?->nome], $booking->getKey()),
+            to: Alert::DirectBlCollect->recipients(),
             cc: Alert::DirectBlCollect->copies(),
         );
     }

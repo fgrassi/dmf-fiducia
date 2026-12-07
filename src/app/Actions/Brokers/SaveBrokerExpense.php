@@ -89,6 +89,6 @@ class SaveBrokerExpense
         $message = "Os seguintes embarques possuem taxas locais que sofreram alteracões e precisam ser revisados.<br/><ul>{$lines}</ul>"
             .($type === 'i' ? self::IMPORT_WARNING : '');
 
-        ($type === 'i' ? Alert::BrokerRatesImport : Alert::BrokerRatesExport)->send('Atualizacão de taxas', $message);
+        ($type === 'i' ? Alert::BrokerRatesImport : Alert::BrokerRatesExport)->sendTemplate(['mensagem' => $message]);
     }
 }

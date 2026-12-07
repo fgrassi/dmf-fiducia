@@ -77,7 +77,7 @@ class MatrixChangeNotice
             : 'Os seguintes embarques possuem taxas de origem que sofreram alterações e precisam ser revisados.')
             ."<br/><ul>{$lines}</ul>".($operation === 'i' ? self::IMPORT_WARNING : '');
 
-        $alert->send("Atualizacão de taxas [{$sector}]", $message);
+        $alert->sendTemplate(['setor' => $sector, 'complemento' => '', 'mensagem' => $message]);
     }
 
     private function noticeNew(FinExpensesMatrix $new, string $userName, string $operation, string $sector, Alert $alert): void
@@ -99,7 +99,7 @@ class MatrixChangeNotice
         $message = 'Uma nova taxa foi cadastrada na Matriz do Despesas pelo usuario '.e($userName)." e os seguintes embarques precisam ser revisados.<br/><ul>{$lines}</ul>"
             .($operation === 'i' ? self::IMPORT_WARNING : '');
 
-        $alert->send("Atualizacão de taxas [{$sector}]: Nova despesa Armador ".$port->armador->nome, $message);
+        $alert->sendTemplate(['setor' => $sector, 'complemento' => ': Nova despesa Armador '.$port->armador->nome, 'mensagem' => $message]);
     }
 
     /** Embarques master abertos do armador no porto (destino na importação, origem na exportação) com previsão a partir da data. */

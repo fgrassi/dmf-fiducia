@@ -2,6 +2,7 @@
 
 namespace App\Actions\Notices;
 
+use App\Enums\Alert;
 use App\Enums\Notice;
 use App\Models\Embarque;
 use App\Models\FinDemurrage;
@@ -15,7 +16,7 @@ class NoticeTable
      *
      * @param  iterable<Embarque|FinDemurrage|array<string, mixed>>  $models  reservas, containers ou arrays com todos os campos do aviso
      */
-    public static function forNotice(Notice $notice, iterable $models): string
+    public static function forNotice(Notice|Alert $notice, iterable $models): string
     {
         $columns = NoticeFields::columns($notice);
         $catalog = NoticeFields::catalog($notice);

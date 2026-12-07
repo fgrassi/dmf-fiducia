@@ -244,10 +244,7 @@ class SaveExpense
             return;
         }
 
-        $name = e($expense->despesa->label);
-        $bookingNumber = e($booking->booking);
-
-        Alert::ExpenseChangedWithNotes->send("[FINANCEIRO] Alerta de Alterações: {$booking->booking}", "<p>A seguinte despesa foi alterada: {$name}</p><p>O embarque {$bookingNumber} possui Notas Cadastradas</p>");
+        Alert::ExpenseChangedWithNotes->sendTemplate(['despesa' => $expense->despesa->label], $booking->getKey());
     }
 
     /** Embarque::temNotasCadastradas: nota de débito ou de crédito, ou arquivo do tipo 4 ou 5. */

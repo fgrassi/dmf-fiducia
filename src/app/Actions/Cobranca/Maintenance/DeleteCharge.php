@@ -105,6 +105,6 @@ class DeleteCharge
             $embarque->forceFill(['ctr_desp' => 1])->save();
         });
 
-        Alert::ChargeDeleted->send('Cobranca Excluída', e($message));
+        Alert::ChargeDeleted->sendTemplate(['mensagem' => $message], $embarque->embarque_id);
     }
 }

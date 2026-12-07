@@ -204,10 +204,10 @@ class BookingChecks
         );
     }
 
-    /** geraNotificacao: alerta (por padrão ao financeiro). @param  list<string>  $also */
-    public static function notify(string $title, string $message, array $also = [], Alert $alert = Alert::ChargeChecks): void
+    /** geraNotificacao: alerta de pendência da reserva (ao financeiro). @param  list<string>  $also */
+    public static function notify(string $title, string $message, array $also = []): void
     {
-        $alert->send("DMF Logistics: {$title}", $message, also: $also);
+        Alert::ChargeChecks->sendTemplate(['titulo' => $title, 'mensagem' => $message], also: $also);
     }
 
     /** @param  list<string>  $also */

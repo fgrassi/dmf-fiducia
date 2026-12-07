@@ -72,6 +72,6 @@ class DeleteReceipts
             ]);
         });
 
-        Alert::ReceiptDeleted->send('Recibo/Declaração Excluída', e($message));
+        Alert::ReceiptDeleted->sendTemplate(['mensagem' => $message], $charge->ref_booking);
     }
 }

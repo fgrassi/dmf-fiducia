@@ -2,6 +2,7 @@
 
 namespace App\Actions\Notices;
 
+use App\Enums\Alert;
 use App\Enums\Notice;
 use App\Models\Embarque;
 use App\Models\FinDemurrage;
@@ -24,7 +25,7 @@ class NoticeFields
      *
      * @return list<array{0: string, 1: ?string}>
      */
-    public static function defaults(Notice $notice): array
+    public static function defaults(Notice|Alert $notice): array
     {
         return match ($notice) {
             Notice::LclPending => [['reserva', null], ['cliente', null], ['eta', null]],
@@ -35,6 +36,9 @@ class NoticeFields
             Notice::DraftReadiness => [['reserva', null], ['cliente', null], ['armador', null], ['deadline_draft', 'Deadline Draft Armador'], ['etd', null], ['eta', null]],
             Notice::DemurrageOverdue, Notice::DemurrageSellers, Notice::FreehandOverdue, Notice::FreehandSellers => [['container', null], ['reserva', null], ['cliente', null], ['chegada_efetiva', null], ['free_time', null], ['dias_demurrage', 'Demurrage']],
             Notice::FreeTimeHalfUsed => [['reserva', null], ['cliente', null], ['data_inicial', null], ['free_time_container', 'Free Time'], ['data_limite', null], ['dias_free_time', null]],
+            Alert::NfseNotIssued => [['charge', null], ['booking', null], ['bl', null], ['client', null], ['error', null]],
+            Alert::InvoiceControlPending => [['armador', null], ['reserva', null], ['cliente', null], ['mbl', null], ['created_at', null], ['etd', null], ['eta', null], ['liberado_at', null], ['situacao', null]],
+            Alert::ExpensesNotImported => [['despesa', null], ['matriz', null], ['moeda_br', null], ['br', null], ['moeda_sr', null], ['sr', null], ['equipamento', null], ['billing', null]],
             Notice::AmsMissingUs, Notice::AmsMissingMexico => [['reserva', null], ['cliente_cnpj', 'Cliente'], ['etd', null]],
             Notice::AmsPendingAfrica, Notice::AmsPendingUae => [['reserva', null], ['cliente_cnpj', 'Cliente'], ['agente', null], ['etd', null]],
             Notice::OpenImportCharges => [['reserva', null], ['cliente', null], ['data', 'Data'], ['armador', null]],
@@ -59,11 +63,14 @@ class NoticeFields
      *
      * @return array<string, string>
      */
-    private static function arrayFields(Notice $notice): array
+    private static function arrayFields(Notice|Alert $notice): array
     {
         $controlPa = ['reserva' => 'Reserva', 'saida_prevista' => 'Saída Prevista', 'saida_efetiva' => 'Saída Efetiva', 'chegada_prevista' => 'Chegada Prevista', 'importador' => 'Importador', 'exportador' => 'Exportador', 'agente' => 'Agente', 'armador' => 'Armador'];
 
         return match ($notice) {
+            Alert::NfseNotIssued => ['charge' => 'Cobrança', 'booking' => 'Booking', 'bl' => 'BL', 'client' => 'Cliente', 'error' => 'Erro'],
+            Alert::InvoiceControlPending => ['armador' => 'Armador', 'reserva' => 'Reserva', 'cliente' => 'Cliente', 'mbl' => 'MBL', 'created_at' => 'Criado em', 'etd' => 'ETD', 'eta' => 'ETA', 'liberado_at' => 'Liberado em', 'situacao' => 'Situação'],
+            Alert::ExpensesNotImported => ['despesa' => 'Despesa', 'matriz' => 'Matriz', 'moeda_br' => 'Moeda B/R', 'br' => 'B/R', 'moeda_sr' => 'Moeda S/R', 'sr' => 'S/R', 'equipamento' => 'Equipamento', 'billing' => 'Billing'],
             Notice::OpenImportCharges => ['reserva' => 'Reserva', 'cliente' => 'Cliente', 'data' => 'Data da cobrança', 'armador' => 'Armador', 'hbl' => 'HBL'],
             Notice::OpenChargesReport => ['tipo' => 'Tipo', 'cliente' => 'Cliente', 'armador' => 'Armador', 'reserva' => 'Reserva', 'hbl' => 'HBL', 'data_cobranca' => 'Data da Cobrança', 'saida_efetiva' => 'Saída/Chegada Efetiva', 'dif_navio' => 'Diferença Navio', 'dif_cobranca' => 'Diferença Cobrança'],
             Notice::ReleaseList => ['reserva' => 'Reserva', 'bl' => 'BL', 'originais' => 'Originais', 'cliente' => 'Cliente', 'armador' => 'Armador'],
@@ -82,7 +89,7 @@ class NoticeFields
      *
      * @return list<string>
      */
-    public static function rightAligned(Notice $notice): array
+    public static function rightAligned(Notice|Alert $notice): array
     {
         return match ($notice) {
             Notice::OpenCommissions => ['valor'],
@@ -91,10 +98,11 @@ class NoticeFields
     }
 
     /** Atributos da tag <table> de cada aviso (os do legado); o padrão é só a borda. */
-    public static function tableAttributes(Notice $notice): string
+    public static function tableAttributes(Notice|Alert $notice): string
     {
         return match ($notice) {
             Notice::OpenImportCharges => '',
+            Alert::NfseNotIssued, Alert::InvoiceControlPending => 'cellpadding="4" border="1" style="border-collapse:collapse"',
             Notice::OpenChargesReport, Notice::ReleaseList, Notice::NotesMonthlyReport => 'border=1',
             Notice::UnreviewedExpenses, Notice::OpenCommissions => 'border=1 cellpadding=4 cellspacing=0',
             default => 'border="1"',
@@ -106,7 +114,7 @@ class NoticeFields
      *
      * @return array<string, array{0: string, 1: Closure(mixed): scalar|HtmlString|null}>
      */
-    public static function catalog(Notice $notice): array
+    public static function catalog(Notice|Alert $notice): array
     {
         if (self::defaults($notice) === []) {
             return [];
@@ -159,7 +167,7 @@ class NoticeFields
     }
 
     /** Os avisos cujas linhas são containers (FinDemurrage), não reservas. */
-    public static function isContainerNotice(Notice $notice): bool
+    public static function isContainerNotice(Notice|Alert $notice): bool
     {
         return in_array($notice, [Notice::DemurrageOverdue, Notice::DemurrageSellers, Notice::FreehandOverdue, Notice::FreehandSellers, Notice::FreeTimeHalfUsed], true);
     }
@@ -169,7 +177,7 @@ class NoticeFields
      *
      * @return list<array{field: string, title: string}>
      */
-    public static function columns(Notice $notice): array
+    public static function columns(Notice|Alert $notice): array
     {
         $catalog = self::catalog($notice);
         $resolve = fn (array $columns): array => collect($columns)

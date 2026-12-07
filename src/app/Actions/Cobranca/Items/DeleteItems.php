@@ -113,7 +113,7 @@ class DeleteItems
         $issuedNfse = self::hasIssuedNfse($charge);
         $booking = (string) $charge->embarque->booking;
 
-        Alert::ChargeItemsDeleted->send("DMF Logistics: Exclusão de despesas na IC #{$charge->id}".($booking !== '' ? " — {$booking}" : ''), view('mail.cobranca.items-deleted', [
+        Alert::ChargeItemsDeleted->sendTemplate(['ic' => $charge->id, 'reserva_assunto' => $booking !== '' ? " — {$booking}" : '', 'detalhes' => view('mail.cobranca.items-deleted', [
             'charge' => $charge,
             'booking' => $booking,
             'user' => $user?->getFilamentName() ?: 'Sistema',
@@ -124,7 +124,7 @@ class DeleteItems
             'iof' => self::brl($charge->valor_iof),
             'history' => $history,
             'issuedNfse' => $issuedNfse,
-        ])->render());
+        ])->render()], $charge->embarque->getKey());
 
         return 'Despesa(s) excluída(s) com sucesso.'
             .($issuedNfse ? ' Recalcule a cobrança e atualize a NFS-e com o valor atual.' : '');
