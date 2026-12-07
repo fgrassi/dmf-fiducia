@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,37 @@ class Pessoa extends Model
     public function contacts(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'pessoa_usuario', 'pessoa_id', 'usuario_id', 'pessoa_id', 'usuario_id');
+    }
+
+    /** Países do agente no diretório (agente_pais). */
+    public function agentCountries(): HasMany
+    {
+        return $this->hasMany(AgentePais::class, 'agente_id', 'pessoa_id');
+    }
+
+    public function agentContacts(): HasMany
+    {
+        return $this->hasMany(AgenteContato::class, 'ref_pessoa', 'pessoa_id');
+    }
+
+    public function agentNotes(): HasMany
+    {
+        return $this->hasMany(AgenteObs::class, 'pessoa_id', 'pessoa_id');
+    }
+
+    public function offices(): HasMany
+    {
+        return $this->hasMany(Escritorio::class, 'pessoa_id', 'pessoa_id');
+    }
+
+    public function expenseMatrix(): HasMany
+    {
+        return $this->hasMany(MatrizDespesaPessoa::class, 'pessoa_id', 'pessoa_id');
+    }
+
+    public function history(): HasMany
+    {
+        return $this->hasMany(HistoricoPessoa::class, 'pessoa_id', 'pessoa_id');
     }
 
     /**

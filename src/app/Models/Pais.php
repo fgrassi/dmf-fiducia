@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasReferences;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Paises (paises): país com UN Code, usado em estados, portos, pessoas e agentes. */
 class Pais extends Model
@@ -28,4 +29,9 @@ class Pais extends Model
         'destino_final' => 'pais_id',
         'fin_expenses_matrix' => 'pais_origem_id',
     ];
+
+    public function agents(): HasMany
+    {
+        return $this->hasMany(AgentePais::class, 'pais_id', 'paises_id');
+    }
 }

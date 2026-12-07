@@ -17,6 +17,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Resources\Pages\ManageRelatedRecords;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -76,7 +77,8 @@ class PersonExpenseResource extends Resource
             ->components([
                 ReportFields::person('pessoa_id', 'Cliente / Agente')
                     ->required()
-                    ->disabledOn('edit'),
+                    ->disabledOn('edit')
+                    ->hidden(fn ($livewire) => $livewire instanceof ManageRelatedRecords),
                 Select::make('ref_expense')
                     ->label('Despesa')
                     ->required()

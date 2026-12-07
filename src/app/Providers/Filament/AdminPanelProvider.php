@@ -54,6 +54,7 @@ class AdminPanelProvider extends PanelProvider
                 'Configurações',
                 'Financeiro',
                 'Relatórios',
+                'Diretórios',
             ])
             ->navigationItems([
                 NavigationItem::make('Booking')
