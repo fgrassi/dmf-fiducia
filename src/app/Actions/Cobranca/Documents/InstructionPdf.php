@@ -238,7 +238,7 @@ class InstructionPdf
 
         foreach ($this->details->items($charge) as $item) {
             $raw = $item['raw'];
-            $text = $raw['value'] > 0 ? ($raw['service'] ? 'Serviço de ' : 'Reembolso de ').' '.$item['expense'] : $item['expense'];
+            $text = $raw['value'] > 0 ? 'Serviço de  '.$item['expense'] : $item['expense'];
             $unit = $raw['unit'];
 
             // índice parcial: valor unitário proporcional, marcado com **
