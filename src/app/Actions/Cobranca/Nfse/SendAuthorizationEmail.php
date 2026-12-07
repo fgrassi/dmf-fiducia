@@ -94,12 +94,12 @@ class SendAuthorizationEmail
         $inException = DB::table('fin_clients_exception')->where('ref_client', $e->cliente_id)->exists()
             && ! $recalculated && ! EmissionGroups::carrierDoesNotRecalculate($e);
         $withInstruction = EmissionGroups::issuedWithInstruction($e);
-        $boleto = null;
+        $boletos = [];
 
         // boleto automático junto com a IC e a NFS-e (não repete o já emitido)
         if ($withInstruction) {
             $this->boleto->automatic($charge);
-            $boleto = InstructionPdf::boletoFile($charge);
+            $boletos = InstructionPdf::boletoFiles($charge);
         }
 
         $ic = $withInstruction ? $this->instructionFile($charge) : null;
@@ -108,9 +108,7 @@ class SendAuthorizationEmail
             $attachments[] = $ic;
         }
 
-        if ($boleto) {
-            $attachments[] = $boleto;
-        }
+        array_push($attachments, ...$boletos);
 
         Mail::send('mail.cobranca.nfse-authorized', [
             'withInstruction' => $withInstruction,
@@ -118,7 +116,7 @@ class SendAuthorizationEmail
             'plural' => $plural !== '',
             'notes' => $notes,
             'hasIc' => (bool) $ic,
-            'hasBoleto' => (bool) $boleto,
+            'boletoCount' => count($boletos),
         ], function ($mail) use ($withInstruction, $plural, $suffix, $inException, $charge, $attachments) {
             $mail->from(ChargeRecipients::COLLECTION_EMAIL, 'DMF Logistics do Brasil - Setor de Cobrança')
                 ->to([ChargeRecipients::COLLECTION_EMAIL, ...($inException ? [] : array_keys(($this->recipients)($charge)))])

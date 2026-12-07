@@ -9,6 +9,7 @@ use App\Enums\Cobranca\ChargeStatus;
 use App\Filament\Resources\Charges\ChargeResource;
 use App\Models\FinCharges;
 use App\Models\FinChargesTypes;
+use App\Models\FinClientsBoleto;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -58,6 +59,11 @@ class ChargesTable
                     ->state(fn (FinCharges $r) => $r->agingColor())
                     ->icon(Heroicon::Flag)
                     ->color(fn (string $state) => $state),
+                // listSuccess (legado): o cliente da IC usa boleto no modal da reserva
+                IconColumn::make('boleto')->label('Boleto')
+                    ->state(fn (FinCharges $r) => $r->embarque && FinClientsBoleto::usesBoleto($r->embarque))
+                    ->icon(fn (bool $state) => $state ? Heroicon::Banknotes : null)
+                    ->tooltip(fn (bool $state) => $state ? 'Boleto' : null),
                 TextColumn::make('nfse')->label('NFSe')->badge()
                     ->state(fn (FinCharges $r) => $r->latestNfse?->status ?? 'nao_gerada')
                     ->formatStateUsing(fn (string $state) => BuildChargeListQuery::NFSE_OPTIONS[$state === 'erro_http' ? 'erro' : $state] ?? ucfirst($state))

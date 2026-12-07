@@ -42,6 +42,7 @@ class CheckBoletoStatus
         $before = $boleto->status;
         $status = self::status($situation, $before);
         $label = $situation !== '' ? $situation : '(não informada)';
+        $lineChanged = self::applyFields($boleto, $body);
 
         if ($status === 'emitido' && ! $boleto->ref_file) {
             $boleto->update(['response_json' => $debug]);
@@ -57,11 +58,57 @@ class CheckBoletoStatus
 
         $boleto->update(['status' => $status, 'erro_mensagem' => null, 'response_json' => $debug]);
 
+        if ($lineChanged && $status === 'emitido' && $this->issue->refreshPdf($boleto->charge, $boleto)) {
+            $label .= '. PDF atualizado.';
+        }
+
         if ($status !== $before) {
             IssueBoleto::log($boleto->charge, "Consulta Sicredi: situação \"{$situation}\" → status boleto \"{$status}\" (nosso número {$ourNumber}). IC inalterada.", $userId);
         }
 
         return $label;
+    }
+
+    /**
+     * aplicarCamposConsulta: copia vencimento, valor, desconto e linha digitável quando a consulta os devolve.
+     *
+     * @return bool a linha digitável mudou
+     */
+    private static function applyFields(FinChargesBoletoSicredi $boleto, array $body): bool
+    {
+        $line = preg_replace('/\D+/', '', (string) ($body['linhaDigitavel'] ?? ''));
+        $changed = $line !== '' && $line !== preg_replace('/\D+/', '', (string) $boleto->linha_digitavel);
+
+        if ($changed) {
+            $boleto->linha_digitavel = $line;
+            $boleto->codigo_barras = filled($body['codigoBarras'] ?? null) ? (string) $body['codigoBarras'] : $boleto->codigo_barras;
+        }
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}/', (string) ($body['dataVencimento'] ?? ''), $due)) {
+            $boleto->data_vencimento = $due[0];
+        }
+
+        if (is_numeric($body['valorNominal'] ?? null) && (float) $body['valorNominal'] > 0) {
+            $boleto->valor = round((float) $body['valorNominal'], 2);
+        }
+
+        $discount = is_array($body['descontos'][0] ?? null) ? $body['descontos'][0] : [];
+
+        foreach (['valorDesconto', 'valor'] as $key) {
+            if (is_numeric($discount[$key] ?? null)) {
+                $boleto->desconto_valor = round((float) $discount[$key], 2);
+                break;
+            }
+        }
+
+        foreach (['dataLimite', 'data', 'dataDesconto'] as $key) {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}/', (string) ($discount[$key] ?? ''), $date)) {
+                $boleto->desconto_data = $date[0];
+                break;
+            }
+        }
+
+        return $changed;
     }
 
     /** mapearSituacaoParaStatus: situação desconhecida mantém o status. */

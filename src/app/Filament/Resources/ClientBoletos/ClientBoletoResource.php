@@ -7,8 +7,10 @@ use App\Filament\Resources\ClientBoletos\Pages\ManageClientBoletos;
 use App\Models\FinClientsBoleto;
 use App\Models\Pessoa;
 use BackedEnum;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -17,6 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 /** clientBoleto (legado): prazos negociados e boleto por cliente, separados em IMPO e EXPO. */
@@ -91,7 +94,37 @@ class ClientBoletoResource extends Resource
                     ->options(self::YES_NO)
                     ->default(0)
                     ->selectablePlaceholder(false),
+                self::installments('parcelas_i', 'Boletos da importação', 'i'),
+                self::installments('parcelas_e', 'Boletos da exportação', 'e'),
             ]);
+    }
+
+    /** Boletos parcelados: vazio é um boleto só no prazo negociado; para dividir, dois ou mais e a soma dos percentuais é 100. */
+    private static function installments(string $name, string $label, string $operation): Repeater
+    {
+        return Repeater::make($name)
+            ->label($label)
+            ->helperText('Deixe em branco para um único boleto no prazo negociado. Para dividir, informe pelo menos dois boletos e a soma dos percentuais deve ser 100. Exemplo: 7 dias e 50%, mais 14 dias e 50%.')
+            ->addActionLabel('Adicionar boleto')
+            ->maxItems(9)
+            ->columnSpanFull()
+            ->columns(2)
+            ->schema([
+                TextInput::make('prazo')
+                    ->label('Prazo (dias)'),
+                TextInput::make('percentual')
+                    ->label('Percentual')
+                    ->suffix('%'),
+            ])
+            ->afterStateHydrated(fn (Repeater $component, ?Model $record) => $component->state(array_map(
+                fn (array $item) => ['prazo' => $item['prazo'], 'percentual' => FinClientsBoleto::formatPercent($item['percentual'])],
+                $record?->installmentsMap()[$operation] ?? [],
+            )))
+            ->rules([fn (): Closure => function (string $attribute, mixed $value, Closure $fail) use ($label) {
+                if ($error = FinClientsBoleto::normalizeInstallments((array) $value)['error']) {
+                    $fail("{$label}: {$error}");
+                }
+            }]);
     }
 
     public static function table(Table $table): Table
@@ -119,6 +152,7 @@ class ClientBoletoResource extends Resource
                     TextColumn::make('prazo_imp')
                         ->label('Prazo')
                         ->formatStateUsing(fn ($state) => $state ?: '-')
+                        ->description(fn (FinClientsBoleto $record) => $record->installmentsSummary('i') ?: null)
                         ->sortable(),
                     TextColumn::make('boleto_imp')
                         ->label('Boleto')
@@ -133,6 +167,7 @@ class ClientBoletoResource extends Resource
                     TextColumn::make('prazo_exp')
                         ->label('Prazo')
                         ->formatStateUsing(fn ($state) => $state ?: '-')
+                        ->description(fn (FinClientsBoleto $record) => $record->installmentsSummary('e') ?: null)
                         ->sortable(),
                     TextColumn::make('boleto_exp')
                         ->label('Boleto')

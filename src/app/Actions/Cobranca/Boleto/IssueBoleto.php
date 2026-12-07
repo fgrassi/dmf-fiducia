@@ -33,12 +33,18 @@ class IssueBoleto
     ) {}
 
     /**
+     * Um boleto: o do valor inteiro, ou o da parcela de $options['index'].
+     *
+     * @param  array{index?:int, value?:float, our_number?:string, discount?:array{value:float, date:?string}, force_new?:bool}  $options  `force_new`: substitui um boleto baixado
      * @return array{boleto:FinChargesBoletoSicredi, reused:bool}
      *
      * @throws DomainException
      */
-    public function __invoke(FinCharges $charge, ?int $userId, ?string $due = null): array
+    public function __invoke(FinCharges $charge, ?int $userId, ?string $due = null, array $options = []): array
     {
+        $index = (int) ($options['index'] ?? 0);
+        $forceNew = (bool) ($options['force_new'] ?? false);
+
         if ($charge->status !== ChargeStatus::Open) {
             throw new DomainException('Só é possível gerar boleto para cobrança em aberto.');
         }
@@ -54,19 +60,78 @@ class IssueBoleto
         }
 
         try {
-            $issued = FinChargesBoletoSicredi::issuedFor($charge->id);
+            if ($index === 0 && ! $forceNew && FinChargesBoletoSicredi::hasInstallments($charge->id)) {
+                throw new DomainException('Esta cobrança já tem boletos parcelados. Use a geração em parcelas, sem emitir um boleto do valor inteiro.');
+            }
+
+            $issued = match (true) {
+                $forceNew => null,
+                $index > 0 => FinChargesBoletoSicredi::issuedAt($charge->id, $index),
+                default => FinChargesBoletoSicredi::issuedFor($charge->id),
+            };
 
             if ($issued?->ref_file) {
                 return ['boleto' => $issued, 'reused' => true];
             }
 
-            $registered = FinChargesBoletoSicredi::where('ref_charge', $charge->id)->where('status', 'erro')
-                ->where('linha_digitavel', '<>', '')->orderByDesc('id')->first();
+            $registered = $forceNew ? null : FinChargesBoletoSicredi::where('ref_charge', $charge->id)->where('status', 'erro')
+                ->where('linha_digitavel', '<>', '')
+                ->when($index > 0, fn ($query) => $query->where('parcela_indice', $index), fn ($query) => $query->whereNull('parcela_indice'))
+                ->orderByDesc('id')->first();
 
-            return ['boleto' => $this->attachPdf($charge, $issued ?? $registered ?? $this->register($charge, $userId, $due)), 'reused' => false];
+            return ['boleto' => $this->attachPdf($charge, $issued ?? $registered ?? $this->register($charge, $userId, $due, $options)), 'reused' => false];
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * emitirTodos: um boleto do valor inteiro, ou um por parcela do cliente (o vencimento vem do prazo de cada uma e o valor
+     * é rateado; a última fica com o resto dos centavos). Parcela que falha não impede as outras.
+     *
+     * @return array{ok:bool, reused:bool, message:string}
+     *
+     * @throws DomainException
+     */
+    public function all(FinCharges $charge, ?int $userId, ?string $due = null): array
+    {
+        $installments = FinClientsBoleto::installmentsFor($charge);
+
+        if ($installments === []) {
+            $reused = ($this)($charge, $userId, $due)['reused'];
+
+            return ['ok' => true, 'reused' => $reused, 'message' => $reused ? 'Boleto já emitido para esta cobrança.' : 'Boleto gerado com sucesso.'];
+        }
+
+        $total = BoletoPayload::value($charge);
+
+        if ($total <= 0) {
+            throw new DomainException('Valor da cobrança inválido para gerar boleto.');
+        }
+
+        $messages = [];
+        $failed = 0;
+        $created = 0;
+
+        foreach (BoletoPayload::split($total, $installments) as $i => $value) {
+            $index = $i + 1;
+            $label = "Boleto {$index} (".FinClientsBoleto::formatPercent($installments[$i]['percentual'])."%, {$installments[$i]['prazo']} dias)";
+
+            try {
+                $reused = ($this)($charge, $userId, FinClientsBoleto::dueByTerm($charge, $installments[$i]['prazo']), [
+                    'index' => $index,
+                    'value' => $value,
+                    'our_number' => BoletoPayload::installmentReference($charge, $index),
+                ])['reused'];
+                $created += $reused ? 0 : 1;
+                $messages[] = $reused ? "{$label} já emitido." : "{$label} gerado.";
+            } catch (DomainException $e) {
+                $failed++;
+                $messages[] = "{$label}: {$e->getMessage()}";
+            }
+        }
+
+        return ['ok' => $failed === 0, 'reused' => $created === 0 && $failed === 0, 'message' => implode(' ', $messages)];
     }
 
     /**
@@ -80,7 +145,7 @@ class IssueBoleto
         }
 
         try {
-            if (! $this($charge, auth()->id())['reused']) {
+            if (! $this->all($charge, auth()->id())['reused']) {
                 self::log($charge, 'Boleto Sicredi emitido automaticamente com a IC.', auth()->id());
             }
         } catch (Throwable $e) {
@@ -106,9 +171,9 @@ class IssueBoleto
         ]);
     }
 
-    private function register(FinCharges $charge, ?int $userId, ?string $due): FinChargesBoletoSicredi
+    private function register(FinCharges $charge, ?int $userId, ?string $due, array $options): FinChargesBoletoSicredi
     {
-        $payload = ($this->payload)($charge, $due);
+        $payload = ($this->payload)($charge, $due, array_intersect_key($options, array_flip(['value', 'our_number', 'discount'])));
         $response = $this->api->register($payload);
         $body = is_array($response['body']) ? $response['body'] : [];
         $line = preg_replace('/\D+/', '', (string) ($body['linhaDigitavel'] ?? ''));
@@ -126,6 +191,9 @@ class IssueBoleto
             'codigo_barras' => isset($body['codigoBarras']) ? (string) $body['codigoBarras'] : null,
             'valor' => $payload['valor'],
             'data_vencimento' => $payload['dataVencimento'],
+            'desconto_valor' => $payload['valorDesconto1'] ?? null,
+            'desconto_data' => $payload['dataDesconto1'] ?? null,
+            'parcela_indice' => ($options['index'] ?? 0) > 0 ? $options['index'] : null,
             // "erro" até o PDF chegar
             'status' => 'erro',
             'response_json' => json_encode(['request' => $payload, 'response' => $body ?: ['raw' => $response['raw']], 'http_code' => $response['http_code']]),
@@ -154,14 +222,37 @@ class IssueBoleto
             throw new DomainException($error);
         }
 
-        $name = 'boleto_sicredi_'.$charge->id.'_'.now()->format('YmdHis');
-        Storage::disk('tracking_uploads')->put("boleto/{$name}.pdf", $response['raw']);
-        $file = CmnFile::forceCreate(['name' => $name, 'subject' => "Boleto Sicredi cobrança #{$charge->id}", 'created_at' => now()->toDateString()]);
-        $file->forceFill(['uid' => sha1((string) $file->getKey())])->save();
-
-        $boleto->update(['ref_file' => $file->getKey(), 'status' => 'emitido', 'erro_mensagem' => null]);
+        $boleto->update(['ref_file' => $this->storePdf($charge, $boleto, $response['raw'])->getKey(), 'status' => 'emitido', 'erro_mensagem' => null]);
 
         return $boleto;
+    }
+
+    /**
+     * atualizarPdfMantendoStatus: troca o PDF quando a linha digitável mudou (a Sicredi refez o título), sem derrubar o status
+     * se o download falhar.
+     */
+    public function refreshPdf(FinCharges $charge, FinChargesBoletoSicredi $boleto): bool
+    {
+        $response = $this->downloadPdf($boleto->linha_digitavel);
+
+        if (! self::isPdf($response)) {
+            return false;
+        }
+
+        $boleto->update(['ref_file' => $this->storePdf($charge, $boleto, $response['raw'])->getKey()]);
+
+        return true;
+    }
+
+    private function storePdf(FinCharges $charge, FinChargesBoletoSicredi $boleto, string $pdf): CmnFile
+    {
+        $name = 'boleto_sicredi_'.$charge->id.($boleto->parcela_indice ? "_p{$boleto->parcela_indice}" : '').'_'.now()->format('YmdHis');
+        Storage::disk('tracking_uploads')->put("boleto/{$name}.pdf", $pdf);
+        $file = CmnFile::forceCreate(['name' => $name, 'subject' => "Boleto Sicredi cobrança #{$charge->id}", 'created_at' => now()->toDateString()]);
+
+        $file->forceFill(['uid' => sha1((string) $file->getKey())])->save();
+
+        return $file;
     }
 
     /**

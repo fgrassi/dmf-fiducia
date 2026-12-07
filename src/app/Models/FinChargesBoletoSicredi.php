@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,7 +16,17 @@ class FinChargesBoletoSicredi extends Model
 
     protected function casts(): array
     {
-        return ['data_vencimento' => 'date', 'valor' => 'float'];
+        return [
+            'data_vencimento' => 'date',
+            'valor' => 'float',
+            'desconto_valor' => 'float',
+            'desconto_data' => 'date',
+            'valor_liquidacao' => 'float',
+            'valor_juros' => 'float',
+            'valor_multa' => 'float',
+            'valor_desconto' => 'float',
+            'data_liquidacao' => 'date',
+        ];
     }
 
     public function charge(): BelongsTo
@@ -27,10 +39,51 @@ class FinChargesBoletoSicredi extends Model
         return $this->belongsTo(CmnFile::class, 'ref_file', 'id');
     }
 
-    /** getEmitidoPorCobranca: o último boleto emitido, com linha digitável. */
+    /** getEmitidoPorCobranca: o último boleto emitido do valor inteiro (sem parcela), com linha digitável. */
     public static function issuedFor(int $chargeId): ?self
     {
-        return self::where('ref_charge', $chargeId)->where('status', 'emitido')->where('linha_digitavel', '<>', '')->orderByDesc('id')->first();
+        return self::issuedQuery($chargeId)->whereNull('parcela_indice')->orderByDesc('id')->first();
+    }
+
+    /** getEmitidoPorIndice: o boleto emitido da parcela. */
+    public static function issuedAt(int $chargeId, int $index): ?self
+    {
+        return self::issuedQuery($chargeId)->where('parcela_indice', $index)->orderByDesc('id')->first();
+    }
+
+    /**
+     * listarEmitidosPorCobranca: os boletos emitidos da cobrança, inclusive parcelas.
+     *
+     * @return Collection<int, self>
+     */
+    public static function allIssued(int $chargeId): Collection
+    {
+        return self::issuedQuery($chargeId)->orderBy('parcela_indice')->orderBy('id')->get();
+    }
+
+    /**
+     * listarPorCobranca: os boletos da cobrança que a tela mostra.
+     *
+     * @return Collection<int, self>
+     */
+    public static function listFor(int $chargeId): Collection
+    {
+        return self::where('ref_charge', $chargeId)
+            ->whereIn('status', ['emitido', 'liquidado', 'erro', 'baixado', 'estornado'])
+            ->orderBy('parcela_indice')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /** cobrancaTemBoletoParcelado: já há boleto de parcela (emitido, liquidado ou com erro). */
+    public static function hasInstallments(int $chargeId): bool
+    {
+        return self::where('ref_charge', $chargeId)->whereNotNull('parcela_indice')->whereIn('status', ['emitido', 'liquidado', 'erro'])->exists();
+    }
+
+    private static function issuedQuery(int $chargeId): Builder
+    {
+        return self::where('ref_charge', $chargeId)->where('status', 'emitido')->where('linha_digitavel', '<>', '');
     }
 
     public function isIssued(): bool

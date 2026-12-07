@@ -55,6 +55,17 @@ class SicrediApi
             ->patch(self::BOLETOS."/{$ourNumber}/baixa", []));
     }
 
+    /**
+     * comandoBoleto: instrução sobre o boleto emitido (data-vencimento, desconto, data-desconto). 202 = instrução recebida.
+     *
+     * @return Result
+     */
+    public function command(string $ourNumber, string $command, array $payload): array
+    {
+        return $this->authorized(fn (PendingRequest $http) => $http->withHeaders($this->office() + ['codigoBeneficiario' => self::beneficiary()])
+            ->patch(self::BOLETOS."/{$ourNumber}/{$command}", $payload));
+    }
+
     /** @return Result */
     public function pdf(string $digitableLine): array
     {

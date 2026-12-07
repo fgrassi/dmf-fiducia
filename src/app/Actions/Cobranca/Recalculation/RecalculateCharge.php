@@ -2,12 +2,16 @@
 
 namespace App\Actions\Cobranca\Recalculation;
 
+use App\Actions\Cobranca\Boleto\CancelBoleto;
+use App\Actions\Cobranca\Boleto\IssueBoleto;
+use App\Actions\Cobranca\Boleto\UpdateBoletosAfterRecalculation;
 use App\Actions\Cobranca\Items\ChargeIof;
 use App\Actions\Cobranca\Items\DeleteItems;
 use App\Actions\Cobranca\Items\ItemPricing;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\CmnFile;
 use App\Models\FinCharges;
+use App\Models\FinChargesBoletoSicredi;
 use App\Models\FinChargesLog;
 use App\Models\FinChargesNfse;
 use App\Models\User;
@@ -34,13 +38,30 @@ class RecalculateCharge
     /** Log extra do recálculo com NFS-e autorizada (motivo/justificativa da substituição e e-mails escolhidos). */
     private string $logExtra = '';
 
+    /** @var list<string> resultado da atualização dos boletos Sicredi, para o aviso da tela */
+    private array $boletoMessages = [];
+
+    private bool $boletoFailed = false;
+
+    /** Boletos das ICs unidas baixados: a IC que sobra precisa de um novo. */
+    private bool $boletosCancelledOnMerge = false;
+
     public function __construct(
         private ChargeRates $rates,
         private ChargeIof $iof,
         private ChargeDetails $factors,
         private AfterRecalculation $after,
         private ItemPricing $pricing,
+        private UpdateBoletosAfterRecalculation $boletos,
+        private CancelBoleto $cancelBoleto,
+        private IssueBoleto $issueBoleto,
     ) {}
+
+    /** publicarFlashBoletoRecalculo: o resultado da atualização dos boletos da última chamada, se pedida. @return ?array{failed:bool, message:string} */
+    public function boletoNotice(): ?array
+    {
+        return $this->boletoMessages === [] ? null : ['failed' => $this->boletoFailed, 'message' => implode(' ', $this->boletoMessages)];
+    }
 
     /** Botão "Todas" só aparece com mais de uma IC na reserva. */
     public static function bookingHasOtherCharges(FinCharges $charge): bool
@@ -51,10 +72,14 @@ class RecalculateCharge
     /**
      * @param  bool  $keepIof  "Manter IOF atual ao recalcular" (só no modo SINGLE)
      * @param  NfseOptions  $nfse  motivo da substituição e e-mails do cliente (modal do recálculo com NFS-e autorizada)
+     * @param  ?array{due:?string}  $boleto  atualizar_boleto: ajusta os boletos Sicredi emitidos ao valor recalculado, no vencimento
+     *                                       informado; ao unir, baixa os boletos das ICs apagadas e emite o da que sobra
      * @return FinCharges a IC para onde a tela deve ir (no MERGE, a mais antiga)
      */
-    public function __invoke(FinCharges $charge, string $mode, bool $withoutIof, bool $keepIof, User $user, array $nfse = []): FinCharges
+    public function __invoke(FinCharges $charge, string $mode, bool $withoutIof, bool $keepIof, User $user, array $nfse = [], ?array $boleto = null): FinCharges
     {
+        [$this->boletoMessages, $this->boletoFailed, $this->boletosCancelledOnMerge] = [[], false, false];
+
         if ($charge->status !== ChargeStatus::Open) {
             throw new DomainException('Não é possível recalcular cobranças pagas.');
         }
@@ -63,6 +88,11 @@ class RecalculateCharge
 
         if ($charges->contains(fn (FinCharges $c) => DeleteItems::hasNfseInProgress($c))) {
             throw new DomainException('Não é possível recalcular enquanto houver NFS-e em processamento. Aguarde a finalização e tente novamente.');
+        }
+
+        // a IC cujo boleto não pôde ser baixado não é apagada na união
+        if ($boleto !== null && $mode === self::MERGE) {
+            $charges = $charges->filter(fn (FinCharges $c) => $c->is($charges->first()) || $this->cancelBoletos($c, $user))->values();
         }
 
         $reason = FinChargesNfse::substitutionReason($nfse['reason'] ?? '');
@@ -110,10 +140,65 @@ class RecalculateCharge
 
         // depois do commit, como o legado: PDF, e-mail e NFS-e não voltam atrás
         foreach ($done as $c) {
+            if ($boleto !== null) {
+                $this->updateBoletos($c->refresh(), $user, $boleto['due'] ?? null);
+            }
+
             ($this->after)($c->refresh(), $user->getKey(), $reason ?: '99', $justification);
         }
 
         return $target;
+    }
+
+    /** baixarBoletosEmitidosDaCobranca: false se algum pedido de baixa falhar (a IC não deve ser apagada). */
+    private function cancelBoletos(FinCharges $charge, User $user): bool
+    {
+        $ok = true;
+
+        foreach (FinChargesBoletoSicredi::allIssued($charge->id) as $boleto) {
+            try {
+                ($this->cancelBoleto)($boleto, $user->getKey());
+                $this->boletosCancelledOnMerge = true;
+            } catch (DomainException $e) {
+                [$ok, $this->boletoFailed] = [false, true];
+                $this->boletoMessages[] = "Não foi possível baixar o boleto da cobrança {$charge->id}: {$e->getMessage()}";
+            }
+        }
+
+        return $ok;
+    }
+
+    /** atualizarBoletoAposRecalculoSeSolicitado: um recálculo cujo boleto não atualizou segue valendo (o aviso diz o que faltou). */
+    private function updateBoletos(FinCharges $charge, User $user, ?string $due): void
+    {
+        if (filled($due) && $due <= today()->toDateString()) {
+            [$this->boletoFailed, $this->boletoMessages[]] = [true, 'Boleto não atualizado. A data de vencimento deve ser posterior ao dia atual.'];
+
+            return;
+        }
+
+        $result = ($this->boletos)($charge, $user->getKey(), $due);
+
+        if ($result['skipped'] && $this->boletosCancelledOnMerge) {
+            $this->boletosCancelledOnMerge = false;
+
+            try {
+                $issued = ($this->issueBoleto)->all($charge, $user->getKey(), $due);
+                $this->boletoFailed = $this->boletoFailed || ! $issued['ok'];
+                $this->boletoMessages[] = $issued['ok'] ? 'Boleto gerado com o valor recalculado.' : "Os boletos das cobranças unidas foram baixados, mas o novo não foi gerado. {$issued['message']}";
+            } catch (DomainException $e) {
+                [$this->boletoFailed, $this->boletoMessages[]] = [true, "Os boletos das cobranças unidas foram baixados, mas o novo não foi gerado: {$e->getMessage()}"];
+            }
+
+            return;
+        }
+
+        if ($result['skipped']) {
+            return;
+        }
+
+        $this->boletoFailed = $this->boletoFailed || ! $result['ok'];
+        $this->boletoMessages[] = $result['message'];
     }
 
     /** @return Collection<int, FinCharges> */

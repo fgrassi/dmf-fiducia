@@ -25,8 +25,15 @@ trait BuildsBoletos
             'sicredi.test/sb/auth/*' => Http::response(['access_token' => 'jwt', 'expires_in' => 300]),
             'sicredi.test/sb/cobranca/boleto/v1/boletos/pdf*' => is_string($pdf) ? Http::response($pdf) : $pdf,
             'sicredi.test/sb/cobranca/boleto/v1/boletos/*/baixa' => Http::response([], 202),
-            'sicredi.test/sb/cobranca/boleto/v1/boletos*' => Http::sequence()
+            'sicredi.test/sb/cobranca/boleto/v1/boletos/*/data-vencimento' => Http::response([], 202),
+            'sicredi.test/sb/cobranca/boleto/v1/boletos/*/desconto' => Http::response([], 202),
+            'sicredi.test/sb/cobranca/boleto/v1/boletos/*/data-desconto' => Http::response([], 202),
+            // a consulta (?codigoBeneficiario=...) não consome os cadastros da sequência: o Http::fake chama todos os stubs que casam
+            'sicredi.test/sb/cobranca/boleto/v1/boletos?*' => Http::response(['situacao' => $situation]),
+            'sicredi.test/sb/cobranca/boleto/v1/boletos' => Http::sequence()
                 ->push(['nossoNumero' => '211001234', 'linhaDigitavel' => '74891.12100 12345', 'codigoBarras' => '7489'], 201)
+                ->push(['nossoNumero' => '211001235', 'linhaDigitavel' => '74891.12100 67890', 'codigoBarras' => '7490'], 201)
+                ->push(['nossoNumero' => '211001236', 'linhaDigitavel' => '74891.12100 11111', 'codigoBarras' => '7491'], 201)
                 ->whenEmpty(Http::response(['situacao' => $situation])),
         ]);
     }

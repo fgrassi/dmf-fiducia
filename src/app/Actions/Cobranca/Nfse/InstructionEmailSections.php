@@ -76,12 +76,15 @@ class InstructionEmailSections
         $suffix = $e->impor_expor === 'i' ? 'IMPO' : 'EXPO';
 
         if ($automatic) {
-            $due = FinChargesBoletoSicredi::issuedFor($charge->id)?->data_vencimento?->format('d/m/Y') ?? '';
+            $issued = FinChargesBoletoSicredi::allIssued($charge->id)->filter(fn (FinChargesBoletoSicredi $boleto) => $boleto->data_vencimento);
+            // textoVencimentosBoleto: com parcelas, cada vencimento traz o valor dela
+            $due = $issued->map(fn (FinChargesBoletoSicredi $boleto) => $boleto->data_vencimento->format('d/m/Y')
+                .($boleto->parcela_indice ? ' (R$ '.number_format($boleto->valor, 2, ',', '.').')' : ''))->implode(' e ');
             $values = [
                 'vencimento_boleto' => $due,
-                'vencimento_boleto_frase' => $due !== '' ? ", com vencimento em <strong>{$due}</strong>" : '',
+                'vencimento_boleto_frase' => $due !== '' ? ($issued->count() > 1 ? ", nos vencimentos <strong>{$due}</strong>" : ", com vencimento em <strong>{$due}</strong>") : '',
             ] + $values;
-            $values = ['boleto_status' => FinEmailTexto::body(InstructionPdf::boletoFile($charge) ? 'IC_EMAIL_BOLETO_STATUS_ANEXO' : 'IC_EMAIL_BOLETO_STATUS_PENDENTE', $values)] + $values;
+            $values = ['boleto_status' => FinEmailTexto::body(InstructionPdf::boletoFiles($charge) !== [] ? 'IC_EMAIL_BOLETO_STATUS_ANEXO' : 'IC_EMAIL_BOLETO_STATUS_PENDENTE', $values)] + $values;
 
             return ['title' => FinEmailTexto::heading("IC_EMAIL_BOLETO_AUTO_{$suffix}", 'Boleto Bancário'), 'html' => FinEmailTexto::body("IC_EMAIL_BOLETO_AUTO_{$suffix}", $values)];
         }

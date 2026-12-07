@@ -43,6 +43,31 @@ class SicrediBoletoPagesTest extends TestCase
             ->assertSee(['Boleto Sicredi', '211001234', 'R$ 995,00', 'Baixar boleto']);
     }
 
+    public function test_a_client_with_installments_gets_one_boleto_per_installment(): void
+    {
+        $this->charge->forceFill(['created_at' => today()])->save();
+        DB::table('fin_clients_boleto')->update(['boletos_parcelas' => json_encode(['i' => [['prazo' => 7, 'percentual' => 33.33], ['prazo' => 14, 'percentual' => 66.67]], 'e' => []])]);
+
+        Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
+            ->callAction('gerarBoletoSicredi')
+            ->assertHasNoActionErrors();
+
+        $boletos = DB::table('fin_charges_boleto_sicredi')->orderBy('parcela_indice')->get();
+        $this->assertSame([1, 2], $boletos->pluck('parcela_indice')->map(fn ($i) => (int) $i)->all());
+        // R$ 995,00: a última parcela fica com o resto dos centavos
+        $this->assertSame([331.63, 663.37], $boletos->pluck('valor')->map(fn ($v) => (float) $v)->all());
+        $this->assertSame([today()->addDays(6)->toDateString(), today()->addDays(13)->toDateString()], $boletos->pluck('data_vencimento')->map(fn ($d) => substr($d, 0, 10))->all());
+        $this->assertSame(['P000000011', 'P000000012'], $boletos->pluck('seu_numero')->all());
+
+        Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
+            ->callAction('gerarBoletoSicredi')
+            ->assertHasNoActionErrors();
+        $this->assertSame(2, DB::table('fin_charges_boleto_sicredi')->count());
+
+        Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
+            ->assertSee(['Boleto 1', 'Boleto 2', 'R$ 331,63', 'R$ 663,37']);
+    }
+
     public function test_client_without_boleto_has_no_button(): void
     {
         DB::table('fin_clients_boleto')->update(['boleto_imp' => 0]);
@@ -66,13 +91,41 @@ class SicrediBoletoPagesTest extends TestCase
 
     public function test_cancel_request_from_the_charge_page(): void
     {
-        app(IssueBoleto::class)($this->charge, 1);
+        $boleto = app(IssueBoleto::class)($this->charge, 1)['boleto'];
 
         Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
-            ->callAction(TestAction::make('pedirBaixaBoleto')->schemaComponent('boleto_sicredi', schema: 'infolist'))
+            ->callAction(TestAction::make("pedirBaixaBoleto_{$boleto->id}")->schemaComponent("boleto_sicredi.boleto_{$boleto->id}", schema: 'infolist'))
             ->assertNotified('Pedido de baixa enviado à Sicredi.');
 
         $this->assertDatabaseHas('fin_charges_boleto_sicredi', ['status' => 'baixado']);
+    }
+
+    public function test_the_boleto_can_be_changed_from_the_charge_page(): void
+    {
+        $boleto = app(IssueBoleto::class)($this->charge, 1, today()->addDays(3)->toDateString())['boleto'];
+        $due = today()->addDays(12)->toDateString();
+
+        Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
+            ->callAction(
+                TestAction::make("alterarBoleto_{$boleto->id}")->schemaComponent("boleto_sicredi.boleto_{$boleto->id}", schema: 'infolist'),
+                ['data_vencimento' => $due, 'valor' => 995, 'desconto' => null, 'data_desconto' => null],
+            )
+            ->assertHasNoActionErrors();
+
+        $this->assertSame($due, $boleto->fresh()->data_vencimento->toDateString());
+    }
+
+    public function test_the_recalculation_offers_the_boleto_update_only_with_an_issued_boleto(): void
+    {
+        Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
+            ->mountAction('recalcularSemIof')
+            ->assertDontSee('Atualizar o boleto Sicredi');
+
+        app(IssueBoleto::class)($this->charge, 1);
+
+        Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
+            ->mountAction('recalcularSemIof')
+            ->assertMountedActionModalSee(['Atualizar o boleto Sicredi']);
     }
 
     public function test_list_filters_charges_by_boleto_client(): void

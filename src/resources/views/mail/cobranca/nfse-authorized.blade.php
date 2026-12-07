@@ -23,7 +23,9 @@
         @if ($hasIc)
             A Instrução de Cobrança (IC) segue em anexo juntamente com a(s) nota(s).<br/>
         @endif
-        @if ($hasBoleto)
+        @if ($boletoCount > 1)
+            Os boletos bancários também seguem em anexo.<br/>
+        @elseif ($boletoCount === 1)
             O boleto bancário também segue em anexo.<br/>
         @endif
         {!! $notesHtml !!}

@@ -380,7 +380,7 @@ class InstructionPdf
         Mail::send('mail.cobranca.instruction', [
             'sections' => InstructionEmailSections::build($charge, $inException),
         ], function ($mail) use ($charge, $file, $subject, $inException) {
-            if ($boleto = self::boletoFile($charge)) {
+            foreach (self::boletoFiles($charge) as $boleto) {
                 $mail->attach($boleto['path'], ['as' => $boleto['name']]);
             }
 
@@ -410,13 +410,21 @@ class InstructionPdf
             .($charge->ref_bl && filled($e->customer_ref) ? ' - '.preg_replace("/\r?\n/m", ' ', (string) $e->customer_ref) : '');
     }
 
-    /** resolverArquivoBoletoSicredi: PDF do boleto emitido da cobrança. @return ?array{path:string, name:string} */
-    public static function boletoFile(FinCharges $charge): ?array
+    /**
+     * resolverArquivosBoletoSicredi: os PDFs dos boletos emitidos da cobrança (um ou, com parcelas, vários).
+     *
+     * @return list<array{path:string, name:string}>
+     */
+    public static function boletoFiles(FinCharges $charge): array
     {
-        $path = FinChargesBoletoSicredi::issuedFor($charge->id)?->pdfPath();
         $disk = Storage::disk('tracking_uploads');
 
-        return $path && $disk->exists($path) ? ['path' => $disk->path($path), 'name' => basename($path)] : null;
+        return FinChargesBoletoSicredi::allIssued($charge->id)
+            ->map(fn (FinChargesBoletoSicredi $boleto) => $boleto->pdfPath())
+            ->filter(fn (?string $path) => $path && $disk->exists($path))
+            ->map(fn (string $path) => ['path' => $disk->path($path), 'name' => basename($path)])
+            ->values()
+            ->all();
     }
 
     /** DMFUtil::getAlturaConteudo: altura que o texto ocupa numa célula de largura $w. */

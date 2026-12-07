@@ -28,6 +28,7 @@ use App\Filament\Resources\Charges\ChargeResource;
 use App\Filament\Resources\Charges\Schemas\NfseEmissionForm;
 use App\Models\Escritorio;
 use App\Models\FinCharges;
+use App\Models\FinChargesBoletoSicredi;
 use App\Models\FinChargesLog;
 use App\Models\FinChargesNfse;
 use App\Models\FinClientsBoleto;
@@ -42,6 +43,7 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Grid;
@@ -91,16 +93,16 @@ class ViewCharge extends ViewRecord
                         ->visible(RecalculateCharge::bookingHasOtherCharges($this->getRecord())),
                     Checkbox::make('manter_iof_atual')
                         ->label('Manter IOF atual ao recalcular (somente esta cobrança)'),
-                    ...$this->recalculationNfseFields(),
+                    ...$this->recalculationFields(),
                 ]),
             $this->recalculateAction('recalcularUnir', 'Recalcular e Unir', RecalculateCharge::MERGE)
                 ->visible($allowed)
                 ->modalDescription('As cobranças em aberto desta reserva (mesmo BL) serão unidas na mais antiga e recalculadas.')
-                ->schema(fn () => $this->recalculationNfseFields()),
+                ->schema(fn () => $this->recalculationFields()),
             $this->recalculateAction('recalcularSemIof', 'Recalcular SEM IOF', RecalculateCharge::SINGLE, withoutIof: true)
                 ->visible($open)
                 ->modalDescription('Recalcular a cobrança com IOF zerado?')
-                ->schema(fn () => $this->recalculationNfseFields()),
+                ->schema(fn () => $this->recalculationFields()),
             Action::make('baixaBancaria')
                 ->label(fn () => $swap() ? 'Trocar para Baixa Bancária' : 'Baixa Bancária')
                 ->icon('heroicon-o-building-library')
@@ -234,9 +236,14 @@ class ViewCharge extends ViewRecord
         ];
     }
 
-    /** geraBoletoSicredi: pede o vencimento (posterior a hoje) e cadastra o boleto na Sicredi, ou mostra o já emitido. */
+    /**
+     * geraBoletoSicredi: pede o vencimento (posterior a hoje) e cadastra o boleto na Sicredi, ou mostra o já emitido. Com
+     * parcelas no cadastro do cliente emite um boleto por parcela, no prazo de cada uma.
+     */
     private function issueBoletoAction(): Action
     {
+        $installments = fn () => FinClientsBoleto::installmentsFor($this->getRecord()) !== [];
+
         return Action::make('gerarBoletoSicredi')
             ->label('Gerar Boleto Sicredi')
             ->icon('heroicon-o-banknotes')
@@ -248,19 +255,24 @@ class ViewCharge extends ViewRecord
             ->schema([
                 DatePicker::make('due_date')
                     ->label('Data de vencimento')
-                    ->required()
+                    ->required(fn () => ! $installments())
+                    ->hidden($installments)
                     ->minDate(today()->addDay())
                     ->helperText('Deve ser posterior a hoje.'),
+                Html::make(fn () => $installments()
+                    ? new HtmlString('<p class="text-sm">O cliente tem boletos parcelados: um boleto por parcela, no vencimento e no valor de cada uma.</p>')
+                    : '')
+                    ->visible($installments),
             ])
             ->action(function (array $data, Action $action) {
                 try {
-                    $result = app(IssueBoleto::class)($this->getRecord(), auth()->id(), $data['due_date']);
+                    $result = app(IssueBoleto::class)->all($this->getRecord(), auth()->id(), $data['due_date'] ?? null);
                 } catch (DomainException $e) {
                     Notification::make()->title($e->getMessage())->danger()->send();
                     $action->halt();
                 }
 
-                Notification::make()->title($result['reused'] ? 'Boleto já emitido para esta cobrança.' : 'Boleto gerado com sucesso.')->success()->send();
+                Notification::make()->title($result['message'])->status($result['ok'] ? 'success' : 'danger')->send();
                 $this->redirect(ChargeResource::getUrl('view', ['record' => $this->getRecord()]));
             });
     }
@@ -403,6 +415,35 @@ class ViewCharge extends ViewRecord
         return array_key_exists('emails_destino', $data) ? array_values($data['emails_destino'] ?? []) : null;
     }
 
+    /** Campos do recálculo: a atualização do boleto Sicredi emitido e, com NFS-e autorizada, a substituição da nota. */
+    private function recalculationFields(): array
+    {
+        return [...$this->recalculationBoletoFields(), ...$this->recalculationNfseFields()];
+    }
+
+    /** confirmarAtualizarBoleto (legado): só com boleto Sicredi emitido; o vencimento vem do boleto e precisa ser posterior a hoje. */
+    private function recalculationBoletoFields(): array
+    {
+        $issued = FinChargesBoletoSicredi::allIssued($this->getRecord()->getKey());
+
+        if ($issued->isEmpty()) {
+            return [];
+        }
+
+        return [
+            Toggle::make('atualizar_boleto')
+                ->label('Atualizar o boleto Sicredi')
+                ->helperText('Os boletos emitidos passam a usar o valor recalculado e o vencimento informado. O desconto permanece. Se o valor mudar, o título atual é baixado e outro é gerado.')
+                ->live(),
+            DatePicker::make('boleto_vencimento')
+                ->label('Vencimento do boleto')
+                ->default(fn () => ($due = $issued->first()->data_vencimento) && $due->isFuture() ? $due->toDateString() : null)
+                ->minDate(today()->addDay())
+                ->required(fn (Get $get) => (bool) $get('atualizar_boleto'))
+                ->visible(fn (Get $get) => (bool) $get('atualizar_boleto')),
+        ];
+    }
+
     /** Recálculo com NFS-e autorizada (confirmarRecalculoComNfse do legado): motivo da substituição e e-mails de destino. */
     private function recalculationNfseFields(): array
     {
@@ -503,8 +544,10 @@ class ViewCharge extends ViewRecord
             ->action(function (array $data, Action $action) use ($mode, $withoutIof) {
                 $mode = ($data['todos'] ?? null) === RecalculateCharge::ALL ? RecalculateCharge::ALL : $mode;
 
+                $recalculate = app(RecalculateCharge::class);
+
                 try {
-                    $charge = app(RecalculateCharge::class)(
+                    $charge = $recalculate(
                         $this->getRecord(),
                         $mode,
                         $withoutIof,
@@ -515,15 +558,19 @@ class ViewCharge extends ViewRecord
                             'justification' => (string) ($data['nfse_subst_x_motivo'] ?? ''),
                             'emails' => $this->chosenRecipients($data),
                         ] : [],
+                        ($data['atualizar_boleto'] ?? false) ? ['due' => $data['boleto_vencimento'] ?? null] : null,
                     );
                 } catch (DomainException $e) {
                     Notification::make()->title($e->getMessage())->danger()->send();
                     $action->halt();
                 }
 
+                $boleto = $recalculate->boletoNotice();
+
                 Notification::make()
-                    ->title('Cobrança recalculada com sucesso!')
-                    ->success()
+                    ->title($boleto['failed'] ?? false ? "Cobrança recalculada. {$boleto['message']}" : 'Cobrança recalculada com sucesso!')
+                    ->body(($boleto['failed'] ?? true) ? null : $boleto['message'])
+                    ->status($boleto['failed'] ?? false ? 'danger' : 'success')
                     ->send();
 
                 $this->redirect(ChargeResource::getUrl('view', ['record' => $charge]));

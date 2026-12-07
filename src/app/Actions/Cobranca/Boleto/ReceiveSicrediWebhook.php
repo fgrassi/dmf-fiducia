@@ -11,6 +11,7 @@ use App\Models\FinCharges;
 use App\Models\FinChargesBoletoSicredi;
 use App\Models\FinChargesLog;
 use App\Models\FinChargesNfse;
+use App\Models\FinClientsBoleto;
 use App\Models\FinSicrediWebhookEvento;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -95,11 +96,22 @@ class ReceiveSicrediWebhook
         }
 
         if ($outcome === 'liquidado') {
-            $boleto->update(['status' => 'liquidado', 'erro_mensagem' => null]);
+            $boleto->update([
+                'status' => 'liquidado',
+                'erro_mensagem' => null,
+                'valor_liquidacao' => self::number($payload['valorLiquidacao'] ?? null) > 0 ? self::number($payload['valorLiquidacao']) : $boleto->valor,
+                'valor_juros' => self::number($payload['valorJuros'] ?? null),
+                'valor_multa' => self::number($payload['valorMulta'] ?? null),
+                'valor_desconto' => self::number($payload['valorDesconto'] ?? null),
+                'data_liquidacao' => self::date($payload['dataEvento'] ?? null),
+            ]);
 
-            if ($charge?->status === ChargeStatus::Open) {
-                $declaration = $this->settle($charge, $payload);
-                [$outcome, $message] = ['baixado', 'Liquidação processada e cobrança baixada por boleto.'];
+            if ($charge?->status === ChargeStatus::Open && $boleto->parcela_indice && $this->installmentsOpen($charge)) {
+                IssueBoleto::log($charge, "Pagamento parcial do boleto Sicredi (parcela {$boleto->parcela_indice}). Valor: {$boleto->valor_liquidacao}. A cobrança permanece em aberto até a liquidação dos demais boletos.", self::SYSTEM_USER);
+                [$outcome, $message] = ['liquidado', 'Parcela liquidada. Cobrança permanece em aberto até os demais boletos.'];
+            } elseif ($charge?->status === ChargeStatus::Open) {
+                $declaration = $this->settle($charge, $boleto->parcela_indice ? $this->installmentsTotals($charge) + $payload : $payload);
+                [$outcome, $message] = ['baixado', $boleto->parcela_indice ? 'Todas as parcelas liquidadas e cobrança baixada por boleto.' : 'Liquidação processada e cobrança baixada por boleto.'];
             }
         }
 
@@ -119,6 +131,40 @@ class ReceiveSicrediWebhook
         return [
             ['ok' => true, 'duplicado' => false, 'outcome' => $outcome, 'id_evento' => $eventId, 'evento_id' => (int) $event->getKey(), 'ref_charge' => $charge?->id, 'mensagem' => $message],
             $declaration ? [$charge, $declaration] : null,
+        ];
+    }
+
+    /** parcelasAindaEmAberto: ainda há parcela emitida, ou as liquidadas não cobrem as parcelas do cliente. */
+    private function installmentsOpen(FinCharges $charge): bool
+    {
+        $installments = FinChargesBoletoSicredi::where('ref_charge', $charge->id)->whereNotNull('parcela_indice');
+
+        if ((clone $installments)->where('status', 'emitido')->exists()) {
+            return true;
+        }
+
+        $expected = count(FinClientsBoleto::installmentsFor($charge));
+
+        return $expected >= 2 && (clone $installments)->where('status', 'liquidado')->count() < $expected;
+    }
+
+    /**
+     * baixarCobrancaPorParcelas: a baixa soma a liquidação de cada parcela, na data da última.
+     *
+     * @return array<string, mixed> no formato do payload do webhook
+     */
+    private function installmentsTotals(FinCharges $charge): array
+    {
+        $paid = FinChargesBoletoSicredi::where('ref_charge', $charge->id)->whereNotNull('parcela_indice')->where('status', 'liquidado')->get();
+
+        return [
+            'valorLiquidacao' => $paid->sum(fn (FinChargesBoletoSicredi $b) => $b->valor_liquidacao ?? $b->valor),
+            'valorJuros' => $paid->sum('valor_juros'),
+            'valorMulta' => $paid->sum('valor_multa'),
+            'valorDesconto' => $paid->sum('valor_desconto'),
+            'dataEvento' => $paid->max('data_liquidacao')?->toDateString() ?? now()->toDateString(),
+            'movimento' => 'LIQUIDACAO_PARCELAS',
+            'nossoNumero' => 'parcelas',
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Charges\Schemas;
 
 use App\Actions\Cobranca\Boleto\CancelBoleto;
+use App\Actions\Cobranca\Boleto\ChangeBoleto;
 use App\Actions\Cobranca\Boleto\CheckBoletoStatus;
 use App\Actions\Cobranca\Documents\DebitNote;
 use App\Actions\Cobranca\Documents\DeclarationPdf;
@@ -39,8 +40,10 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /** Página da cobrança (showSuccess do legado): coluna esquerda com os dados financeiros, direita com baixa/recibos/NFS-e. */
@@ -350,13 +353,23 @@ class ChargeInfolist
                 JS);
     }
 
-    /** Quadro "Boleto Sicredi": o último boleto da cobrança, com o PDF, a consulta do status e o pedido de baixa. */
+    /** Quadro "Boleto Sicredi": um bloco por boleto da cobrança (um por parcela do cliente), cada um com o PDF, a consulta do status e o pedido de baixa. */
     private static function boletoSection(): Section
     {
-        $last = fn (FinCharges $r) => once(fn () => FinChargesBoletoSicredi::where('ref_charge', $r->getKey())->orderByDesc('id')->first());
-        $entry = fn (string $name, string $label, callable $value) => TextEntry::make("boleto_{$name}")
-            ->label($label)
-            ->state(fn (FinCharges $record) => $value($last($record)));
+        return Section::make('Boleto Sicredi')
+            ->key('boleto_sicredi')
+            ->visible(fn (FinCharges $r) => self::boletos($r)->contains(fn (FinChargesBoletoSicredi $b) => $b->status === 'erro' || $b->isIssued() || filled($b->nosso_numero)))
+            ->schema(fn (FinCharges $record) => self::boletos($record)->map(fn (FinChargesBoletoSicredi $boleto) => self::boletoBlock($boleto))->all());
+    }
+
+    /** @return Collection<int, FinChargesBoletoSicredi> */
+    private static function boletos(FinCharges $charge): Collection
+    {
+        return once(fn () => FinChargesBoletoSicredi::listFor($charge->getKey()));
+    }
+
+    private static function boletoBlock(FinChargesBoletoSicredi $boleto): Section
+    {
         $run = function (Action $action, callable $call): string {
             try {
                 return (string) $call();
@@ -365,50 +378,98 @@ class ChargeInfolist
                 $action->halt();
             }
         };
+        $entry = fn (string $name, string $label, mixed $value) => TextEntry::make("boleto_{$boleto->id}_{$name}")->label($label)->state($value);
 
-        return Section::make('Boleto Sicredi')
-            ->key('boleto_sicredi')
-            ->visible(fn (FinCharges $r) => ($b = $last($r)) && ($b->status === 'erro' || $b->isIssued() || filled($b->nosso_numero)))
+        return Section::make($boleto->parcela_indice ? "Boleto {$boleto->parcela_indice}" : 'Boleto')
+            ->key("boleto_{$boleto->id}")
+            ->compact()
             ->columns(2)
             ->headerActions([
-                Action::make('abrirBoleto')
+                Action::make("abrirBoleto_{$boleto->id}")
                     ->label('Abrir PDF')
                     ->icon(Heroicon::DocumentText)
                     ->link()
-                    ->visible(fn (FinCharges $record) => (bool) $last($record)?->pdfPath())
-                    ->action(fn (FinCharges $record) => Storage::disk('tracking_uploads')->download($last($record)->pdfPath())),
-                Action::make('consultarBoleto')
+                    ->visible((bool) $boleto->pdfPath())
+                    ->action(fn () => Storage::disk('tracking_uploads')->download($boleto->pdfPath())),
+                Action::make("consultarBoleto_{$boleto->id}")
                     ->label('Consultar status')
                     ->icon(Heroicon::ArrowPath)
                     ->link()
-                    ->visible(fn (FinCharges $record) => filled($last($record)?->nosso_numero))
-                    ->action(function (FinCharges $record, Action $action) use ($last, $run) {
-                        $situation = $run($action, fn () => app(CheckBoletoStatus::class)($last($record), auth()->id()));
+                    ->visible(filled($boleto->nosso_numero))
+                    ->action(function (Action $action) use ($boleto, $run) {
+                        $situation = $run($action, fn () => app(CheckBoletoStatus::class)($boleto->fresh(), auth()->id()));
                         Notification::make()->title("Situação Sicredi: {$situation}")->success()->send();
                     }),
-                Action::make('pedirBaixaBoleto')
+                Action::make("alterarBoleto_{$boleto->id}")
+                    ->label('Alterar')
+                    ->icon(Heroicon::Pencil)
+                    ->link()
+                    ->visible(fn (FinCharges $record) => $boleto->isIssued() && $record->status === ChargeStatus::Open)
+                    ->modalHeading('Alterar boleto Sicredi')
+                    ->modalDescription('O vencimento e o desconto são alterados no próprio título. Se o valor mudar, o boleto atual é baixado e um novo é gerado.')
+                    ->modalWidth('md')
+                    ->fillForm(fn () => [
+                        'data_vencimento' => $boleto->data_vencimento?->toDateString(),
+                        'valor' => $boleto->valor,
+                        'desconto' => $boleto->desconto_valor,
+                        'data_desconto' => $boleto->desconto_data?->toDateString(),
+                    ])
+                    ->schema([
+                        DatePicker::make('data_vencimento')
+                            ->label('Vencimento')
+                            ->required()
+                            ->minDate(today()->addDay()),
+                        TextInput::make('valor')
+                            ->label('Valor')
+                            ->prefix('R$')
+                            ->numeric()
+                            ->required(),
+                        TextInput::make('desconto')
+                            ->label('Desconto')
+                            ->prefix('R$')
+                            ->numeric()
+                            ->live(onBlur: true),
+                        DatePicker::make('data_desconto')
+                            ->label('Desconto válido até')
+                            ->required(fn (Get $get) => (float) $get('desconto') > 0),
+                    ])
+                    ->action(function (array $data, Action $action) use ($boleto, $run) {
+                        $result = null;
+                        $run($action, function () use ($boleto, $data, &$result) {
+                            $result = app(ChangeBoleto::class)($boleto->fresh(), $data, auth()->id());
+
+                            return '';
+                        });
+                        Notification::make()->title($result['message'])->status($result['warning'] ? 'warning' : 'success')->send();
+                    }),
+                Action::make("pedirBaixaBoleto_{$boleto->id}")
                     ->label('Baixar boleto')
                     ->icon(Heroicon::XCircle)
                     ->color('danger')
                     ->link()
-                    ->visible(fn (FinCharges $record) => (bool) FinChargesBoletoSicredi::issuedFor($record->getKey()))
+                    ->visible($boleto->isIssued())
                     ->requiresConfirmation()
                     ->modalHeading('Baixar boleto Sicredi')
                     ->modalDescription('Enviar pedido de baixa deste boleto à Sicredi? A cobrança não será alterada.')
                     ->modalSubmitActionLabel('Sim, baixar')
-                    ->action(function (FinCharges $record, Action $action) use ($run) {
-                        $run($action, fn () => app(CancelBoleto::class)(FinChargesBoletoSicredi::issuedFor($record->getKey()), auth()->id()));
+                    ->action(function (Action $action) use ($boleto, $run) {
+                        $run($action, fn () => app(CancelBoleto::class)($boleto->fresh(), auth()->id()));
                         Notification::make()->title('Pedido de baixa enviado à Sicredi.')->success()->send();
                     }),
             ])
             ->schema([
-                $entry('status', 'Status', fn (?FinChargesBoletoSicredi $b) => $b?->status),
-                $entry('vencimento', 'Vencimento', fn (?FinChargesBoletoSicredi $b) => $b?->data_vencimento?->format('d/m/Y')),
-                $entry('valor', 'Valor', fn (?FinChargesBoletoSicredi $b) => $b ? 'R$ '.number_format($b->valor, 2, ',', '.') : null),
-                $entry('nosso_numero', 'Nosso número', fn (?FinChargesBoletoSicredi $b) => $b?->nosso_numero)->placeholder('—'),
-                $entry('linha', 'Linha digitável', fn (?FinChargesBoletoSicredi $b) => $b?->linha_digitavel)->copyable()->placeholder('—')->columnSpanFull(),
-                $entry('erro', 'Erro', fn (?FinChargesBoletoSicredi $b) => $b?->erro_mensagem)->color('danger')->columnSpanFull()
-                    ->visible(fn (FinCharges $record) => filled($last($record)?->erro_mensagem)),
+                $entry('status', 'Status', $boleto->status),
+                $entry('vencimento', 'Vencimento', $boleto->data_vencimento?->format('d/m/Y')),
+                $entry('valor', 'Valor', 'R$ '.number_format($boleto->valor, 2, ',', '.')),
+                $entry('nosso_numero', 'Nosso número', $boleto->nosso_numero)->placeholder('—'),
+                $entry('desconto', 'Desconto', $boleto->desconto_valor > 0
+                    ? 'R$ '.number_format($boleto->desconto_valor, 2, ',', '.').($boleto->desconto_data ? ' até '.$boleto->desconto_data->format('d/m/Y') : '')
+                    : null)->visible($boleto->desconto_valor > 0),
+                $entry('liquidacao', 'Liquidação', $boleto->data_liquidacao
+                    ? 'R$ '.number_format((float) $boleto->valor_liquidacao, 2, ',', '.').' em '.$boleto->data_liquidacao->format('d/m/Y')
+                    : null)->visible((bool) $boleto->data_liquidacao),
+                $entry('linha', 'Linha digitável', $boleto->linha_digitavel)->copyable()->placeholder('—')->columnSpanFull(),
+                $entry('erro', 'Erro', $boleto->erro_mensagem)->color('danger')->columnSpanFull()->visible(filled($boleto->erro_mensagem)),
             ]);
     }
 
