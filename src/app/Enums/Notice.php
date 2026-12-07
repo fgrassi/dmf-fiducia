@@ -42,6 +42,30 @@ enum Notice: string
     case AmsReminderAfrica = 'ams:lembrete-africa';
     case AmsReminderUae = 'ams:lembrete-uae';
     case AgentFreightInvoice = 'importacao:aviso-invoice-agente';
+    case DemurrageOverdue = 'demurrage:aviso-sem-devolucao';
+    case DemurrageSellers = 'demurrage:aviso-vendedores';
+    case FreeTimeHalfUsed = 'demurrage:aviso-free-time-metade';
+    case DemurrageList = 'demurrage:relacao-sem-devolucao';
+    case DemurrageClients = 'demurrage:aviso-clientes';
+    case FreeTimeEnding = 'demurrage:aviso-free-time-clientes';
+    case FreehandOverdue = 'demurrage:aviso-free-hand';
+    case FreehandSellers = 'demurrage:aviso-free-hand-vendedores';
+    case ImoDocuments = 'importacao:aviso-carga-perigosa';
+    case ImoCarrierControl = 'importacao:aviso-imo-armador';
+    case CarrierWithoutImoFiles = 'importacao:aviso-armador-sem-imo';
+    case CarriersWithoutImoFiles = 'importacao:relacao-armadores-sem-imo';
+    case LclPending = 'importacao:aviso-lcl';
+    case FreeHandPending = 'importacao:aviso-pendencia-free-hand';
+    case PendingArrival = 'importacao:aviso-eta';
+    case DeparturesHsudMaersk = 'exportacao:aviso-etd-hsud-maersk';
+    case DeparturesHapag = 'exportacao:aviso-etd-hapag';
+    case CargoReady = 'importacao:aviso-carga-pronta';
+    case DirectBlWithoutMbl = 'exportacao:aviso-bl-direto-sem-mbl';
+    case OriginalBlReminder = 'importacao:lembrete-bl-original';
+    case DraftDeadline = 'exportacao:aviso-deadline-draft';
+    case DraftReadiness = 'exportacao:aviso-prontidao-draft';
+    case TemperatureLetterDeadline = 'exportacao:aviso-deadline-carta-temperatura';
+    case ReeferDivergence = 'exportacao:aviso-temperatura-reefer';
 
     /** Dias da semana de 0 (domingo) a 6 (sábado). */
     private const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -55,6 +79,16 @@ enum Notice: string
     private const DRAFT = 'draft@dmflog.com.br';
 
     private const MARCIA = 'marcia@dmflog.com.br';
+
+    private const EXPORT_TEAM = 'exportacao@dmflog.com.br';
+
+    private const IMPORT_TEAM = 'importacao@dmflog.com.br';
+
+    private const IT_CALLS = 'chamado@dmflog.com.br';
+
+    private const TRACKING = 'tracking@dmflog.com.br';
+
+    private const TRACKING_IMPORT = 'trackingimp@dmflog.com.br';
 
     /** @return array{label: string, weekdays: list<int>|null, fixed_days?: string, time: string, to: list<string>|null, cc: list<string>} to null: contatos da própria reserva; weekdays null: dia fixo (fixed_days) */
     private function definition(): array
@@ -92,6 +126,30 @@ enum Notice: string
             self::AmsPendingUae => ['label' => 'avisoAmsUae', ...$daily, 'to' => [self::DRAFT], 'cc' => []],
             self::AmsReminderAfrica => ['label' => 'enviaReminderAmsAfrica', ...$daily, 'to' => null, 'cc' => [self::DRAFT]],
             self::AmsReminderUae => ['label' => 'enviaReminderAmsUae', ...$daily, 'to' => null, 'cc' => [self::DRAFT]],
+            self::DemurrageOverdue => ['label' => 'Containers sem data de devolução há mais de 20 dias', ...$daily, 'to' => ['fz@dmflog.com.br', 'diego@dmflog.com.br', self::FINANCE, self::TRACKING_IMPORT], 'cc' => []],
+            self::DemurrageSellers => ['label' => 'Vendedores: containers sem devolução há mais de 20 dias, a cada 5 dias (Para: o vendedor)', ...$daily, 'to' => null, 'cc' => []],
+            self::FreeTimeHalfUsed => ['label' => 'Embarques com 50% ou mais do free time utilizado', ...$daily, 'to' => ['diego@dmflog.com.br', self::TRACKING], 'cc' => []],
+            self::DemurrageList => ['label' => 'Relação de equipamentos sem guia de devolução', ...$daily, 'to' => ['suporte@dmflog.com.br'], 'cc' => []],
+            self::DemurrageClients => ['label' => 'Clientes: equipamentos sem guia de devolução (Para: contatos de demurrage da reserva; a cópia vai oculta)', ...$daily, 'to' => null, 'cc' => [self::TRACKING]],
+            self::FreeTimeEnding => ['label' => 'Clientes: free time prestes a expirar, 15, 10 e 5 dias antes (Para: contatos de demurrage da reserva; a cópia vai oculta)', ...$daily, 'to' => null, 'cc' => [self::TRACKING_IMPORT]],
+            self::FreehandOverdue => ['label' => 'Containers free hand sem data de devolução há mais de 20 dias', ...$daily, 'to' => [self::IMPORT_TEAM, self::MARCIA, self::TRACKING_IMPORT], 'cc' => []],
+            self::FreehandSellers => ['label' => 'Vendedores: containers free hand sem devolução há mais de 20 dias (Para: o vendedor)', ...$daily, 'to' => null, 'cc' => []],
+            self::ImoDocuments => ['label' => 'Clientes: aviso de carga perigosa com as instruções do armador, chegada em até 15 dias (Para: contatos de rastreamento da reserva; a cópia vai junto)', ...$daily, 'to' => null, 'cc' => ['docimportacao@dmflog.com.br']],
+            self::ImoCarrierControl => ['label' => 'Controle da documentação IMO enviada ao armador e ainda sem confirmação', ...$daily, 'to' => ['docimportacao@dmflog.com.br'], 'cc' => []],
+            self::CarrierWithoutImoFiles => ['label' => 'Armadores sem instrução ou arquivos IMO, reservas cadastradas hoje', ...$daily, 'to' => [self::IT_CALLS], 'cc' => []],
+            self::CarriersWithoutImoFiles => ['label' => 'Armadores com reservas IMO e sem documentos de carga perigosa', ...$daily, 'to' => ['docimportacao@dmflog.com.br'], 'cc' => []],
+            self::LclPending => ['label' => 'Embarques LCL sem chegada confirmada', ...$daily, 'to' => [self::TRACKING, 'diego@dmflog.com.br'], 'cc' => []],
+            self::FreeHandPending => ['label' => 'Pendências de free hand com ETA em até 14 dias', ...$daily, 'to' => ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp5@dmflog.com.br'], 'cc' => []],
+            self::PendingArrival => ['label' => 'Importações marítimas sem chegada confirmada, ETA em até 3 dias', ...$daily, 'to' => ['diego@dmflog.com.br', self::TRACKING], 'cc' => []],
+            self::DeparturesHsudMaersk => ['label' => 'Exportações HSUD e Maersk com ETD em até 10 dias', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
+            self::DeparturesHapag => ['label' => 'Exportações Hapag Lloyd com ETD em até 20 dias', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
+            self::CargoReady => ['label' => 'Importações com previsão de carga pronta em 2 e 15 dias', ...$daily, 'to' => [self::IMPORT_TEAM], 'cc' => []],
+            self::DirectBlWithoutMbl => ['label' => 'Exportações com BL direto e saída confirmada sem MBL salvo', ...$daily, 'to' => [self::DRAFT], 'cc' => []],
+            self::OriginalBlReminder => ['label' => 'Clientes: lembrete do BL original, chegada em 15 dias (Para: contatos de rastreamento da reserva; a cópia vai oculta)', ...$daily, 'to' => null, 'cc' => ['confirmacao@dmflog.com.br']],
+            self::DraftDeadline => ['label' => 'Deadline de draft do armador em até 5 dias', ...$daily, 'to' => [self::DRAFT, self::EXPORT_TEAM, self::TRACKING_IMPORT], 'cc' => []],
+            self::DraftReadiness => ['label' => 'Prontidão de draft vencendo hoje, sem HBL', ...$daily, 'to' => [self::DRAFT], 'cc' => []],
+            self::TemperatureLetterDeadline => ['label' => 'Deadline da carta de temperatura', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
+            self::ReeferDivergence => ['label' => 'Temperatura reefer divergente entre a reserva e o BL', ...$daily, 'to' => [self::EXPORT_TEAM, self::DRAFT], 'cc' => []],
             self::AgentFreightInvoice => ['label' => 'Agentes de origem: pedido da freight invoice (Para: contatos do agente; a cópia só vai do 4º envio em diante)', ...$daily, 'to' => null, 'cc' => ['importacao@dmflog.com.br']],
         };
     }
@@ -122,7 +180,7 @@ enum Notice: string
     /** Os endereços de copies() vão em cópia oculta (o cliente não vê). */
     public function copiesAreBlind(): bool
     {
-        return $this === self::OpenCharges;
+        return in_array($this, [self::OpenCharges, self::DemurrageClients, self::FreeTimeEnding, self::OriginalBlReminder], true);
     }
 
     public function hasFixedRecipients(): bool

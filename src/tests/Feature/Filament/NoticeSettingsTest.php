@@ -6,6 +6,7 @@ use App\Actions\Notices\NoticeTexts;
 use App\Enums\Alert;
 use App\Enums\Notice;
 use App\Enums\Routine;
+use App\Filament\Pages\EditNoticeEmail;
 use App\Filament\Pages\NoticeSettings;
 use App\Models\NoticeSetting;
 use App\Models\User;
@@ -33,71 +34,111 @@ class NoticeSettingsTest extends TestCase
         $this->assertSame('09:30', Notice::HapagPending->time());
     }
 
-    public function test_edit_saves_the_email_text_and_blank_goes_back_to_the_default(): void
+    public function test_email_page_saves_the_text_and_blank_goes_back_to_the_default(): void
     {
         $this->actingAs($this->user('financial'));
-        $edit = ['enabled' => true, 'time' => '08:00', 'recipients' => ['a@dmflog.com.br'], 'cc' => []];
+        $notice = Notice::OpenCommissions;
 
-        Livewire::test(NoticeSettings::class)
-            ->callAction(TestAction::make('edit')->table(Notice::OpenCommissions->value), [...$edit, 'subject' => 'Comissões de {{data}}', 'body' => '<p>Segue:</p>{{lista}}'])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditNoticeEmail::class, ['notice' => $notice->value])
+            ->fillForm(['subject' => 'Comissões de {{data}}', 'body' => '<p>Segue:</p>{{lista}}'])
+            ->call('save')
+            ->assertHasNoFormErrors();
 
-        $setting = NoticeSetting::firstWhere('notice', Notice::OpenCommissions->value);
+        $setting = NoticeSetting::firstWhere('notice', $notice->value);
         $this->assertSame('Comissões de {{data}}', $setting->subject);
         $this->assertSame('<p>Segue:</p>{{lista}}', $setting->body);
 
-        Livewire::test(NoticeSettings::class)
-            ->callAction(TestAction::make('edit')->table(Notice::OpenCommissions->value), [...$edit, 'subject' => '', 'body' => null])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditNoticeEmail::class, ['notice' => $notice->value])
+            ->fillForm(['subject' => '', 'body' => null])
+            ->call('save');
 
         $setting->refresh();
         $this->assertNull($setting->subject);
         $this->assertNull($setting->body);
     }
 
-    public function test_edit_opens_with_the_default_text_and_an_unchanged_subject_is_not_saved(): void
+    public function test_email_page_opens_with_the_default_text_and_an_unchanged_text_is_not_saved(): void
     {
         $this->actingAs($this->user('financial'));
-        $edit = ['enabled' => true, 'time' => '08:00', 'recipients' => ['a@dmflog.com.br'], 'cc' => []];
         $notice = Notice::OpenCommissions;
         $default = NoticeTexts::for($notice);
 
-        Livewire::test(NoticeSettings::class)
-            ->mountAction(TestAction::make('edit')->table($notice->value))
+        Livewire::test(EditNoticeEmail::class, ['notice' => $notice->value])
             ->assertSchemaStateSet(['subject' => $default['subject'], 'body' => $default['body']])
-            ->callMountedAction([...$edit, 'subject' => $default['subject'], 'body' => $default['body']])
-            ->assertHasNoActionErrors();
+            ->call('save');
 
         $this->assertNull(NoticeSetting::firstWhere('notice', $notice->value)->subject);
         $this->assertNull(NoticeSetting::firstWhere('notice', $notice->value)->body);
     }
 
-    public function test_the_select_appends_the_variable_to_the_body(): void
+    public function test_email_page_builds_the_list_table_from_the_chosen_fields_and_the_default_is_not_saved(): void
+    {
+        $this->actingAs($this->user('financial'));
+        $notice = Notice::FreeHandPending;
+
+        Livewire::test(EditNoticeEmail::class, ['notice' => $notice->value])
+            ->assertSchemaStateSet(function (array $state): array {
+                $this->assertSame([['field' => 'reserva', 'label' => 'N° Reserva'], ['field' => 'cliente', 'label' => 'Nome Cliente'], ['field' => 'eta', 'label' => '']], array_values($state['columns']));
+
+                return $state;
+            })
+            ->call('save');
+
+        $this->assertNull(NoticeSetting::firstWhere('notice', $notice->value)->columns);
+
+        Livewire::test(EditNoticeEmail::class, ['notice' => $notice->value])
+            ->set('data.columns', [['field' => 'armador', 'label' => ''], ['field' => 'master_bl', 'label' => 'MBL']])
+            ->call('save');
+
+        $this->assertSame([['field' => 'armador', 'label' => null], ['field' => 'master_bl', 'label' => 'MBL']], NoticeSetting::firstWhere('notice', $notice->value)->columns);
+    }
+
+    public function test_email_page_select_appends_the_variable_to_the_body(): void
     {
         $this->actingAs($this->user('financial'));
         $notice = Notice::OpenCommissions;
 
-        Livewire::test(NoticeSettings::class)
-            ->mountAction(TestAction::make('edit')->table($notice->value))
+        Livewire::test(EditNoticeEmail::class, ['notice' => $notice->value])
             ->fillForm(['insert_body_tag' => 'data'])
             ->assertSchemaStateSet(['body' => NoticeTexts::for($notice)['body'].'{{data}}', 'insert_body_tag' => null]);
     }
 
-    public function test_preview_renders_the_unsaved_text_with_sample_values(): void
+    public function test_email_page_preview_renders_the_unsaved_text_with_the_chosen_columns(): void
     {
         $this->actingAs($this->user('financial'));
-        $page = Livewire::test(NoticeSettings::class)->instance();
-        $preview = fn (array $data): string => (string) (new \ReflectionMethod($page, 'preview'))->invoke($page, ['notice' => Notice::ExpenseDue->value], $data);
 
-        $default = html_entity_decode($preview(['subject' => 'Vence {{vencimento}}', 'body' => null]));
-        $this->assertStringContainsString('Vence 21/11/2026', $default);
-        $this->assertStringContainsString('Lembrete: os vencimentos abaixo ocorrem em 3 dias (21/11/2026)', $default);
+        $page = Livewire::test(EditNoticeEmail::class, ['notice' => Notice::LclPending->value])
+            ->fillForm(['subject' => 'Vence {{reserva}}', 'body' => '<p>Texto novo</p>{{lista}}', 'columns' => [['field' => 'etd', 'label' => 'Saída']]]);
+        $html = html_entity_decode($page->html());
 
-        $custom = html_entity_decode($preview(['subject' => null, 'body' => '<p>Texto novo para {{vencimento}}</p>']));
-        $this->assertStringContainsString('<iframe sandbox=""', $custom);
-        $this->assertStringContainsString('Texto novo para', $custom);
-        $this->assertStringContainsString('21/11/2026', $custom);
-        $this->assertStringNotContainsString('Lembrete', $custom);
+        $this->assertStringContainsString('Vence BKG123', $html);
+        $this->assertStringContainsString('Texto novo', $html);
+        $this->assertStringContainsString('<th>Saída</th>', $html);
+        $this->assertStringNotContainsString('<th>ETA</th>', $html);
+    }
+
+    public function test_restore_default_reloads_the_default_text_and_the_list_links_to_the_email_page(): void
+    {
+        $this->actingAs($this->user('financial'));
+        $notice = Notice::LclPending;
+
+        Livewire::test(EditNoticeEmail::class, ['notice' => $notice->value])
+            ->fillForm(['subject' => 'Outro assunto', 'columns' => [['field' => 'etd', 'label' => 'Saída']]])
+            ->callAction('restoreDefault')
+            ->assertSchemaStateSet(['subject' => NoticeTexts::for($notice)['subject']]);
+
+        Livewire::test(NoticeSettings::class)
+            ->assertTableActionHasUrl('email', EditNoticeEmail::getUrl(['notice' => $notice->value]), $notice->value);
+    }
+
+    public function test_email_page_is_restricted_and_unknown_notices_are_not_found(): void
+    {
+        $this->actingAs($this->user('booking'));
+        $this->assertFalse(EditNoticeEmail::canAccess());
+
+        $this->actingAs($this->user('financial'));
+        $this->get(EditNoticeEmail::getUrl(['notice' => 'nao-existe']))->assertNotFound();
+        $this->get(EditNoticeEmail::getUrl(['notice' => Notice::LclPending->value]))->assertOk();
     }
 
     public function test_edit_changes_the_weekdays_and_requires_at_least_one(): void

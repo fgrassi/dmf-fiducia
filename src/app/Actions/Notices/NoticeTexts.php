@@ -118,6 +118,73 @@ class NoticeTexts
             Notice::AmsReminderAfrica => self::amsReminder('South Africa'),
             Notice::AmsReminderUae => self::amsReminder('United Arab Emirates'),
             Notice::AgentFreightInvoice => self::agentFreightInvoice(),
+            Notice::FreehandOverdue => self::demurrageList('[Aviso] Containers Sem Data de Devolução +20 dias (Free Hand)', 'Os seguintes containers estão há mais de 20 dias sem a data de devolucão.'),
+            Notice::FreehandSellers => self::demurrageList('[Aviso] Containers Sem Data de Devolução +20 dias (Free Hand)', 'Os seguintes containers estão há mais de 20 dias sem a data de devolucão.'),
+            Notice::ImoDocuments => [
+                'Aviso - Carga Perigosa: {{reserva}} - {{identificacao}}',
+                '<h3>Aviso: Carga Perigosa</h3>Relação de BLs:{{bls}}<p>Invoice: {{invoice}}</p><p>Shipper: {{exportador}}</p><p>Chegada Prevista: {{data_chegada}}</p><p>{{instrucao}}</p>',
+                [
+                    'identificacao' => self::tag('Cliente; para a Dufrio, "DUFRIO - exportador - PI nr.: invoice"', 'Cliente Exemplo'),
+                    'invoice' => self::tag('Invoice', 'INV123'),
+                    'exportador' => self::tag('Exportador (Shipper) da reserva', 'Exportador Exemplo'),
+                    'bls' => self::tag('Lista dos BLs da reserva', '<ul><li>HBL123</li></ul>', true),
+                    'instrucao' => self::tag('Instrução IMO do armador', '<br />Instruções do armador', true),
+                ],
+            ],
+            Notice::ImoCarrierControl => [
+                '[Aviso] Controle Documentação IMO Armador',
+                '<h3>Controle Documentação IMO</h3>Reservas com documentos IMO recebidos mas NÃO enviados ao armador.{{envio}}Reservas sem confirmação de recebimento dos documentos IMO por parte do armador.{{confirmacao}}',
+                [
+                    'envio' => self::tag('Reservas sem envio ao armador', '<ul><li>BKG123 - MAERSK</li></ul>', true),
+                    'confirmacao' => self::tag('Reservas sem confirmação do armador', '<ul><li>BKG456 - MSC</li></ul>', true),
+                ],
+            ],
+            Notice::CarrierWithoutImoFiles => [
+                'Aviso - Armador sem Instrução/Arquivos IMO: ',
+                '<h3>Aviso: Instruções para Carga Perigosa</h3><p>As reservas abaixo foram marcadas como tendo carga perigosa e no cadastro do Armador não há instrução/arquivos de carga perigosa.</p><p>Gentileza ajustar o cadastro do Armador. Esta mensagem NÃO será enviada novamente.</p><ul>{{lista}}</ul>',
+                ['lista' => self::tag('Itens "reserva - armador"', '<li>BKG123 - MAERSK</li>', true)],
+            ],
+            Notice::CarriersWithoutImoFiles => [
+                '[AVISO] Armadores sem Documentos Carga Perigosa',
+                '<p>Favor notar a relação de Armadores que possuem reservas com carga IMO mas ainda não possuem arquivos no cadastro "Documentos Carga Perigosa (IMPO)"</p><p><strong>Sem esses arquivos o aviso NÃO SERÁ ENVIADO!</strong></p>{{lista}}',
+                ['lista' => self::tag('Armadores e suas reservas', '<ul><li>MAERSK<ul><li>BKG123</li></ul></li></ul>', true)],
+            ],
+            Notice::LclPending => ['[Aviso] Relação de embarques LCL', '<p>Os seguintes embarques LCL não tem chegada confirmada:</p>{{lista}}', ['lista' => $list]],
+            Notice::FreeHandPending => ['[Aviso] Pendência de Free Hand', '<h3>Pendência de Free Hand</h3><p>Os seguintes embarques possuem pendências de free hand ainda não finalizadas.</p>{{lista}}', ['lista' => $list]],
+            Notice::PendingArrival => ['[Aviso] Embarques com ETA próximo', '<h3>Os seguintes embarques não têm chegada confirmada:</h3>{{lista}}', ['lista' => $list]],
+            Notice::DeparturesHsudMaersk => ['Relação de Reservas HSUD/MAERSK ETD+10 dias', '<p>Segue abaixo a relação de reservas com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
+            Notice::DeparturesHapag => ['Relação de Reservas Hapag Lloyd ETD + 20 dias', '<p>Segue abaixo a relação de reservas do armador Hapag Lloyd com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
+            Notice::CargoReady => ['[Aviso] Previsão Carga Pronta (IMPO)', '<h3>Embarques com previsão de carga pronta</h3><p>Os seguintes embarques possuem previsão de carga pronta para os próximos dias.</p>{{lista}}', ['lista' => $list]],
+            Notice::DirectBlWithoutMbl => ['[Aviso] Embarques com BL Direto sem MBL Salvo', '<h3>Os seguintes embarques tem BL Direto e ainda não tem MBL salvo:</h3>{{lista}}', ['lista' => $list]],
+            Notice::OriginalBlReminder => [
+                '[Lembrete] BL Original: {{reserva}}/{{invoice}}{{assunto_importador}}',
+                '<p>Olá!</p><p>Esta mensagem é apenas um lembrete de que sua carga  sob nossa referência {{reserva}} e sua referência {{invoice}} está prevista para chegar no dia {{data_chegada}}</p><p>Você já recebeu o BL original físico para os procedimentos de liberação?</p><p>Caso tenha alguma dúvida, nossa equipe de documentação poderá ajudar. Envie um e-mail para docimportacao@dmflog.com.br ou ligue para (51) 3717-8202 / (51) 3717-8222.</p>',
+                ['invoice' => self::tag('Referência (invoice) do cliente', 'INV123'), 'assunto_importador' => self::tag('" - importador" no assunto (em branco sem importador)', ' - Importador Exemplo')],
+            ],
+            Notice::DraftDeadline => ['[Aviso] Dead Line Draft Armador', '<h3>Dead Line Draft Armador</h3><p>Favor notar abaixo a relação de Embarques com Dead Line de Draft próximo</p>{{lista}}', ['lista' => self::tag('Reservas por porto e navio, calculadas pela rotina', '<h3>Porto: Santos</h3><h4>Navio: Navio Exemplo</h4><ul><li>Booking: BKG123</li></ul>', true)]],
+            Notice::DraftReadiness => ['[Aviso] Prontidão de Draft', '<p>Abaixo relação de reservas com deadline de draft do armador vencendo no dia de hoje e que não tem o HBL informado:</p>{{lista}}', ['lista' => $list]],
+            Notice::TemperatureLetterDeadline => [
+                '[Aviso] Deadline Carta Temperatura',
+                '<h3>Deadline Carta Temperatura</h3><p>Os seguintes embarques possuem Dead Line Carta Temperatura para o dia {{data}}</p>{{lista}}',
+                ['data' => self::tag('Dia do deadline', '19/11/2026'), 'lista' => self::tag('Reservas e exportadores, calculados pela rotina', '<ul><li>BKG123 - Exportador Exemplo</li></ul>', true)],
+            ],
+            Notice::ReeferDivergence => ['[Aviso] Temperatura REEFER divergente', '{{lista}}', ['lista' => self::tag('Tabelas de temperaturas por cliente, calculadas pela rotina', '<h3>Cliente Exemplo</h3><table border="1"><tr><th>Reserva</th></tr><tr><td>BKG123</td></tr></table>', true)]],
+            Notice::DemurrageOverdue => self::demurrageList('[Aviso] Containers Sem Data de Devolução +20 dias', 'Os seguintes containers estão há mais de 20 dias sem a data de devolucão.'),
+            Notice::DemurrageSellers => self::demurrageList('[Aviso] Containers Sem Data de Devolução +20 dias - Clientes: {{vendedor}}', 'Os seguintes containers estão há mais de 20 dias sem a data de devolucão.', tags: ['vendedor' => self::tag('Nome do vendedor', 'Vendedor Exemplo')]),
+            Notice::FreeTimeHalfUsed => self::demurrageList('[Aviso] Embarques com 50% ou mais de free time utilizado', 'Abaixo relação de reservas cujo free time já passou da metade:'),
+            Notice::DemurrageList => self::demurrageList('[Aviso] Relação de Equipamentos sem Guia de Devolução', 'Os containers abaixo encontram-se como não devolvidos em nosso sistema.', '<h3>Equipamentos vazios não devolvidos</h3>'),
+            Notice::DemurrageClients => self::demurrageClient(
+                '[Aviso] Equipamentos sem Guia de Devolução: {{reserva}}{{invoice}} / {{importador}}',
+                'Equipamentos vazios não devolvidos / <i>Empty equipments marked as not returned</i>',
+                'Os containers abaixo encontram-se como não devolvidos em nosso sistema. Caso já tenha sido efetuada a devolução dos mesmos, por gentileza, envie cópia da guia de devolução para info_demurrage@dmflog.com.br, para que possamos efetuar a devida baixa.<br><br><i>The follow equipments are marked as not returned in our system. In case those equipments were already returned we kindly asked that you please send us a copy of the return receipt to info_demurrage@dmflog.com.br, so we can  keep our system up to date.</i>',
+                true,
+            ),
+            Notice::FreeTimeEnding => self::demurrageClient(
+                '[Aviso] Free-time demurrage próximo a expirar: {{reserva}}{{invoice}} / {{importador}}',
+                'Free-time Demurrage próximo a expirar / <i>Free-time demurrage is near to expire</i>',
+                'Os containers abaixo encontram-se como não devolvidos em nosso sistema e o prazo de free-time está próximo de encerrar. Caso já tenha sido efetuada a devolução dos mesmos, por gentileza, nos enviar cópia da guia de devolução para que possamos efetuar a devida baixa.<br><br><i>The follow equipments are marked as not returned in our system and the free-time demurrage is near to expire. In case those equipments were already returned we kindly ask you to please send us a copy of the return receipt, so we can keep our system updated.</i>',
+                false,
+            ),
         };
 
         $tags = [...self::bookingTags(), ...$tags];
@@ -184,5 +251,33 @@ class NoticeTexts
             SendAms::INTRO.'{{dados}}',
             ['dias' => self::tag('Dias desde o envio do registro', '3'), 'dados' => self::tag('Tabela com os dados do embarque e os containers', '<table><tr><th align="left">Booking</th><td>BKG123</td></tr></table>', true)],
         ];
+    }
+
+    /** @return array{0: string, 1: string, 2: array<string, array{label: string, sample: string, html: bool}>} */
+    private static function demurrageList(string $subject, string $intro, string $title = '', array $tags = []): array
+    {
+        return [$subject, $title.'<p>'.$intro.'</p>{{lista}}', [...$tags, 'lista' => self::tag('Tabela de containers calculada pela rotina', '<table border="1"><tr><th>Container</th><th>Reserva</th></tr><tr><td>MSKU1234567</td><td>BKG123</td></tr></table>', true)]];
+    }
+
+    /** @return array{0: string, 1: string, 2: array<string, array{label: string, sample: string, html: bool}>} aviso bilíngue ao cliente (português e inglês) */
+    private static function demurrageClient(string $subject, string $title, string $intro, bool $withHistory): array
+    {
+        $body = '<table width="960" border="0"><tr bgcolor="#7e0001"><td><img src="{{logo}}"/></td></tr>'
+            .'<tr><td><font face="Arial" color="black"><h3>'.$title.'</h3></font></td></tr>'
+            .'<tr><td>'.$intro.'<br><br>{{identificacao}}<ul>{{lista}}</ul>'
+            .'<br>O Armador NÃO está concedendo desconto/isenção de demurrage.<br>O Armador ESTÁ cobrando taxas de avaria. Atenção e cuidado no manuseio da(s) unidade(s).'
+            .'<br><br><i>The Carrier is NOT giving discount or waived for demurrage fees. Return your(s) container(s) within the free time in order to avoid extra costs.</i>'
+            .'<br><i>The Carrier is charging container damage fees. Attention and careful at handling of(s) unit(s).</i>'
+            .'<br><br>AVISO: Está é uma mensagem gerada automaticamente.<br><br><i>NOTICE: This is an automatic generated message.</i></td></tr>'
+            .'<tr bgcolor="#7e0001"><td><font face="Arial" color="white"><center>DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200</center></font></td></tr></table>'
+            .($withHistory ? '{{historico}}' : '');
+
+        return [$subject, $body, [
+            'invoice' => self::tag('" / invoice" no assunto (em branco sem invoice)', ' / INV123'),
+            'logo' => self::tag('Endereço da imagem do cabeçalho', 'https://exemplo.local/images/email/logo_head.png'),
+            'identificacao' => self::tag('Booking, invoice e house BL da reserva', '<b>Booking:</b> BKG123  <b>Invoice:</b> INV123', true),
+            'lista' => self::tag('Tabela de equipamentos calculada pela rotina', '<table border="1"><tr><th>Equipment</th><th>Arrival Date</th><th>Free Time</th></tr><tr><td>MSKU1234567</td><td>20/11/2026</td><td>7</td></tr></table>', true),
+            ...($withHistory ? ['historico' => self::tag('Eventos da reserva, se o cliente recebe o histórico completo', '<table><tr><th colspan="2">Eventos/Events</th></tr></table>', true)] : []),
+        ]];
     }
 }

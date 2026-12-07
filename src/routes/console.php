@@ -6,6 +6,10 @@ use App\Actions\AgentNotes\OverdueNotesNotice;
 use App\Actions\Booking\Ams\AmsNotices;
 use App\Actions\Booking\ExpenseReviewNotice;
 use App\Actions\Booking\FreightInvoice\RequestAgentInvoice;
+use App\Actions\Booking\Notices\DocumentNotices;
+use App\Actions\Booking\Notices\ImoNotices;
+use App\Actions\Booking\Notices\ScheduleNotices;
+use App\Actions\Booking\Notices\ShipmentNotices;
 use App\Actions\Booking\UnreviewedExpensesNotice;
 use App\Actions\Cobranca\Generation\GenerateAllCharges;
 use App\Actions\Cobranca\Notices\HapagPendingNotice;
@@ -16,6 +20,7 @@ use App\Actions\Cobranca\Notices\OpenImportChargesNotice;
 use App\Actions\Cobranca\Notices\PendingTakersNotice;
 use App\Actions\Cobranca\Notices\ReleaseList;
 use App\Actions\Comissoes\OpenCommissionsNotice;
+use App\Actions\ContainerTimes\Notices\DemurrageNotices;
 use App\Actions\ControlePa\ControlePaNotices;
 use App\Actions\Expenses\ExpenseDueNotice;
 use App\Actions\Financeiro\ExchangeDeadlineNotice;
@@ -87,6 +92,30 @@ $notices = [
     ['ams:lembrete-africa', AmsNotices::class, 'Lembrete ao agente da África do Sul do registro ainda não confirmado (enviaReminderAmsAfrica)', 'reminderAfrica'],
     ['ams:lembrete-uae', AmsNotices::class, 'Lembrete ao agente dos Emirados Árabes do registro ainda não confirmado (enviaReminderAmsUae)', 'reminderUae'],
     ['importacao:aviso-invoice-agente', RequestAgentInvoice::class, 'Pede ao agente de origem a freight invoice das importações com ocean freight PP ou PA (avisoInvoiceAgenteImpo)'],
+    ['importacao:aviso-eta', ScheduleNotices::class, 'Importações marítimas sem chegada confirmada e ETA em até 3 dias (avisoEta)', 'pendingArrival'],
+    ['exportacao:aviso-etd-hsud-maersk', ScheduleNotices::class, 'Exportações HSUD e Maersk com ETD em até 10 dias (avisoEtd10Dias)', 'departuresHsudMaersk'],
+    ['exportacao:aviso-etd-hapag', ScheduleNotices::class, 'Exportações Hapag Lloyd com ETD em até 20 dias (avisoEtdHapag)', 'departuresHapag'],
+    ['importacao:aviso-carga-pronta', ScheduleNotices::class, 'Importações marítimas com carga pronta daqui a 2 e 15 dias (avisoCargaPronta)', 'cargoReady'],
+    ['exportacao:aviso-bl-direto-sem-mbl', DocumentNotices::class, 'Exportações com BL direto e saída confirmada sem MBL salvo (avisoBlDireto)', 'directBlWithoutMbl'],
+    ['importacao:lembrete-bl-original', DocumentNotices::class, 'Lembra o cliente do BL original das importações que chegam em 15 dias (avisoBlOriginal)', 'originalBlReminder'],
+    ['exportacao:aviso-deadline-draft', DocumentNotices::class, 'Reservas com deadline de draft do armador em até 5 dias (avisoDraftArmador)', 'draftDeadline'],
+    ['exportacao:aviso-prontidao-draft', DocumentNotices::class, 'Prontidão de draft vencendo hoje sem HBL (avisoDeadlineDraftArmador)', 'draftReadiness'],
+    ['exportacao:aviso-deadline-carta-temperatura', DocumentNotices::class, 'Deadline da carta de temperatura (avisoDeadlineCartaTemperatura)', 'temperatureLetterDeadline'],
+    ['exportacao:aviso-temperatura-reefer', DocumentNotices::class, 'Temperatura reefer divergente entre a reserva e o BL (avisoTemperaturaReeferDivergente)', 'reeferTemperatureDivergence'],
+    ['demurrage:aviso-free-hand', DemurrageNotices::class, 'Containers free hand sem data de devolução com chegada há mais de 20 dias (avisoFreehand)', 'freehandOverdue'],
+    ['demurrage:aviso-free-hand-vendedores', DemurrageNotices::class, 'Containers free hand sem devolução dos clientes de cada vendedor (avisoFreehandVendedores)', 'freehandOverdueBySeller'],
+    ['importacao:aviso-carga-perigosa', ImoNotices::class, 'Avisa o cliente da carga perigosa com as instruções e arquivos do armador (avisoImo)', 'cargoWarning'],
+    ['importacao:aviso-imo-armador', ImoNotices::class, 'Controle da documentação IMO enviada ao armador (avisoImoArmador)', 'carrierControl'],
+    ['importacao:aviso-armador-sem-imo', ImoNotices::class, 'Armadores sem instrução ou arquivos IMO nas reservas cadastradas hoje (avisoDocumentosImo)', 'carrierWithoutInstructions'],
+    ['importacao:relacao-armadores-sem-imo', ImoNotices::class, 'Armadores com reservas IMO e sem documentos de carga perigosa (verificaDocumentosArmadorImo)', 'carriersWithoutFiles'],
+    ['importacao:aviso-lcl', ShipmentNotices::class, 'Embarques LCL sem chegada confirmada (avisoLcl)', 'lclPending'],
+    ['importacao:aviso-pendencia-free-hand', ShipmentNotices::class, 'Pendências de free hand com ETA em até 14 dias (freeHandPendencia)', 'freeHandPending'],
+    ['demurrage:aviso-sem-devolucao', DemurrageNotices::class, 'Containers sem data de devolução com chegada há mais de 20 dias, ao financeiro e ao tracking (avisoDemurrage)', 'overdue'],
+    ['demurrage:aviso-vendedores', DemurrageNotices::class, 'Containers sem devolução dos clientes de cada vendedor, a cada 5 dias (avisoDemurrageVendedores)', 'overdueBySeller'],
+    ['demurrage:aviso-free-time-metade', DemurrageNotices::class, 'Embarques com 50% ou mais do free time utilizado (avisoFreeTimeProximo)', 'freeTimeHalfUsed'],
+    ['demurrage:relacao-sem-devolucao', DemurrageNotices::class, 'Relação dos equipamentos sem guia de devolução, ao suporte (relacaoDemurrageCliente)', 'overdueList'],
+    ['demurrage:aviso-clientes', DemurrageNotices::class, 'Avisa os clientes dos equipamentos com free time vencido e sem guia de devolução (avisoDemurrageCliente)', 'overdueToClients'],
+    ['demurrage:aviso-free-time-clientes', DemurrageNotices::class, 'Avisa os clientes dos equipamentos com free time a vencer em 5, 10 e 15 dias (avisoPreDemurrageCliente)', 'freeTimeEndingToClients'],
 ];
 
 foreach ($notices as $row) {
