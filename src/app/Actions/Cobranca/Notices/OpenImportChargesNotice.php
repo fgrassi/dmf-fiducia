@@ -2,6 +2,7 @@
 
 namespace App\Actions\Cobranca\Notices;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Cobranca\ChargeStatus;
@@ -22,7 +23,7 @@ class OpenImportChargesNotice
             return 0;
         }
 
-        $charges = FinCharges::with('embarque')
+        $charges = FinCharges::with('embarque', 'bl')
             ->where('status', ChargeStatus::Open)
             ->whereDate('created_at', today()->subDays(7))
             ->whereHas('embarque', fn ($q) => $q
@@ -36,13 +37,16 @@ class OpenImportChargesNotice
             return 0;
         }
 
-        $rows = $charges->map(fn (FinCharges $c) => '<tr><td>'.e($c->embarque->booking).'</td>'
-            .'<td>'.e(DB::table('pessoa')->where('pessoa_id', $c->embarque->cliente_id)->value('nome')).'</td>'
-            .'<td>'.$c->created_at->format('d/m/Y').'</td>'
-            .'<td>'.e(DB::table('armador')->where('armador_id', $c->embarque->armador_id)->value('nome')).'</td></tr>')->implode('');
+        $rows = $charges->map(fn (FinCharges $c) => [
+            'reserva' => $c->embarque->booking,
+            'cliente' => DB::table('pessoa')->where('pessoa_id', $c->embarque->cliente_id)->value('nome'),
+            'data' => $c->created_at->format('d/m/Y'),
+            'armador' => DB::table('armador')->where('armador_id', $c->embarque->armador_id)->value('nome'),
+            'hbl' => $c->bl?->bl,
+        ]);
 
         [$subject, $html] = app(RenderNoticeEmail::class)(Notice::OpenImportCharges, [
-            'lista' => "<table><tr><th>Reserva</th><th>Cliente</th><th>Data</th><th>Armador</th></tr>{$rows}</table>",
+            'lista' => NoticeTable::forNotice(Notice::OpenImportCharges, $rows),
         ]);
 
         app(SendNoticeMail::class)($subject, $html, Notice::OpenImportCharges->recipients());

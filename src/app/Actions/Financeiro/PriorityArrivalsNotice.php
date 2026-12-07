@@ -2,11 +2,13 @@
 
 namespace App\Actions\Financeiro;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\HtmlString;
 
 /**
  * cron/avisoFinanceiroEmbarquesPrioritarios (legado): reservas prioritárias (flag_prioritario) não canceladas que chegam
@@ -47,12 +49,12 @@ class PriorityArrivalsNotice
             ->get(['m.embarque_id', 'm.quantidade', 't.nome as tipo'])
             ->groupBy('embarque_id');
 
-        $list = '<table border="1"><tr><th>Reserva</th><th>Cliente</th><th>ETA</th><th>Equipamento</th></tr>'
-            .$bookings->map(fn ($b) => '<tr><td>'.e($b->booking).'</td>'
-                .'<td>'.e($b->nome ? "{$b->nome} ({$b->cnpj})" : '').'</td>'
-                .'<td>'.date('d/m/Y', strtotime($b->chegada_prevista)).'</td>'
-                .'<td><ul>'.$equipment->get($b->embarque_id, collect())->map(fn ($m) => '<li>'.e("{$m->quantidade}x{$m->tipo}").'</li>')->implode('').'</ul></td></tr>')->implode('')
-            .'</table>';
+        $list = NoticeTable::forNotice(Notice::PriorityArrivals, $bookings->map(fn ($b) => [
+            'reserva' => $b->booking,
+            'cliente' => $b->nome ? "{$b->nome} ({$b->cnpj})" : '',
+            'eta' => date('d/m/Y', strtotime($b->chegada_prevista)),
+            'equipamento' => new HtmlString('<ul>'.$equipment->get($b->embarque_id, collect())->map(fn ($m) => '<li>'.e("{$m->quantidade}x{$m->tipo}").'</li>')->implode('').'</ul>'),
+        ]));
 
         [$subject, $html] = app(RenderNoticeEmail::class)(Notice::PriorityArrivals, ['dias' => $days, 'lista' => $list]);
         app(SendNoticeMail::class)($subject, $html, Notice::PriorityArrivals->recipients());

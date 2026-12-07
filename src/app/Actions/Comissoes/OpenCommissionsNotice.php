@@ -2,6 +2,7 @@
 
 namespace App\Actions\Comissoes;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
@@ -45,18 +46,15 @@ class OpenCommissionsNotice
             ->selectRaw('bl.embarque_id, count(*) as total')
             ->pluck('total', 'embarque_id');
 
-        $list = '<table border=1 cellpadding=4 cellspacing=0>'
-            .'<tr><th>Comissionado</th><th>Booking</th><th>Tipo de Comissão</th><th>Nº de Containers</th><th>tipo</th><th>Moeda</th><th>Valor Unitário</th></tr>'
-            .$commissions->map(fn ($c) => '<tr>'
-                .'<td>'.e($c->responsavel).'</td>'
-                .'<td>'.e($c->booking).'</td>'
-                .'<td>'.(ShippingCommissionsReport::COMMISSION_TYPES[(int) $c->tipo_comissao] ?? '').'</td>'
-                .'<td>'.(int) ($containers[$c->embarque_id] ?? 0).'</td>'
-                .'<td>'.($c->tipo == 1 ? 'Receber' : 'Pagar').'</td>'
-                .'<td>'.e("{$c->moeda_nome} ({$c->moeda_simbolo})").'</td>'
-                ."<td align='right'>".number_format((float) $c->valor_unitario, 2, ',', '.').'</td>'
-                .'</tr>')->implode('')
-            .'</table>';
+        $list = NoticeTable::forNotice(Notice::OpenCommissions, $commissions->map(fn ($c) => [
+            'responsavel' => $c->responsavel,
+            'reserva' => $c->booking,
+            'tipo_comissao' => ShippingCommissionsReport::COMMISSION_TYPES[(int) $c->tipo_comissao] ?? '',
+            'containers' => (int) ($containers[$c->embarque_id] ?? 0),
+            'tipo' => $c->tipo == 1 ? 'Receber' : 'Pagar',
+            'moeda' => "{$c->moeda_nome} ({$c->moeda_simbolo})",
+            'valor' => number_format((float) $c->valor_unitario, 2, ',', '.'),
+        ]));
 
         [$subject, $html] = app(RenderNoticeEmail::class)(Notice::OpenCommissions, ['data' => today()->format('d/m/Y'), 'lista' => $list]);
         app(SendNoticeMail::class)($subject, $html, Notice::OpenCommissions->recipients());

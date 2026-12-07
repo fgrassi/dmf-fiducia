@@ -2,6 +2,7 @@
 
 namespace App\Actions\Cobranca\Notices;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Cobranca\ChargeStatus;
@@ -41,21 +42,20 @@ class OpenChargesReport
             $vesselDate = filled($vessel) && ! str_starts_with($vessel, '0000') ? Carbon::parse($vessel)->startOfDay() : null;
             $exit = filled($e->saida_efetiva) && ! str_starts_with($e->saida_efetiva, '0000') ? Carbon::parse($e->saida_efetiva)->format('d/m/Y') : '';
 
-            return '<tr><td>'.e($c->type?->name).'</td>'
-                .'<td>'.e(DB::table('pessoa')->where('pessoa_id', $e->cliente_id)->value('nome')).'</td>'
-                .'<td>'.e(DB::table('armador')->where('armador_id', $e->armador_id)->value('nome')).'</td>'
-                .'<td>'.e($e->booking).'</td>'
-                .'<td>'.e($c->bl?->bl ?: ($c->bl ? 'nameless BL' : '')).'</td>'
-                .'<td>'.$c->created_at->format('d/m/Y').'</td>'
-                .'<td>'.$exit.'</td>'
-                .'<td>'.(int) $vesselDate?->diffInDays(today()).'</td>'
-                .'<td>'.(int) $c->created_at->diffInDays(today()).'</td></tr>';
-        })->implode('');
+            return [
+                'tipo' => $c->type?->name,
+                'cliente' => DB::table('pessoa')->where('pessoa_id', $e->cliente_id)->value('nome'),
+                'armador' => DB::table('armador')->where('armador_id', $e->armador_id)->value('nome'),
+                'reserva' => $e->booking,
+                'hbl' => $c->bl?->bl ?: ($c->bl ? 'nameless BL' : ''),
+                'data_cobranca' => $c->created_at->format('d/m/Y'),
+                'saida_efetiva' => $exit,
+                'dif_navio' => (int) $vesselDate?->diffInDays(today()),
+                'dif_cobranca' => (int) $c->created_at->diffInDays(today()),
+            ];
+        });
 
-        $list = '<table border=1><tr><th>Tipo</th><th>Cliente</th><th>Armador</th>'
-            ."<th>Booking</th><th>HBL</th><th>Data da Cobrança</th><th>Saída/Chegada Efetiva</th><th>Diferença Navio</th><th>Diferença Cobrança</th></tr>{$rows}</table>";
-
-        [$subject, $html] = app(RenderNoticeEmail::class)(Notice::OpenChargesReport, ['lista' => $list]);
+        [$subject, $html] = app(RenderNoticeEmail::class)(Notice::OpenChargesReport, ['lista' => NoticeTable::forNotice(Notice::OpenChargesReport, $rows)]);
         app(SendNoticeMail::class)($subject, $html, Notice::OpenChargesReport->recipients());
 
         return $charges->count();

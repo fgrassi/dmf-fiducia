@@ -3,6 +3,7 @@
 namespace App\Actions\Booking\Ams;
 
 use App\Actions\Notices\BookingTags;
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\AmsDestination;
@@ -75,7 +76,7 @@ class AmsNotices
             ->where(fn (Builder $q) => $q->whereDoesntHave('bls')->orWhereHas('bls', fn (Builder $bl) => $bl->where(fn (Builder $b) => $b->whereNull('codigo_aceite')->orWhere('codigo_aceite', ''))))
             ->get();
 
-        return $this->list($notice, $bookings, ['Reserva', 'Cliente', 'ETD']);
+        return $this->list($notice, $bookings);
     }
 
     private function pendingDocs(Notice $notice, AmsDestination $destination): int
@@ -89,7 +90,7 @@ class AmsNotices
             ->whereBetween('saida_prevista', [today()->toDateString(), today()->addDays(5)->toDateString()])
             ->get();
 
-        return $this->list($notice, $bookings, ['Reserva', 'Cliente', 'Agente', 'ETD']);
+        return $this->list($notice, $bookings);
     }
 
     private function reminders(Notice $notice, AmsDestination $destination): int
@@ -137,26 +138,19 @@ class AmsNotices
             ->orderBy('embarque_id');
     }
 
-    /**
-     * @param  iterable<Embarque>  $bookings
-     * @param  list<string>  $columns
-     */
-    private function list(Notice $notice, iterable $bookings, array $columns): int
+    /** @param  iterable<Embarque>  $bookings */
+    private function list(Notice $notice, iterable $bookings): int
     {
-        $rows = collect($bookings)->map(fn (Embarque $b) => '<tr><td>'.e($b->booking).'</td><td>'.e($b->cliente ? "{$b->cliente->nome} ({$b->cliente->cnpj})" : '').'</td>'
-            .(in_array('Agente', $columns, true) ? '<td>'.e((string) $b->agente?->nome).'</td>' : '')
-            .'<td>'.($b->saida_prevista ? date('d/m/Y', strtotime($b->saida_prevista)) : '').'</td></tr>');
+        $bookings = collect($bookings);
 
-        if ($rows->isEmpty()) {
+        if ($bookings->isEmpty()) {
             return 0;
         }
 
-        $list = '<table border="1"><tr>'.collect($columns)->map(fn (string $c) => "<th>{$c}</th>")->implode('').'</tr>'.$rows->implode('').'</table>';
-
-        [$subject, $html] = app(RenderNoticeEmail::class)($notice, ['lista' => $list]);
+        [$subject, $html] = app(RenderNoticeEmail::class)($notice, ['lista' => NoticeTable::forNotice($notice, $bookings)]);
 
         app(SendNoticeMail::class)($subject, $html, $notice->recipients());
 
-        return $rows->count();
+        return $bookings->count();
     }
 }

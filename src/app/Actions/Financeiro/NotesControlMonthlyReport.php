@@ -2,12 +2,14 @@
 
 namespace App\Actions\Financeiro;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\HtmlString;
 
 /**
  * cron/relatorioStatusNotas (legado): todo dia 1º, a Marcia recebe as reservas (nem cancelada nem finalizada) que passaram a
@@ -45,12 +47,13 @@ class NotesControlMonthlyReport
         $list = $bookings->isEmpty()
             ? 'Nenhuma alteração realizada.'
             : "<p>Relatório de reservas que NÃO necessitam de notas e tiveram seu status alterado no período de {$period}.</p>"
-                .'<table border=1><tr><th>Reserva</th><th>Data da Alteração</th></tr>'
-                .$bookings->map(fn ($b) => '<tr><td>'.e($b->booking).'</td><td><ul>'
-                    .($b->controle_credit ? '<li>CN - '.Carbon::parse($b->controle_credit)->format('d/m/Y H:i').'</li>' : '')
-                    .($b->controle_debit ? '<li>DN - '.Carbon::parse($b->controle_debit)->format('d/m/Y H:i').'</li>' : '')
-                    .'</ul></td></tr>')->implode('')
-                .'</table>';
+                .NoticeTable::forNotice(Notice::NotesMonthlyReport, $bookings->map(fn ($b) => [
+                    'reserva' => $b->booking,
+                    'alteracoes' => new HtmlString('<ul>'
+                        .($b->controle_credit ? '<li>CN - '.Carbon::parse($b->controle_credit)->format('d/m/Y H:i').'</li>' : '')
+                        .($b->controle_debit ? '<li>DN - '.Carbon::parse($b->controle_debit)->format('d/m/Y H:i').'</li>' : '')
+                        .'</ul>'),
+                ]));
 
         $month = mb_strtoupper($from->copy()->locale('pt_BR')->translatedFormat('F'));
 

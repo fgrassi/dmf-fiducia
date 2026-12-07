@@ -2,6 +2,7 @@
 
 namespace App\Actions\Booking;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
@@ -41,9 +42,7 @@ class UnreviewedExpensesNotice
             return 0;
         }
 
-        $list = '<table border=1 cellpadding=4 cellspacing=0><tr><th>Reserva</th><th>Cliente</th><th>ETA</th></tr>'
-            .$bookings->map(fn ($b) => '<tr><td>'.e($b->booking).'</td><td>'.e($b->client).'</td><td>'.date('d/m/Y', strtotime($b->chegada_prevista)).'</td></tr>')->implode('')
-            .'</table>';
+        $list = NoticeTable::forNotice(Notice::UnreviewedExpenses, $bookings->map(fn ($b) => ['reserva' => $b->booking, 'cliente' => $b->client, 'eta' => date('d/m/Y', strtotime($b->chegada_prevista))]));
 
         [$subject, $html] = app(RenderNoticeEmail::class)(Notice::UnreviewedExpenses, ['lista' => $list]);
         app(SendNoticeMail::class)($subject, $html, Notice::UnreviewedExpenses->recipients());

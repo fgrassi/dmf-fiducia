@@ -183,7 +183,8 @@ class EditNoticeEmail extends Page
                 ->map(fn (array $column): array => ['field' => $column['field'], 'label' => filled($column['label'] ?? null) && $column['label'] !== $this->fields()[$column['field']] ? $column['label'] : null])
                 ->values();
             $defaults = collect(NoticeFields::defaults($this->case()))->map(fn (array $column): array => ['field' => $column[0], 'label' => $column[1]]);
-            $changes['columns'] = $columns->all() === $defaults->all() ? null : $columns->all();
+            $title = fn (array $column): array => [$column['field'], $column['label'] ?? $this->fields()[$column['field']]];
+            $changes['columns'] = $columns->map($title)->all() === $defaults->map($title)->all() ? null : $columns->all();
         }
 
         app(UpdateNoticeSetting::class)($this->case(), $changes);

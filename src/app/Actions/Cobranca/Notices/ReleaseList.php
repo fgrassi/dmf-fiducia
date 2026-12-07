@@ -2,6 +2,7 @@
 
 namespace App\Actions\Cobranca\Notices;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Cobranca\ChargeStatus;
@@ -38,7 +39,7 @@ class ReleaseList
             ->sortBy(fn (FinCharges $c) => $c->embarque->impor_expor);
 
         foreach ($charges as $c) {
-            $rows[] = [$c->embarque->booking, $c->bl?->bl, $c->bl?->num_original, $this->client($c->embarque->cliente_id), $this->armador($c->embarque->armador_id)];
+            $rows[] = ['reserva' => $c->embarque->booking, 'bl' => $c->bl?->bl, 'originais' => $c->bl?->num_original, 'cliente' => $this->client($c->embarque->cliente_id), 'armador' => $this->armador($c->embarque->armador_id)];
             $c->forceFill(['status_envio' => 1])->save();
         }
 
@@ -58,14 +59,12 @@ class ReleaseList
 
         foreach ($exwFca->concat($released) as $e) {
             $originals = DB::table('bl')->where('embarque_id', $e->embarque_id)->orderBy('bl_id')->pluck('num_original')->implode(',');
-            $rows[] = [$e->booking, $e->house_bl, $originals, $this->client($e->cliente_id), $this->armador($e->armador_id)];
+            $rows[] = ['reserva' => $e->booking, 'bl' => $e->house_bl, 'originais' => $originals, 'cliente' => $this->client($e->cliente_id), 'armador' => $this->armador($e->armador_id)];
         }
 
         $list = $rows === []
             ? 'Não há nenhuma reserva para ser liberada.'
-            : '<table border=1><tr><th>Booking</th><th>BL</th><th>Originais</th><th>Cliente</th><th>Armador</th></tr>'
-                .collect($rows)->map(fn (array $r) => '<tr>'.collect($r)->map(fn ($v) => '<td>'.e($v).'</td>')->implode('').'</tr>')->implode('')
-                .'</table>';
+            : NoticeTable::forNotice(Notice::ReleaseList, $rows);
 
         [$subject, $html] = app(RenderNoticeEmail::class)(Notice::ReleaseList, ['data' => today()->format('d-m-Y'), 'lista' => $list]);
 

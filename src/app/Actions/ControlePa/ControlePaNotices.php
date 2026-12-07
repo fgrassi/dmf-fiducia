@@ -2,6 +2,7 @@
 
 namespace App\Actions\ControlePa;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
@@ -32,8 +33,6 @@ class ControlePaNotices
                 ->where('cp.flag_fi_dmf', '>=', 0)
                 ->whereNull('cp.data_envio_fi_agente')
                 ->where('cp.flag_fi_armador', 0),
-            ['Saida Prevista', 'Chegada Prevista', 'Importador', 'Exportador', 'Agente', 'Status'],
-            fn ($r) => [$this->date($r->saida_prevista), $this->date($r->chegada_prevista), $r->importador, $r->exportador, $r->agente, ControlePa::DMF_STATUSES[(int) $r->flag_fi_dmf] ?? ''],
         );
     }
 
@@ -46,8 +45,6 @@ class ControlePaNotices
                 ->where('cp.flag_fi_dmf', '>', 0)
                 ->whereNotNull('cp.data_envio_fi_agente')
                 ->where('cp.flag_fi_armador', 0),
-            ['Saida Prevista', 'Chegada Prevista', 'Importador', 'Exportador', 'Agente', 'Armador', 'Status'],
-            fn ($r) => [$this->date($r->saida_prevista), $this->date($r->chegada_prevista), $r->importador, $r->exportador, $r->agente, $r->armador, ControlePa::CARRIER_STATUSES[(int) $r->flag_fi_armador] ?? ''],
         );
     }
 
@@ -62,8 +59,6 @@ class ControlePaNotices
                 ->where('cp.flag_fi_armador', '>', 0)
                 ->whereNotNull('cp.data_pgto_armador')
                 ->whereNull('cp.data_recibo_armador'),
-            ['Saida Prevista', 'Chegada Prevista', 'Importador', 'Exportador', 'Agente', 'Armador', 'Data Pagamento Armador'],
-            fn ($r) => [$this->date($r->saida_prevista), $this->date($r->chegada_prevista), $r->importador, $r->exportador, $r->agente, $r->armador, $this->date($r->data_pgto_armador)],
         );
     }
 
@@ -77,8 +72,6 @@ class ControlePaNotices
                 ->whereNotNull('cp.data_envio_fi_agente')
                 ->where('cp.flag_fi_armador', '>', 0)
                 ->whereNull('cp.data_pgto_armador'),
-            ['Saida Prevista', 'Chegada Prevista', 'Importador', 'Exportador', 'Agente', 'Armador'],
-            fn ($r) => [$this->date($r->saida_prevista), $this->date($r->chegada_prevista), $r->importador, $r->exportador, $r->agente, $r->armador],
         );
     }
 
@@ -94,8 +87,6 @@ class ControlePaNotices
         return $this->send(
             Notice::ConfirmedWithoutInvoice,
             $bookings,
-            ['Saida Efetiva', 'Chegada Prevista', 'Importador', 'Exportador', 'Agente', 'Armador'],
-            fn ($r) => [$this->date($r->saida_efetiva), $this->date($r->chegada_prevista), $r->importador, $r->exportador, $r->agente, $r->armador],
         );
     }
 
@@ -119,11 +110,7 @@ class ControlePaNotices
             ->select('e.booking', 'e.saida_prevista', 'e.saida_efetiva', 'e.chegada_prevista', 'imp.nome as importador', 'exp.nome as exportador', 'ag.nome as agente', 'ar.nome as armador');
     }
 
-    /**
-     * @param  list<string>  $headers  colunas depois de "Reserva"
-     * @param  callable(object): list<mixed>  $cells
-     */
-    private function send(Notice $notice, Builder $query, array $headers, callable $cells): int
+    private function send(Notice $notice, Builder $query): int
     {
         if (! $notice->enabled()) {
             return 0;
@@ -136,9 +123,19 @@ class ControlePaNotices
             return 0;
         }
 
-        $list = '<table border="1"><tr><th>Reserva</th>'.collect($headers)->map(fn ($h) => "<th>{$h}</th>")->implode('').'</tr>'
-            .$rows->map(fn ($r) => '<tr><td>'.e($r->booking).'</td>'.collect($cells($r))->map(fn ($c) => '<td>'.e($c).'</td>')->implode('').'</tr>')->implode('')
-            .'</table>';
+        $list = NoticeTable::forNotice($notice, $rows->map(fn ($r) => [
+            'reserva' => $r->booking,
+            'saida_prevista' => $this->date($r->saida_prevista),
+            'saida_efetiva' => $this->date($r->saida_efetiva),
+            'chegada_prevista' => $this->date($r->chegada_prevista),
+            'importador' => $r->importador,
+            'exportador' => $r->exportador,
+            'agente' => $r->agente,
+            'armador' => $r->armador,
+            'status_dmf' => ControlePa::DMF_STATUSES[(int) data_get($r, 'flag_fi_dmf')] ?? '',
+            'status_armador' => ControlePa::CARRIER_STATUSES[(int) data_get($r, 'flag_fi_armador')] ?? '',
+            'data_pgto_armador' => $this->date(data_get($r, 'data_pgto_armador')),
+        ]));
 
         [$subject, $html] = app(RenderNoticeEmail::class)($notice, ['lista' => $list]);
         app(SendNoticeMail::class)(

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Financeiro;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
@@ -31,9 +32,7 @@ class ExchangeDeadlineNotice
             return 0;
         }
 
-        $list = '<table border="1"><tr><th>Agente</th><th>Data Limite</th></tr>'
-            .$agents->map(fn ($a) => '<tr><td>'.e($a->nome).'</td><td>'.date('d/m/Y', strtotime($a->data_limite_cambio)).'</td></tr>')->implode('')
-            .'</table>';
+        $list = NoticeTable::forNotice(Notice::ExchangeDeadline, $agents->map(fn ($a) => ['agente' => $a->nome, 'data_limite' => date('d/m/Y', strtotime($a->data_limite_cambio))]));
 
         [$subject, $html] = app(RenderNoticeEmail::class)(Notice::ExchangeDeadline, ['lista' => $list]);
         app(SendNoticeMail::class)($subject, $html, Notice::ExchangeDeadline->recipients());

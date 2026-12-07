@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Actions\Notices\NoticeFields;
 use App\Actions\Notices\NoticeTexts;
 use App\Enums\Alert;
 use App\Enums\Notice;
@@ -91,6 +92,21 @@ class NoticeSettingsTest extends TestCase
             ->call('save');
 
         $this->assertSame([['field' => 'armador', 'label' => null], ['field' => 'master_bl', 'label' => 'MBL']], NoticeSetting::firstWhere('notice', $notice->value)->columns);
+    }
+
+    public function test_email_page_opens_and_saves_the_default_for_every_notice_with_a_table(): void
+    {
+        $this->actingAs($this->user('financial'));
+
+        foreach (Notice::cases() as $notice) {
+            if (NoticeFields::defaults($notice) === []) {
+                continue;
+            }
+
+            Livewire::test(EditNoticeEmail::class, ['notice' => $notice->value])->call('save')->assertHasNoFormErrors();
+
+            $this->assertNull(NoticeSetting::firstWhere('notice', $notice->value)->columns, $notice->value);
+        }
     }
 
     public function test_email_page_select_appends_the_variable_to_the_body(): void
