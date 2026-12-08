@@ -74,7 +74,7 @@ class ScheduleNotices
         }
 
         $bookings = Embarque::query()
-            ->with('cliente')
+            ->with(NoticeFields::BOOKING_RELATIONS)
             ->where('tipo_embarque', 'm')
             ->where('impor_expor', 'i')
             ->where('finalizado', '<>', 'c')
@@ -82,9 +82,7 @@ class ScheduleNotices
             ->orderBy('embarque_id')
             ->get();
 
-        $rows = $bookings->map(fn (Embarque $b) => '<li>'.e("{$b->booking} - {$b->cliente?->nome} ({$b->de}) - ".date('d/m/Y', strtotime($b->deadline_carga_armador))).'</li>');
-
-        return $this->send(Notice::CargoReady, $rows, list: fn (Collection $items) => '<ul>'.$items->implode('').'</ul>');
+        return $this->send(Notice::CargoReady, $bookings);
     }
 
     /**
@@ -112,16 +110,15 @@ class ScheduleNotices
 
     /**
      * @param  Collection<int, mixed>  $rows
-     * @param  (callable(Collection<int, mixed>): string)|null  $list  monta a lista quando não é tabela
      * @return int linhas listadas
      */
-    private function send(Notice $notice, Collection $rows, ?string $replyTo = null, ?callable $list = null): int
+    private function send(Notice $notice, Collection $rows, ?string $replyTo = null): int
     {
         if ($rows->isEmpty()) {
             return 0;
         }
 
-        [$subject, $html] = app(RenderNoticeEmail::class)($notice, ['lista' => $list ? $list($rows) : NoticeTable::forNotice($notice, $rows)]);
+        [$subject, $html] = app(RenderNoticeEmail::class)($notice, ['lista' => NoticeTable::forNotice($notice, $rows)]);
         app(SendNoticeMail::class)($subject, $html, $notice->recipients(), replyTo: $replyTo);
 
         return $rows->count();

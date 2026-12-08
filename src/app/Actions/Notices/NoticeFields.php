@@ -18,7 +18,7 @@ use Illuminate\Support\HtmlString;
 class NoticeFields
 {
     /** Relações que o catálogo lê da reserva; as rotinas carregam todas de uma vez. */
-    public const BOOKING_RELATIONS = ['cliente', 'importador', 'agente', 'armador', 'navio', 'navioDestino', 'portoOrigem', 'portoDestino', 'goods.equipment'];
+    public const BOOKING_RELATIONS = ['cliente', 'importador', 'agente', 'armador', 'navio', 'navioDestino', 'portoOrigem', 'portoDestino', 'goods.equipment', 'exportador'];
 
     /**
      * Colunas padrão: campo e título (nulo vale o título do catálogo). Vazio nos avisos sem tabela editável.
@@ -41,6 +41,10 @@ class NoticeFields
             Alert::ExpensesNotImported => [['despesa', null], ['matriz', null], ['moeda_br', null], ['br', null], ['moeda_sr', null], ['sr', null], ['equipamento', null], ['billing', null]],
             Notice::AmsMissingUs, Notice::AmsMissingMexico => [['reserva', null], ['cliente_cnpj', 'Cliente'], ['etd', null]],
             Notice::AmsPendingAfrica, Notice::AmsPendingUae => [['reserva', null], ['cliente_cnpj', 'Cliente'], ['agente', null], ['etd', null]],
+            Notice::CargoReady => [['reserva', null], ['cliente_de', null], ['deadline_carga', null]],
+            Notice::TemperatureLetterDeadline => [['reserva', null], ['exportador', null]],
+            Notice::CarrierWithoutImoFiles => [['reserva', null], ['armador', null]],
+            Notice::HapagPending => [['reserva', null], ['cliente', null]],
             Notice::PendingTakers => [['nome', null], ['cnpj', null], ['pendencias', null]],
             Notice::ExpenseDue => [['fornecedor', null], ['categoria', null], ['descricao', null], ['dia_vencimento', null], ['data_vencimento', null]],
             Notice::DemurrageList => [['cliente', null], ['reserva', 'Booking'], ['invoice', null], ['house_bl', null], ['equipamentos', null]],
@@ -75,6 +79,7 @@ class NoticeFields
             Alert::NfseNotIssued => ['charge' => 'Cobrança', 'booking' => 'Booking', 'bl' => 'BL', 'client' => 'Cliente', 'error' => 'Erro'],
             Alert::InvoiceControlPending => ['armador' => 'Armador', 'reserva' => 'Reserva', 'cliente' => 'Cliente', 'mbl' => 'MBL', 'created_at' => 'Criado em', 'etd' => 'ETD', 'eta' => 'ETA', 'liberado_at' => 'Liberado em', 'situacao' => 'Situação'],
             Alert::ExpensesNotImported => ['despesa' => 'Despesa', 'matriz' => 'Matriz', 'moeda_br' => 'Moeda B/R', 'br' => 'B/R', 'moeda_sr' => 'Moeda S/R', 'sr' => 'S/R', 'equipamento' => 'Equipamento', 'billing' => 'Billing'],
+            Notice::HapagPending => ['reserva' => 'Reserva', 'cliente' => 'Cliente'],
             Notice::PendingTakers => ['nome' => 'Nome', 'cnpj' => 'CNPJ', 'pendencias' => 'Pendências'],
             Notice::ExpenseDue => ['fornecedor' => 'Fornecedor', 'categoria' => 'Categoria', 'descricao' => 'Descrição', 'dia_vencimento' => 'Dia de Vencimento', 'data_vencimento' => 'Data do Vencimento'],
             Notice::DemurrageList => ['cliente' => 'Cliente', 'reserva' => 'Booking', 'invoice' => 'Invoice', 'house_bl' => 'House BL', 'equipamentos' => 'Detalhes do Equipamento'],
@@ -103,6 +108,12 @@ class NoticeFields
             Notice::OpenCommissions => ['valor'],
             default => [],
         };
+    }
+
+    /** Os avisos cuja lista é de itens `<li>` com os campos separados por " - ", em vez de tabela (os títulos não valem). */
+    public static function isList(Notice|Alert $notice): bool
+    {
+        return in_array($notice, [Notice::CargoReady, Notice::TemperatureLetterDeadline, Notice::CarrierWithoutImoFiles, Notice::HapagPending], true);
     }
 
     /**
@@ -186,6 +197,11 @@ class NoticeFields
             'deadline_draft' => $booking('Deadline Draft Armador', fn (Embarque $b) => filled($b->deadline_draft_armador) && ! str_starts_with($b->deadline_draft_armador, '0000') ? date('d/m/Y H:i', strtotime($b->deadline_draft_armador)) : ''),
             'confirmacao' => $booking('Confirmação', fn (Embarque $b) => [0 => 'NÃO', 1 => 'SIM'][$b->controle_confirmacao] ?? ''),
             'free_time' => $booking('Free Time', fn (Embarque $b) => (int) $b->free_time),
+            'exportador' => $booking('Exportador', fn (Embarque $b) => $b->exportador?->nome),
+            'de' => $booking('DE', fn (Embarque $b) => $b->de),
+            'cliente_de' => $booking('Cliente (DE)', fn (Embarque $b) => "{$b->cliente?->nome} ({$b->de})"),
+            'deadline_carga' => $booking('Deadline de carga do armador', fn (Embarque $b) => self::date($b->deadline_carga_armador)),
+            'deadline_carta_temperatura' => $booking('Dead line da carta de temperatura', fn (Embarque $b) => self::date($b->dead_line_carta_temperatura)),
             'equipamento' => $booking('Equipamento', fn (Embarque $b) => new HtmlString('<ul>'.$b->goods->map(fn ($good) => '<li>'.e($good->quantidade.'x'.$good->equipment?->nome).'</li>')->implode('').'</ul>')),
         ];
 

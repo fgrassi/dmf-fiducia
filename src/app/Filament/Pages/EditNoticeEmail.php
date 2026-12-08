@@ -86,6 +86,7 @@ class EditNoticeEmail extends Page
     {
         $default = NoticeTexts::for($this->case());
         $fields = $this->fields();
+        $list = NoticeFields::isList($this->case());
 
         return $schema
             ->statePath('data')
@@ -124,8 +125,8 @@ class EditNoticeEmail extends Page
                                         ->live(onBlur: true),
                                 ]),
                             ...($fields === [] ? [] : [
-                                Section::make('Colunas da tabela {{lista}}')
-                                    ->description('Escolha os campos da tabela, na ordem que quiser. O título em branco usa o nome do campo.')
+                                Section::make($list ? 'Campos de cada item da lista {{lista}}' : 'Colunas da tabela {{lista}}')
+                                    ->description($list ? 'Escolha os campos de cada item, na ordem que quiser; eles saem separados por " - ".' : 'Escolha os campos da tabela, na ordem que quiser. O título em branco usa o nome do campo.')
                                     ->schema([
                                         Repeater::make('columns')
                                             ->hiddenLabel()
@@ -140,6 +141,7 @@ class EditNoticeEmail extends Page
                                                     ->live(),
                                                 TextInput::make('label')
                                                     ->label('Título')
+                                                    ->visible(! $list)
                                                     ->placeholder(fn (Get $get): string => $fields[$get('field')] ?? '')
                                                     ->live(onBlur: true),
                                             ])
@@ -181,7 +183,7 @@ class EditNoticeEmail extends Page
 
         if ($this->fields() !== []) {
             $columns = collect($data['columns'])
-                ->map(fn (array $column): array => ['field' => $column['field'], 'label' => filled($column['label'] ?? null) && $column['label'] !== $this->fields()[$column['field']] ? $column['label'] : null])
+                ->map(fn (array $column): array => ['field' => $column['field'], 'label' => ! NoticeFields::isList($this->case()) && filled($column['label'] ?? null) && $column['label'] !== $this->fields()[$column['field']] ? $column['label'] : null])
                 ->values();
             $defaults = collect(NoticeFields::defaults($this->case()))->map(fn (array $column): array => ['field' => $column[0], 'label' => $column[1]]);
             $title = fn (array $column): array => [$column['field'], $column['label'] ?? $this->fields()[$column['field']]];
@@ -244,7 +246,9 @@ class EditNoticeEmail extends Page
             $titles = collect($this->data['columns'] ?? [])
                 ->filter(fn (array $column): bool => filled($column['field'] ?? null))
                 ->map(fn (array $column): string => filled($column['label'] ?? null) ? $column['label'] : ($fields[$column['field']] ?? ''));
-            $samples['lista'] = NoticeTable::html($titles->all(), [$titles->map(fn () => '...')->all(), $titles->map(fn () => '...')->all()]);
+            $samples['lista'] = NoticeFields::isList($notice)
+                ? NoticeTable::items([$titles->map(fn () => '...')->all(), $titles->map(fn () => '...')->all()])
+                : NoticeTable::html($titles->all(), [$titles->map(fn () => '...')->all(), $titles->map(fn () => '...')->all()]);
         }
 
         [$subject, $html] = app(RenderNoticeEmail::class)->render($notice, $this->data['subject'] ?? null, $this->data['body'] ?? null, $samples);

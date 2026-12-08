@@ -2,6 +2,7 @@
 
 namespace App\Actions\Cobranca\Notices;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
@@ -53,7 +54,7 @@ class HapagPendingNotice
         }
 
         [$subject, $html] = app(RenderNoticeEmail::class)(Notice::HapagPending, [
-            'lista' => $bookings->map(fn ($b) => '<ul><li>'.e("{$b->booking} - {$b->nome}").'</li></ul>')->implode(''),
+            'lista' => NoticeTable::forNotice(Notice::HapagPending, $bookings->map(fn ($b) => ['reserva' => $b->booking, 'cliente' => $b->nome])),
         ]);
 
         app(SendNoticeMail::class)($subject, $html, Notice::HapagPending->recipients());

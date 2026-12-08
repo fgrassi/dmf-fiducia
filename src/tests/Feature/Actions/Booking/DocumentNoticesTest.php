@@ -3,6 +3,8 @@
 namespace Tests\Feature\Actions\Booking;
 
 use App\Actions\Booking\Notices\DocumentNotices;
+use App\Actions\Notices\UpdateNoticeSetting;
+use App\Enums\Notice;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -139,5 +141,15 @@ class DocumentNoticesTest extends TestCase
             'embarque_id' => $id, 'booking' => $booking, 'cliente_id' => 1, 'impor_expor' => 'e', 'tipo_embarque' => 'm', 'finalizado' => 'n', 'bl_direto' => 1,
         ], ...$attributes]);
         $departed && DB::table('departure_confirmation')->insert(['ref_embarque' => $id, 'created_by' => 1]);
+    }
+
+    public function test_the_fields_chosen_on_the_email_page_build_the_items_of_the_temperature_letter_list(): void
+    {
+        $this->booking(1, 'TOMORROW', ['dead_line_carta_temperatura' => '2026-11-10', 'pessoa_id_cliente' => 1, 'armador_id' => 5]);
+        app(UpdateNoticeSetting::class)(Notice::TemperatureLetterDeadline, ['columns' => [['field' => 'armador', 'label' => 'ignorado'], ['field' => 'reserva', 'label' => null], ['field' => 'deadline_carta_temperatura', 'label' => null]]]);
+
+        app(DocumentNotices::class)->temperatureLetterDeadline();
+
+        $this->assertStringContainsString('<ul><li>HSUD - TOMORROW - 10/11/2026</li></ul>', $this->sentHtml());
     }
 }

@@ -22,6 +22,10 @@ class NoticeTable
         $columns = NoticeFields::columns($notice);
         $catalog = NoticeFields::catalog($notice);
 
+        if (NoticeFields::isList($notice)) {
+            return self::items(collect($models)->map(fn (Embarque|FinDemurrage|array $model) => array_map(fn (array $column) => $catalog[$column['field']][1]($model), $columns)));
+        }
+
         return self::html(
             array_column($columns, 'title'),
             collect($models)->map(fn (Embarque|FinDemurrage|array $model) => array_map(fn (array $column) => $catalog[$column['field']][1]($model), $columns)),
@@ -31,6 +35,16 @@ class NoticeTable
             fn (string $title) => NoticeFields::headerCell($notice, $title),
             NoticeFields::striped($notice),
         );
+    }
+
+    /**
+     * Lista `<ul>` com um `<li>` por linha, os campos separados por " - ".
+     *
+     * @param  iterable<list<scalar|HtmlString|null>>  $rows
+     */
+    public static function items(iterable $rows): string
+    {
+        return '<ul>'.collect($rows)->map(fn (array $row) => '<li>'.collect($row)->map(fn ($cell) => $cell instanceof HtmlString ? $cell : e((string) $cell))->implode(' - ').'</li>')->implode('').'</ul>';
     }
 
     /**

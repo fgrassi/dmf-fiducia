@@ -148,8 +148,8 @@ class NoticeTexts
             ],
             Notice::CarrierWithoutImoFiles => [
                 'Aviso - Armador sem Instrução/Arquivos IMO: ',
-                '<h3>Aviso: Instruções para Carga Perigosa</h3><p>As reservas abaixo foram marcadas como tendo carga perigosa e no cadastro do Armador não há instrução/arquivos de carga perigosa.</p><p>Gentileza ajustar o cadastro do Armador. Esta mensagem NÃO será enviada novamente.</p><ul>{{lista}}</ul>',
-                ['lista' => self::tag('Itens "reserva - armador"', '<li>BKG123 - MAERSK</li>', true)],
+                '<h3>Aviso: Instruções para Carga Perigosa</h3><p>As reservas abaixo foram marcadas como tendo carga perigosa e no cadastro do Armador não há instrução/arquivos de carga perigosa.</p><p>Gentileza ajustar o cadastro do Armador. Esta mensagem NÃO será enviada novamente.</p>{{lista}}',
+                ['lista' => self::tag('Lista "reserva - armador"', '<ul><li>BKG123 - MAERSK</li></ul>', true)],
             ],
             Notice::CarriersWithoutImoFiles => [
                 '[AVISO] Armadores sem Documentos Carga Perigosa',
@@ -270,13 +270,13 @@ class NoticeTexts
     private static function demurrageClient(string $subject, string $title, string $intro, bool $withHistory): array
     {
         $body = '<table width="960" border="0"><tr bgcolor="#7e0001"><td><img src="{{logo}}"/></td></tr>'
-            .'<tr><td><font face="Arial" color="black"><h3>'.$title.'</h3></font></td></tr>'
+            .'<tr><td><h3><font face="Arial" color="black">'.$title.'</font></h3></td></tr>'
             .'<tr><td>'.$intro.'<br><br>{{identificacao}}<ul>{{lista}}</ul>'
             .'<br>O Armador NÃO está concedendo desconto/isenção de demurrage.<br>O Armador ESTÁ cobrando taxas de avaria. Atenção e cuidado no manuseio da(s) unidade(s).'
             .'<br><br><i>The Carrier is NOT giving discount or waived for demurrage fees. Return your(s) container(s) within the free time in order to avoid extra costs.</i>'
             .'<br><i>The Carrier is charging container damage fees. Attention and careful at handling of(s) unit(s).</i>'
             .'<br><br>AVISO: Está é uma mensagem gerada automaticamente.<br><br><i>NOTICE: This is an automatic generated message.</i></td></tr>'
-            .'<tr bgcolor="#7e0001"><td><font face="Arial" color="white"><center>DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200</center></font></td></tr></table>'
+            .'<tr bgcolor="#7e0001"><td><center><font face="Arial" color="white">DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200</font></center></td></tr></table>'
             .($withHistory ? '{{historico}}' : '');
 
         return [$subject, $body, [

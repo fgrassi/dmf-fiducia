@@ -4,6 +4,8 @@ namespace App\Actions\Booking\Notices;
 
 use App\Actions\Booking\Tracking\TrackingRecipients;
 use App\Actions\Notices\BookingTags;
+use App\Actions\Notices\NoticeFields;
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
@@ -107,7 +109,7 @@ class ImoNotices
         }
 
         $bookings = Embarque::query()
-            ->with('armador')
+            ->with(NoticeFields::BOOKING_RELATIONS)
             ->whereIn('embarque_id', $this->dangerousGoods())
             ->whereIn('armador_id', DB::table('armador')->select('armador_id'))
             ->whereDate('dteCadastro', today()->toDateString())
@@ -120,7 +122,7 @@ class ImoNotices
             return 0;
         }
 
-        [$subject, $html] = app(RenderNoticeEmail::class)(Notice::CarrierWithoutImoFiles, ['lista' => $bookings->map(fn (Embarque $b) => '<li>'.e("{$b->booking} - {$b->armador->nome}").'</li>')->implode('')]);
+        [$subject, $html] = app(RenderNoticeEmail::class)(Notice::CarrierWithoutImoFiles, ['lista' => NoticeTable::forNotice(Notice::CarrierWithoutImoFiles, $bookings)]);
         app(SendNoticeMail::class)($subject, $html, Notice::CarrierWithoutImoFiles->recipients());
 
         return $bookings->count();

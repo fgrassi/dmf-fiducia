@@ -153,7 +153,7 @@ class DocumentNotices
 
         // na sexta-feira o aviso olha a segunda
         $date = today()->addDays(today()->isFriday() ? 3 : 1);
-        $bookings = Embarque::query()->with('exportador')->whereDate('dead_line_carta_temperatura', $date->toDateString())->orderBy('embarque_id')->get();
+        $bookings = Embarque::query()->with(NoticeFields::BOOKING_RELATIONS)->whereDate('dead_line_carta_temperatura', $date->toDateString())->orderBy('embarque_id')->get();
 
         if ($bookings->isEmpty()) {
             return 0;
@@ -161,7 +161,7 @@ class DocumentNotices
 
         [$subject, $html] = app(RenderNoticeEmail::class)(Notice::TemperatureLetterDeadline, [
             'data' => $date->format('d/m/Y'),
-            'lista' => '<ul>'.$bookings->map(fn (Embarque $b) => '<li>'.e("{$b->booking} - {$b->exportador?->nome}").'</li>')->implode('').'</ul>',
+            'lista' => NoticeTable::forNotice(Notice::TemperatureLetterDeadline, $bookings),
         ]);
         app(SendNoticeMail::class)($subject, $html, Notice::TemperatureLetterDeadline->recipients());
 
