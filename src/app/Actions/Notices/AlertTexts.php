@@ -104,6 +104,20 @@ class AlertTexts
                     'notas' => $tag('Dados de cada NFS-e: referência, chave de acesso, link de validação e valor', '<br/>Referência DMF: <strong>INV-123</strong><br/>', true),
                 ],
             ],
+            Alert::DebitNote, Alert::CreditNote => [
+                'DMF Logistics: {{nota}} {{numero}} - VESSEL {{navio}} - HBL {{hbl}} - BOOKING {{reserva}}',
+                '<table width="840px" border="0" bgcolor="#FFFFFF"><tr bgcolor="#7e0001"><td colspan="4">&nbsp;</td></tr><tr><td colspan="4"><font face="Arial">Please note the attached {{tipo_nota}} regarding the following shipment:</font></td></tr>'
+                    .'<tr><td>ETD: </td><td>{{etd}}</td></tr><tr><td>ETA: </td><td>{{eta}}</td></tr><tr><td>Vessel:</td><td>{{navio}}</td></tr><tr><td>Ss Line: </td><td>{{armador}}</td></tr>'
+                    .'<tr><td>Shipper:</td><td>{{shipper}}</td></tr><tr><td>C/nee: </td><td>{{importador}}</td></tr><tr><td>Port of Loading: </td><td>{{porto_origem}}</td></tr><tr><td>Port of Discharge: </td><td>{{porto_destino}}</td></tr>'
+                    .'<tr><td>HBL: </td><td>{{hbl}}</td></tr><tr><td>MBL: </td><td>{{mbl}}</td></tr><tr><td>Freight: </td><td>{{frete}}</td></tr>'
+                    .'<tr bgcolor="#640000"><td colspan="4" align="center"><font face="Arial" color="white">DMF Logistics do Brasil LTDA</font></td></tr></table>',
+                self::noteTags($tag),
+            ],
+            Alert::NoteConversion => [
+                'DMF Logistics: CONVERSÃO DE {{nota}} {{numero}} - VESSEL {{navio}} - HBL {{hbl}} - BOOKING {{reserva}}',
+                '<p>A nota gerada para este embarque precisa ser convertida para EURO</p>',
+                self::noteTags($tag),
+            ],
             Alert::ManualSettlement => [
                 'DMF Logistics: Cobrança com Baixa Manual',
                 'A cobranca do embarque {{reserva}} {{acao}}, com a seguinte justificativa e responsável: {{justificativa}}',
@@ -201,8 +215,17 @@ class AlertTexts
             ],
             Alert::Demurrage, Alert::Detention => [
                 'Embarque com incidencia de {{tipo}}',
-                '{{detalhes}}',
-                ['tipo' => $tag('Demurrage ou Detention', 'Demurrage'), 'detalhes' => $details],
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td>&nbsp;</td></tr><tr><td><font face="Arial" color="black"><h3>Equipamentos em {{tipo}}</h3></font></td></tr>'
+                    .'<tr><td>O embarque {{reserva}} possui pelo menos um container onde houve a incidência de {{tipo_minusculo}}.<p>Cliente: {{cliente}}</p><p>Armador: {{armador}}</p>'
+                    .'<table cellspacing="0" cellpadding="10" border="0"><tr style="background-color:#eceef1"><td>{{aviso_cliente}}</td></tr></table><br/>{{tabela}}</td></tr>'
+                    .'<tr bgcolor="#7e0001"><td><font face="Arial" color="white"><center>DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200</center></font></td></tr></table>',
+                [
+                    'tipo' => $tag('Demurrage ou Detention', 'Demurrage'),
+                    'tipo_minusculo' => $tag('demurrage ou detention, em minúsculas', 'demurrage'),
+                    'cliente' => $client,
+                    'aviso_cliente' => $tag('Aviso do cliente que só aceita pagar os valores cobrados pelo armador (só aparece quando cadastrado)', '<p><strong>Este cliente somente aceita pagar os valores cobrados pelo Armador!</strong></p>', true),
+                    'tabela' => $tag('Tabela dos containers com a incidência', '<table border="1"><tr><th>Container</th><th>Demurrage</th></tr><tr><td>ABCD1234567</td><td>3 dias</td></tr></table>', true),
+                ],
             ],
             Alert::CarrierMatrixImport, Alert::CarrierMatrixExport => [
                 'Atualizacão de taxas [{{setor}}]{{complemento}}',
@@ -248,6 +271,23 @@ class AlertTexts
                 [],
             ],
         };
+    }
+
+    /** @return array<string, array{label: string, sample: string, html: bool}> variáveis do e-mail da nota de débito/crédito ao agente */
+    private static function noteTags(callable $tag): array
+    {
+        return [
+            'nota' => $tag('Tipo da nota em maiúsculas', 'DEBIT NOTE'),
+            'tipo_nota' => $tag('Tipo da nota', 'Debit Note'),
+            'numero' => $tag('Número da nota', 'DN 0001/2026'),
+            'navio' => $tag('Navio da reserva', 'Navio Exemplo'),
+            'etd' => $tag('Saída confirmada (ETD)', 'Nov-20-2026'),
+            'eta' => $tag('Chegada prevista (ETA)', 'Dec-20-2026'),
+            'shipper' => $tag('Shipper (cliente da reserva)', 'Exportador Exemplo'),
+            'porto_origem' => $tag('Porto de origem, com o país', 'Santos (Brasil)'),
+            'porto_destino' => $tag('Porto de destino, com o país', 'Rotterdam (Países Baixos)'),
+            'frete' => $tag('Incoterm da reserva', 'CIF'),
+        ];
     }
 
     /** @return array{0: string, 1: string, 2: array<string, array{label: string, sample: string, html: bool}>} aviso de MBL (MblNotice) */

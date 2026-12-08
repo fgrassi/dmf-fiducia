@@ -2,11 +2,11 @@
 
 namespace App\Actions\Booking\Notes;
 
+use App\Enums\Alert;
 use App\Enums\NoteType;
 use Carbon\Carbon;
 use DomainException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -14,14 +14,12 @@ use Illuminate\Support\Facades\Storage;
  * exportação, aos contatos autorizados do agente; marca a nota como enviada (`status` = 1). Para os agentes que recebem
  * em euro (2747, 12485, 12484, 3586) com a nota ainda em dólar, o e-mail vai só ao financeiro pedindo a conversão, sem PDF,
  * e a nota também fica marcada como enviada (como o legado). O débito registra o envio no rastreamento; o crédito, não.
+ * Texto e destinatários fixos vêm de Alert (tela Avisos por e-mail). Diferenças do legado: com o alerta desligado a nota não é
+ * enviada nem marcada como enviada, e o contato do agente entra no Para sem o nome de exibição.
  */
 class SendNote
 {
     private const EURO_AGENTS = [2747, 12485, 12484, 3586];
-
-    private const FINANCE = 'financeiro@dmflog.com.br';
-
-    private const FINANCE_MANAGER = 'marcia@dmflog.com.br';
 
     public function __construct(private NoteTracking $tracking) {}
 
@@ -32,45 +30,37 @@ class SendNote
         $booking = DB::table('embarque')->where('embarque_id', $note->ref_embarque)->first();
         $needsConversion = in_array((int) $note->ref_agente, self::EURO_AGENTS, true) && (int) $note->moeda_id !== ConvertNoteToEuro::EURO;
         $label = strtoupper($type->label());
-        $shipment = ' '.$note->name.' - VESSEL '.$this->vessel($booking).' - HBL '.$booking->house_bl.' - BOOKING '.$booking->booking;
 
-        if ($needsConversion) {
-            $subject = "DMF Logistics: CONVERSÃO DE {$label}{$shipment}";
-            $recipients = [self::FINANCE_MANAGER, self::FINANCE];
-            $attachment = null;
-            $html = '<p>A nota gerada para este embarque precisa ser convertida para EURO</p>';
-        } else {
-            $attachment = $this->attachment($type, $note);
-            $subject = "DMF Logistics: {$label}{$shipment}";
-            $recipients = [...($type === NoteType::Credit ? [self::FINANCE_MANAGER] : []), self::FINANCE];
-            $html = view('mail.booking.note', ['title' => $type->label(), 'rows' => $this->rows($booking)])->render();
-        }
+        $alert = match (true) {
+            $needsConversion => Alert::NoteConversion,
+            $type === NoteType::Credit => Alert::CreditNote,
+            default => Alert::DebitNote,
+        };
 
+        throw_unless($alert->enabled(), DomainException::class, 'O envio deste e-mail está desligado em Avisos por e-mail.');
+
+        $attachment = $needsConversion ? null : $this->attachment($type, $note);
         $contacts = $needsConversion || $booking->impor_expor !== 'e'
             ? []
             : DB::table('agente_contato')
                 ->where('ref_pessoa', $note->ref_agente)
                 ->where('autorizado', 1)
                 ->whereIn('operacao', ['e', 'a'])
-                ->get(['name', 'email'])
-                ->pluck('name', 'email')
+                ->pluck('email')
                 ->all();
 
-        Mail::html($html, function ($mail) use ($subject, $recipients, $contacts, $attachment) {
-            $mail->from('system@dmflog.com.br', 'DMF Logistics')->subject($subject);
+        $alert->sendTemplate(
+            [...$this->values($booking), 'nota' => $label, 'tipo_nota' => $type->label(), 'numero' => $note->name],
+            $booking->embarque_id,
+            function ($mail) use ($attachment) {
+                $mail->from('system@dmflog.com.br', 'DMF Logistics');
 
-            foreach ($recipients as $email) {
-                $mail->to($email, 'Setor Financeiro');
-            }
-
-            foreach ($contacts as $email => $name) {
-                $mail->to($email, $name);
-            }
-
-            if ($attachment) {
-                $mail->attach($attachment['path'], ['as' => $attachment['name']]);
-            }
-        });
+                if ($attachment) {
+                    $mail->attach($attachment['path'], ['as' => $attachment['name']]);
+                }
+            },
+            $contacts,
+        );
 
         DB::transaction(function () use ($type, $noteId, $userId) {
             if ($type === NoteType::Debit) {
@@ -100,8 +90,8 @@ class SendNote
         return (string) ($booking->navio_id ? DB::table('navio')->where('navio_id', $booking->navio_id)->value('nome') : '');
     }
 
-    /** @return list<array{0: string, 1: string}> */
-    private function rows(object $booking): array
+    /** @return array<string, string> */
+    private function values(object $booking): array
     {
         $person = fn ($id) => (string) DB::table('pessoa')->where('pessoa_id', $id)->value('nome');
         $port = fn ($id) => ($row = $id ? DB::table('porto as p')->leftJoin('paises as c', 'c.paises_id', '=', 'p.ref_pais')->where('p.porto_id', $id)->first(['p.nome', 'c.nome as country']) : null)
@@ -110,17 +100,14 @@ class SendNote
         $date = fn (?string $value) => filled($value) ? Carbon::parse($value)->format('M-d-Y') : '';
 
         return [
-            ['ETD: ', $date($booking->saida_efetiva)],
-            ['ETA: ', $date($booking->chegada_prevista)],
-            ['Vessel:', $this->vessel($booking)],
-            ['Ss Line: ', (string) DB::table('armador')->where('armador_id', $booking->armador_id)->value('nome')],
-            ['Shipper:', $person($booking->pessoa_id_cliente)],
-            ['C/nee: ', $person($booking->pessoa_id_importador)],
-            ['Port of Loading: ', $port($booking->porto_origem_id)],
-            ['Port of Discharge: ', $port($booking->porto_destino_id)],
-            ['HBL: ', (string) $booking->house_bl],
-            ['MBL: ', (string) $booking->master_bl],
-            ['Freight: ', (string) DB::table('incoterm')->where('incoterm_id', $booking->incoterm_id)->value('nome')],
+            'etd' => $date($booking->saida_efetiva),
+            'eta' => $date($booking->chegada_prevista),
+            'navio' => $this->vessel($booking),
+            'shipper' => $person($booking->pessoa_id_cliente),
+            'importador' => $person($booking->pessoa_id_importador),
+            'porto_origem' => $port($booking->porto_origem_id),
+            'porto_destino' => $port($booking->porto_destino_id),
+            'frete' => (string) DB::table('incoterm')->where('incoterm_id', $booking->incoterm_id)->value('nome'),
         ];
     }
 }

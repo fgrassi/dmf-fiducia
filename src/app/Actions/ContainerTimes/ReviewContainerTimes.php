@@ -65,28 +65,26 @@ class ReviewContainerTimes
     {
         $label = $type->label();
         $client = $booking->cliente;
-        $html = view('mail.booking.container-time', [
-            'title' => "Equipamentos em {$label}",
-            'label' => $label,
-            'intro' => "O embarque {$booking->booking} possui pelo menos um container onde houve a incidência de ".strtolower($label).'.',
-            'client' => $client?->nome,
-            'carrier' => $booking->armador?->nome,
-            'paysCarrierValues' => (bool) $client?->ctr_detention_demurrage,
-            'clientNote' => $client?->observacao_detention_demurrage,
-            'rows' => $charged->map(fn ($row) => [
-                $row->container,
-                $row->tipoContainer?->nome,
-                ($row->operationDays() - $row->freeTimeDays()).' dias',
-                $row->data_retirada?->format('d/m/Y'),
-                $row->data_devolucao?->format('d/m/Y'),
-                $row->freeTimeDays(),
-            ])->all(),
-        ])->render();
+        $cell = fn (mixed $value): string => '<td>'.e((string) $value).'</td>';
+        $rows = $charged->map(fn ($row) => '<tr>'.collect([
+            $row->container,
+            $row->tipoContainer?->nome,
+            ($row->operationDays() - $row->freeTimeDays()).' dias',
+            $row->data_retirada?->format('d/m/Y'),
+            $row->data_devolucao?->format('d/m/Y'),
+            $row->freeTimeDays(),
+        ])->map($cell)->implode('').'</tr>')->implode('');
+        $table = '<table border="1"><tr><th>Container</th><th>Tipo Equip.</th><th>'.e($label).'</th><th>Data Retirada</th><th>Data Devolucão</th><th>Free Time</th></tr>'.$rows.'</table>';
+        $notice = $client?->ctr_detention_demurrage
+            ? '<p><font face="Verdana" size="3" color="#c33337"><strong><u>Este cliente somente aceita pagar os valores cobrados pelo Armador!</u></strong></font></p>'
+                .'<p><font face="Verdana" size="3" color="#c33337"><strong>Enviar copia da fatura do armador, junto com a cobranca</strong></font></p>'
+                .'<p><font face="Verdana" size="3" color="#c33337"><strong>'.nl2br(e((string) $client->observacao_detention_demurrage)).'</strong></font></p>'
+            : '';
 
         [$alert, $from] = $type === ContainerTime::Demurrage
             ? [Alert::Demurrage, 'system@dmflog.com.br']
             : [Alert::Detention, 'detention@dmflog.com.br'];
 
-        $alert->sendTemplate(['tipo' => $label, 'detalhes' => $html], $booking->getKey(), fn ($mail) => $mail->from($from, 'DMF Logistics'));
+        $alert->sendTemplate(['tipo' => $label, 'tipo_minusculo' => strtolower($label), 'cliente' => $client?->nome, 'aviso_cliente' => $notice, 'tabela' => $table], $booking->getKey(), fn ($mail) => $mail->from($from, 'DMF Logistics'));
     }
 }

@@ -6,6 +6,8 @@ use App\Actions\Booking\Notes\ConvertNoteToEuro;
 use App\Actions\Booking\Notes\CreateNote;
 use App\Actions\Booking\Notes\GenerateNotePdf;
 use App\Actions\Booking\Notes\SendNote;
+use App\Actions\Notices\UpdateNoticeSetting;
+use App\Enums\Alert;
 use App\Enums\NoteType;
 use App\Models\Embarque;
 use DomainException;
@@ -109,6 +111,7 @@ class NoteDocumentsTest extends TestCase
         $this->assertEqualsCanonicalizing(['financeiro@dmflog.com.br', 'exp@agente.com', 'ambos@agente.com'], $this->recipients($mail));
         $this->assertSame(['DN0001-2026 - EXP1.pdf'], array_map(fn ($part) => $part->getFilename(), $mail->getAttachments()));
         $this->assertStringContainsString('MBL: </td><td>MBL1', $mail->getHtmlBody());
+        $this->assertStringContainsString('Please note the attached Debit Note regarding the following shipment:', $mail->getHtmlBody());
         $this->assertSame(1, (int) DB::table('fin_debit_notes')->find($noteId)->status);
         $this->assertSame(['Enviado: Debit Note', 'e'], [DB::table('rastreamento')->orderByDesc('id')->value('assunto'), DB::table('rastreamento')->orderByDesc('id')->value('evento')]);
     }
@@ -178,5 +181,23 @@ class NoteDocumentsTest extends TestCase
     private function expense(Embarque $booking, int $expenseId, float $buying, float $selling): int
     {
         return DB::table('fin_expenses_values')->insertGetId(['ref_embarque' => $booking->getKey(), 'ref_expense' => $expenseId, 'buying_rate' => $buying, 'selling_rate' => $selling, 'flag_exw' => 0, 'ref_currency_br' => 2, 'ref_currency_sr' => 2, 'billing' => 'a']);
+    }
+
+    public function test_a_note_email_turned_off_on_the_alerts_screen_is_refused_and_the_note_stays_unsent(): void
+    {
+        $booking = $this->booking();
+        $noteId = app(CreateNote::class)($booking, NoteType::Debit, [$this->expense($booking, 10, 100, 160)], 7);
+        app(GenerateNotePdf::class)(NoteType::Debit, $noteId, 7);
+        app(UpdateNoticeSetting::class)(Alert::DebitNote, ['enabled' => false]);
+
+        try {
+            app(SendNote::class)(NoteType::Debit, $noteId, 7);
+            $this->fail('O envio com o alerta desligado deveria ser recusado.');
+        } catch (DomainException $e) {
+            $this->assertSame('O envio deste e-mail está desligado em Avisos por e-mail.', $e->getMessage());
+        }
+
+        $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+        $this->assertSame(0, (int) DB::table('fin_debit_notes')->find($noteId)->status);
     }
 }

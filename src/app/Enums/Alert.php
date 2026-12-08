@@ -25,6 +25,9 @@ enum Alert: string
     case BoletoDeclarationSent = 'alerta:declaracao-boleto-enviada';
     case NfseAuthorized = 'alerta:nfse-autorizada';
     case NfseAuthorizedWithInstruction = 'alerta:ic-nfse-autorizada';
+    case DebitNote = 'alerta:nota-debito-enviada';
+    case CreditNote = 'alerta:nota-credito-enviada';
+    case NoteConversion = 'alerta:nota-conversao-euro';
     case ManualSettlement = 'alerta:cobranca-baixa-manual';
     case CurrencyRate = 'alerta:cotacao';
     case ChargeChecks = 'alerta:cobranca-verificacoes';
@@ -96,6 +99,9 @@ enum Alert: string
             self::BoletoDeclarationSent => ['Cobrança: demonstrativo de baixa do boleto enviado (Para: cobrança e contatos de cobrança do cliente)', [self::BILLING]],
             self::NfseAuthorized => ['Cobrança: NFS-e autorizada enviada (Para: cobrança e contatos de cobrança do cliente)', [self::BILLING]],
             self::NfseAuthorizedWithInstruction => ['Cobrança: instrução de cobrança e NFS-e autorizada enviadas (Para: cobrança e contatos de cobrança do cliente)', [self::BILLING]],
+            self::DebitNote => ['Nota de débito enviada ao financeiro (Para: financeiro e contatos autorizados do agente na exportação)', [self::FINANCE]],
+            self::CreditNote => ['Nota de crédito enviada ao financeiro (Para: financeiro e contatos autorizados do agente na exportação)', [self::MARCIA, self::FINANCE]],
+            self::NoteConversion => ['Nota de agente em euro ainda em dólar: pedido de conversão ao financeiro', [self::MARCIA, self::FINANCE]],
             self::ManualSettlement => ['Cobrança: baixa manual', [self::FINANCE]],
             self::CurrencyRate => ['Cobrança: cotação ausente, desatualizada ou zerada', [self::FINANCE]],
             self::ChargeChecks => ['Cobrança: reserva com pendência que impede a geração (o autor da reserva também recebe quando falta despesa obrigatória)', [self::FINANCE]],

@@ -72,6 +72,8 @@ class SaveContainerTimeTest extends TestCase
         $this->assertSame('info_demurrage@dmflog.com.br', $message->getTo()[0]->getAddress());
         $this->assertStringContainsString('ABCU1', $message->getHtmlBody());
         $this->assertStringContainsString('2 dias', $message->getHtmlBody());
+        $this->assertStringContainsString('possui pelo menos um container onde houve a incidência de demurrage.', $message->getHtmlBody());
+        $this->assertStringContainsString('<tr><th>Container</th><th>Tipo Equip.</th><th>Demurrage</th>', $message->getHtmlBody());
         $this->assertSame(1, (int) $booking->fresh()->ctr_demurrage);
     }
 
