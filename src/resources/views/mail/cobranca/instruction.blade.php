@@ -4,7 +4,7 @@
     @if (! $sections['exception'])
         <tr><td><font face="Arial"><strong>Prezado Cliente,</strong></font></td></tr>
     @endif
-    <tr><td><font face="Arial" color="black"><h3>Instrução de Cobrança</h3></font></td></tr>
+    <tr><td><h3><font face="Arial" color="black">Instrução de Cobrança</font></h3></td></tr>
     @include('mail.cobranca.partials.instruction-sections')
     @if (! $sections['exception'])
         <tr><td>&nbsp;</td></tr>
@@ -22,5 +22,5 @@
             </table>
         </td>
     </tr>
-    <tr bgcolor="#7e0001"><td><font face="Arial" color="white"><center>DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200 </center></font></td></tr>
+    <tr bgcolor="#7e0001"><td><center><font face="Arial" color="white">DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200 </font></center></td></tr>
 </table>

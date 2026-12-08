@@ -2,6 +2,6 @@
     <tr><td>{!! $sections['instruction'] !!}</td></tr>
     @foreach (array_filter([$sections['boleto'], $sections['late_payment']]) as $section)
         <tr><td><hr/></td></tr>
-        <tr><td><font face="Arial" color="black"><h3>{{ $section['title'] }}</h3></font></td></tr>
+        <tr><td><h3><font face="Arial" color="black">{{ $section['title'] }}</font></h3></td></tr>
         <tr><td>{!! $section['html'] !!}</td></tr>
     @endforeach

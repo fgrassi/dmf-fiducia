@@ -66,9 +66,9 @@ class FinalizeBl
             .'<br/><br/>Atenciosamente, <br/><br/>Equipe DMF</font>';
 
         $html = "<table width='960px' border=0><tr bgcolor='#7e0001'><td> </td></tr>"
-            ."<tr><td><font face='Arial' color='black'><h3>CÓPIA DE BL </h3></font></td></tr>"
+            ."<tr><td><h3><font face='Arial' color='black'>CÓPIA DE BL </font></h3></td></tr>"
             ."<tr><td>{$message}</td></tr>"
-            ."<tr bgcolor='#7e0001'><td><font face='Arial' color='white'><center>DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200 </center></font></td></tr></table>";
+            ."<tr bgcolor='#7e0001'><td><center><font face='Arial' color='white'>DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200 </font></center></td></tr></table>";
 
         $content = Storage::disk('tracking_uploads')->get("docs_emb/{$name}");
 

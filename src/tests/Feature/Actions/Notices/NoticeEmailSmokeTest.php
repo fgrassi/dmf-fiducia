@@ -6,7 +6,6 @@ use App\Actions\Notices\NoticeTexts;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Enums\Alert;
 use App\Enums\Notice;
-use DOMDocument;
 use Tests\TestCase;
 
 class NoticeEmailSmokeTest extends TestCase
@@ -35,20 +34,5 @@ class NoticeEmailSmokeTest extends TestCase
         }
 
         $this->assertSame([], $problems);
-    }
-
-    /** @return list<string> */
-    private function htmlErrors(string $html): array
-    {
-        $previous = libxml_use_internal_errors(true);
-        libxml_clear_errors();
-
-        (new DOMDocument)->loadHTML('<body>'.$html.'</body>');
-
-        $errors = array_map(fn ($error) => trim($error->message), libxml_get_errors());
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-
-        return $errors;
     }
 }
