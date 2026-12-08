@@ -22,6 +22,9 @@ class AlertTexts
         $details = $tag('Detalhes calculados pelo sistema', '<table border="1"><tr><th>Item</th><td>Valor</td></tr></table>', true);
         $table = $tag('Tabela calculada pelo sistema', '<table border="1"><tr><th>Reserva</th><th>Cliente</th></tr><tr><td>BKG123</td><td>Cliente Exemplo</td></tr></table>', true);
         $datetime = $tag('Data e hora', '18/11/2026 14:30:00');
+        $plural = $tag('"s" quando há mais de um documento (em branco no singular)', 's');
+        $type = $tag('Tipo da cobrança no assunto (em branco na cobrança comum)', ' - DEMURRAGE');
+        $invoice = $tag('Invoice da reserva', 'INV-123');
 
         return match ($alert) {
             Alert::NfseNotIssued => [
@@ -33,8 +36,73 @@ class AlertTexts
             Alert::ChargeDeleted => ['Cobranca Excluída', '{{mensagem}}', ['mensagem' => $tag('Texto do histórico da exclusão', 'Cobrança excluída por Maria.')]],
             Alert::ChargeItemsDeleted => [
                 'DMF Logistics: Exclusão de despesas na IC #{{ic}}{{reserva_assunto}}',
-                '{{detalhes}}',
-                ['ic' => $tag('Número da IC', '1234'), 'reserva_assunto' => $tag('" — reserva" no assunto (em branco sem reserva)', ' — BKG123'), 'detalhes' => $details],
+                '<p>Usuário <strong>{{usuario}}</strong> excluiu despesa(s) da instrução de cobrança <strong>#{{ic}}</strong>{{reserva_texto}} em {{data_hora}}.</p><p><strong>Justificativa:</strong> {{justificativa}}</p>{{tabela}}'
+                    .'<p><strong>Total anterior:</strong> R$ {{total_anterior}}<br /><strong>Total atual:</strong> R$ {{total}}<br /><strong>IOF atual:</strong> R$ {{iof}}</p><p><strong>Histórico registrado na IC:</strong><br />{{historico}}</p>{{aviso_nfse}}',
+                [
+                    'ic' => $tag('Número da IC', '1234'),
+                    'reserva_assunto' => $tag('" — reserva" no assunto (em branco sem reserva)', ' — BKG123'),
+                    'reserva_texto' => $tag('"(reserva ...)" no texto (em branco sem reserva)', ' (reserva <strong>BKG123</strong>)', true),
+                    'usuario' => $user,
+                    'data_hora' => $datetime,
+                    'justificativa' => $tag('Justificativa', 'Lançada em duplicidade'),
+                    'tabela' => $tag('Tabela das despesas excluídas', '<table border="1"><tr><th>Despesa</th><th>Valor (R$)</th></tr><tr><td>Frete</td><td>R$ 100,00</td></tr></table>', true),
+                    'total_anterior' => $tag('Total da IC antes da exclusão', '1.000,00'),
+                    'total' => $tag('Total atual da IC', '900,00'),
+                    'iof' => $tag('IOF atual da IC', '3,15'),
+                    'historico' => $tag('Histórico registrado na IC', 'Despesa excluída', true),
+                    'aviso_nfse' => $tag('Aviso de NFS-e autorizada (só aparece quando a IC tem NFS-e)', '<p style="color:#a94442;"><strong>Atenção:</strong> esta IC possui NFS-e autorizada.</p>', true),
+                ],
+            ],
+            Alert::ReceiptsSent => [
+                'DMF Logistics: Recibo{{s}} de Pagamento {{tipo}}: {{reserva}} - {{invoice}} - {{cliente}}',
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><font face="Arial" color="black"><h3>Recibo{{s}} de Pagamento </h3></font></td></tr>'
+                    .'<tr><td><font face="Arial"><strong>Cliente</strong><br/><br/> Em anexo você encontrará {{recibos}} de Pagamento {{gerados}} através de nosso sistema.<br/>{{aviso_nfse}}<br/> <br/><br/>Atenciosamente,<br/> Equipe da DMF Logistics <br/> <br/></font></td></tr></table>',
+                [
+                    's' => $plural,
+                    'tipo' => $type,
+                    'invoice' => $invoice,
+                    'cliente' => $client,
+                    'recibos' => $tag('"os Recibos Originais" ou "o Recibo Original"', 'os Recibos Originais'),
+                    'gerados' => $tag('"gerados" ou "gerado"', 'gerados'),
+                    'aviso_nfse' => $tag('Aviso de que a NFS-e vai em e-mail separado (só aparece quando ela ainda não foi enviada)', '<br/>A NFS-e correspondente será enviada em e-mail separado, assim que autorizada.<br/>', true),
+                ],
+            ],
+            Alert::BoletoDeclarationSent => [
+                'DMF Logistics: Demonstrativo de Baixa do Boleto Bancário{{tipo}}: {{reserva}} - {{invoice}} - {{cliente}}',
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><font face="Arial" color="black"><h3>Demonstrativo de Baixa do Boleto Bancário </h3></font></td></tr>'
+                    .'<tr><td><font face="Arial"><strong>Cliente</strong><br/><br/> Em anexo você encontrará o Demonstrativo dos Valores pertinentes ao Boleto Bancário gerado através de nosso sistema.<br/><br/> <br/><br/>Atenciosamente,<br/> Equipe da DMF Logistics <br/> <br/></font></td></tr></table>',
+                ['tipo' => $type, 'invoice' => $invoice, 'cliente' => $tag('Cliente com o CNPJ', 'Cliente Exemplo (00.000.000/0001-00)')],
+            ],
+            Alert::NfseAuthorized => [
+                'DMF Logistics: NFS-e Autorizada{{s}}{{tipo}}: {{reserva}} - {{invoice}} - {{cliente}}',
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><font face="Arial" color="black"><h3>NFS-e Autorizada{{s}}</h3></font></td></tr>'
+                    .'<tr><td><font face="Arial"><strong>Cliente</strong><br/><br/>{{introducao}}<br/>{{notas}}<br/>{{anexos}}<br/><br/><br/>Atenciosamente,<br/> Equipe da DMF Logistics <br/><br/></font></td></tr></table>',
+                [
+                    's' => $plural,
+                    'tipo' => $type,
+                    'invoice' => $invoice,
+                    'cliente' => $client,
+                    'introducao' => $tag('Frase de abertura (singular ou plural)', 'Segue a NFS-e autorizada referente ao pagamento do processo abaixo.'),
+                    'notas' => $tag('Dados de cada NFS-e: referência, chave de acesso, link de validação e valor', '<br/>Referência DMF: <strong>INV-123</strong><br/>', true),
+                    'anexos' => $tag('Frase sobre os arquivos em anexo (singular ou plural)', 'O XML e o PDF DANFSe da nota seguem em anexo.'),
+                ],
+            ],
+            Alert::NfseAuthorizedWithInstruction => [
+                'DMF Logistics: Instrução de Cobrança e NFS-e Autorizada{{s}}{{tipo}}: {{reserva}} - {{invoice}} - {{cliente}}',
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td>&nbsp;</td></tr>{{saudacao}}<tr><td><font face="Arial" color="black"><h3>Instrução de Cobrança e NFS-e Autorizada{{s}}</h3></font></td></tr>{{secoes}}'
+                    .'<tr><td><hr/></td></tr><tr><td><font face="Arial" color="black"><h3>NFS-e Autorizada{{s}}</h3></font></td></tr>'
+                    .'<tr><td><font face="Arial">{{anexos}}{{notas}}<br/><br/>Atenciosamente,<br/>Departamento Financeiro<br/><br/></font></td></tr>'
+                    .'<tr bgcolor="#7e0001"><td><font face="Arial" color="white"><center>DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200 </center></font></td></tr></table>',
+                [
+                    's' => $plural,
+                    'tipo' => $type,
+                    'invoice' => $invoice,
+                    'cliente' => $client,
+                    'saudacao' => $tag('"Prezado Cliente," (em branco para o cliente com exceção)', '<tr><td><font face="Arial"><strong>Prezado Cliente,</strong></font></td></tr>', true),
+                    'secoes' => $tag('Seções da instrução de cobrança (textos do cadastro "Textos de E-mail (IC)")', '<tr><td>Instrução de cobrança</td></tr>', true),
+                    'anexos' => $tag('Frases sobre os arquivos em anexo: NFS-e, IC e boletos', 'Em anexo também encontra-se a NFS-e autorizada (XML e PDF DANFSe) referente ao processo abaixo.<br/>', true),
+                    'notas' => $tag('Dados de cada NFS-e: referência, chave de acesso, link de validação e valor', '<br/>Referência DMF: <strong>INV-123</strong><br/>', true),
+                ],
             ],
             Alert::ManualSettlement => [
                 'DMF Logistics: Cobrança com Baixa Manual',

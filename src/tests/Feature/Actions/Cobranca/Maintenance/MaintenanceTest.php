@@ -175,6 +175,12 @@ class MaintenanceTest extends TestCase
         $this->assertSame(1, (int) Embarque::find(10)->ctr_desp);
         $this->assertSame('exclusao_despesa', DB::table('fin_charges_log')->value('acao'));
         $this->assertSame(['DMF Logistics: Exclusão de despesas na IC #'.$charge->id.' — BKG10'], $this->sentSubjects()->all());
+        $html = $this->sentHtml();
+        $this->assertStringContainsString('<strong>#'.$charge->id.'</strong> (reserva <strong>BKG10</strong>)', $html);
+        $this->assertStringContainsString('<strong>Justificativa:</strong> item lançado em duplicidade', $html);
+        $this->assertStringContainsString('<td style="padding:4px 8px;border:1px solid #ddd;text-align:right;">R$ 30,00</td>', $html);
+        $this->assertStringContainsString('<strong>Total atual:</strong> R$ 717,50', $html);
+        $this->assertStringNotContainsString('possui NFS-e autorizada', $html);
     }
 
     public function test_delete_items_rules(): void

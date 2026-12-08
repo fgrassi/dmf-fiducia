@@ -6,10 +6,10 @@ use App\Actions\Cobranca\Boleto\IssueBoleto;
 use App\Actions\Cobranca\Documents\ChargeRecipients;
 use App\Actions\Cobranca\Documents\InstructionPdf;
 use App\Actions\Cobranca\Recalculation\ChargeRates;
+use App\Enums\Alert;
 use App\Models\FinCharges;
 use App\Models\FinChargesNfse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -87,9 +87,8 @@ class SendAuthorizationEmail
         }
 
         $client = DB::table('pessoa')->where('pessoa_id', ChargeRates::clientId($e))->first(['nome', 'razao_social']);
-        $plural = count($nfses) > 1 ? 's' : '';
+        $plural = count($nfses) > 1;
         $type = (int) $charge->ref_type !== 1 ? ' - '.mb_strtoupper((string) $charge->type?->name) : '';
-        $suffix = "{$type}: {$e->booking} - ".preg_replace("/\r?\n/m", ' ', (string) $e->invoice).' - '.($client ? ($client->razao_social ?: $client->nome) : '');
         $recalculated = DB::table('fin_charges_log')->where('ref_charge', $charge->id)->where('acao', 'recalculo')->exists();
         $inException = DB::table('fin_clients_exception')->where('ref_client', $e->cliente_id)->exists()
             && ! $recalculated && ! EmissionGroups::carrierDoesNotRecalculate($e);
@@ -110,28 +109,66 @@ class SendAuthorizationEmail
 
         array_push($attachments, ...$boletos);
 
-        Mail::send('mail.cobranca.nfse-authorized', [
-            'withInstruction' => $withInstruction,
-            'sections' => $withInstruction ? InstructionEmailSections::build($charge, $inException) : null,
-            'plural' => $plural !== '',
-            'notes' => $notes,
-            'hasIc' => (bool) $ic,
-            'boletoCount' => count($boletos),
-        ], function ($mail) use ($withInstruction, $plural, $suffix, $inException, $charge, $attachments) {
-            $mail->from(ChargeRecipients::COLLECTION_EMAIL, 'DMF Logistics do Brasil - Setor de Cobrança')
-                ->to([ChargeRecipients::COLLECTION_EMAIL, ...($inException ? [] : array_keys(($this->recipients)($charge)))])
-                ->subject($withInstruction
-                    ? "DMF Logistics: Instrução de Cobrança e NFS-e Autorizada{$plural}{$suffix}"
-                    : "DMF Logistics: NFS-e Autorizada{$plural}{$suffix}");
+        $values = [
+            's' => $plural ? 's' : '',
+            'tipo' => $type,
+            'invoice' => preg_replace("/\r?\n/m", ' ', (string) $e->invoice),
+            'cliente' => $client ? ($client->razao_social ?: $client->nome) : '',
+            'notas' => $this->notesHtml($notes),
+        ];
 
-            foreach ($attachments as $a) {
-                isset($a['path'])
-                    ? $mail->attach($a['path'], ['as' => $a['name']])
-                    : $mail->attachData($a['data'], $a['name'], ['mime' => $a['mime']]);
-            }
-        });
+        if ($withInstruction) {
+            $sections = InstructionEmailSections::build($charge, $inException);
+            $values += [
+                'saudacao' => $sections['exception'] ? '' : '<tr><td><font face="Arial"><strong>Prezado Cliente,</strong></font></td></tr>',
+                'secoes' => view('mail.cobranca.partials.instruction-sections', ['sections' => $sections])->render(),
+                'anexos' => ($plural
+                    ? 'Em anexo também encontram-se as NFS-e autorizadas (XML e PDF DANFSe) referentes ao processo abaixo.<br/>'
+                    : 'Em anexo também encontra-se a NFS-e autorizada (XML e PDF DANFSe) referente ao processo abaixo.<br/>')
+                    .($ic ? 'A Instrução de Cobrança (IC) segue em anexo juntamente com a(s) nota(s).<br/>' : '')
+                    .match (true) {
+                        count($boletos) > 1 => 'Os boletos bancários também seguem em anexo.<br/>',
+                        count($boletos) === 1 => 'O boleto bancário também segue em anexo.<br/>',
+                        default => '',
+                    },
+            ];
+        } else {
+            $values += [
+                'introducao' => $plural
+                    ? 'Seguem as NFS-e autorizadas referentes ao pagamento do processo abaixo.'
+                    : 'Segue a NFS-e autorizada referente ao pagamento do processo abaixo.',
+                'anexos' => $plural
+                    ? 'Os XMLs e os PDFs DANFSe das notas seguem em anexo.'
+                    : 'O XML e o PDF DANFSe da nota seguem em anexo.',
+            ];
+        }
+
+        // exceção de cliente: só o financeiro recebe (sem os contatos do cliente)
+        (($withInstruction ? Alert::NfseAuthorizedWithInstruction : Alert::NfseAuthorized))->sendTemplate(
+            $values,
+            $e->getKey(),
+            function ($mail) use ($attachments) {
+                $mail->from(ChargeRecipients::COLLECTION_EMAIL, 'DMF Logistics do Brasil - Setor de Cobrança');
+
+                foreach ($attachments as $a) {
+                    isset($a['path'])
+                        ? $mail->attach($a['path'], ['as' => $a['name']])
+                        : $mail->attachData($a['data'], $a['name'], ['mime' => $a['mime']]);
+                }
+            },
+            $inException ? [] : array_keys(($this->recipients)($charge)),
+        );
 
         return true;
+    }
+
+    /** Dados de cada NFS-e (referência, chave, link de validação e valor) no mesmo HTML do legado. */
+    private function notesHtml(array $notes): string
+    {
+        return collect($notes)->map(fn ($n) => '<br/>Referência DMF: <strong>'.e($n['reference']).'</strong><br/>'
+            .(filled($n['key']) ? 'Chave de acesso: <strong>'.e($n['key']).'</strong><br/>' : '')
+            .'Link de validação: <a href="'.e($n['url']).'">'.e($n['url']).'</a><br/>'
+            .($n['value'] !== null && $n['value'] !== '' ? 'Valor: <strong>R$ '.number_format((float) $n['value'], 2, ',', '.').'</strong><br/>' : ''))->implode('');
     }
 
     /** resolverArquivoIcCobranca: PDF da IC mais recente (cmn_files "ic…") que exista em uploads/cobranca. */

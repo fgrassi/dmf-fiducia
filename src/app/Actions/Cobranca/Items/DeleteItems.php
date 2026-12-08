@@ -9,6 +9,7 @@ use App\Models\FinChargesLog;
 use App\Models\User;
 use App\Services\Cobranca\ChargeDetails;
 use DomainException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -113,21 +114,36 @@ class DeleteItems
         $issuedNfse = self::hasIssuedNfse($charge);
         $booking = (string) $charge->embarque->booking;
 
-        Alert::ChargeItemsDeleted->sendTemplate(['ic' => $charge->id, 'reserva_assunto' => $booking !== '' ? " — {$booking}" : '', 'detalhes' => view('mail.cobranca.items-deleted', [
-            'charge' => $charge,
-            'booking' => $booking,
-            'user' => $user?->getFilamentName() ?: 'Sistema',
-            'justification' => $justification,
-            'removed' => $removed,
-            'previousTotal' => self::brl($previousTotal),
+        Alert::ChargeItemsDeleted->sendTemplate([
+            'ic' => $charge->id,
+            'reserva_assunto' => $booking !== '' ? " — {$booking}" : '',
+            'reserva_texto' => $booking !== '' ? ' (reserva <strong>'.e($booking).'</strong>)' : '',
+            'usuario' => $user?->getFilamentName() ?: 'Sistema',
+            'data_hora' => now()->format('d/m/Y H:i'),
+            'justificativa' => $justification,
+            'tabela' => self::removedTable($removed),
+            'total_anterior' => self::brl($previousTotal),
             'total' => self::brl($charge->total_value),
             'iof' => self::brl($charge->valor_iof),
-            'history' => $history,
-            'issuedNfse' => $issuedNfse,
-        ])->render()], $charge->embarque->getKey());
+            'historico' => nl2br(e($history)),
+            'aviso_nfse' => $issuedNfse
+                ? '<p style="color:#a94442;"><strong>Atenção:</strong> esta IC possui NFS-e autorizada. Recalcule a cobrança e atualize a nota com o valor atual (substituição ou cancelamento, conforme permitido — independente do valor da nota).</p>'
+                : '',
+        ], $charge->embarque->getKey());
 
         return 'Despesa(s) excluída(s) com sucesso.'
             .($issuedNfse ? ' Recalcule a cobrança e atualize a NFS-e com o valor atual.' : '');
+    }
+
+    /** @param  Collection<int, array{label: string, value: float|int|string}>  $removed */
+    private static function removedTable(Collection $removed): string
+    {
+        $cell = 'padding:4px 8px;border:1px solid #ddd;';
+        $head = 'padding:6px 8px;border:1px solid #ddd;background:#f5f5f5;';
+        $rows = $removed->map(fn (array $item) => "<tr><td style=\"{$cell}\">".e($item['label'])."</td><td style=\"{$cell}text-align:right;\">R$ ".self::brl($item['value']).'</td></tr>')->implode('');
+
+        return '<table style="border-collapse:collapse;margin:12px 0;" cellpadding="0" cellspacing="0"><thead><tr>'
+            ."<th style=\"{$head}text-align:left;\">Despesa</th><th style=\"{$head}text-align:right;\">Valor (R$)</th></tr></thead><tbody>{$rows}</tbody></table>";
     }
 
     private static function brl(mixed $value): string

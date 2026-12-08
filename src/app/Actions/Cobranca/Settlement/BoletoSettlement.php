@@ -6,6 +6,7 @@ use App\Actions\Cobranca\Documents\ChargeRecipients;
 use App\Actions\Cobranca\Documents\DeclarationPdf;
 use App\Actions\Cobranca\Maintenance\EditPaymentDate;
 use App\Actions\Cobranca\Nfse\IssueNfse;
+use App\Enums\Alert;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\CmnFile;
 use App\Models\FinCharges;
@@ -15,7 +16,6 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -171,13 +171,14 @@ class BoletoSettlement
         // FinCharges::getClientName: exportador (EXPO) ou importador (IMPO), com o CNPJ
         $party = DB::table('pessoa')->where('pessoa_id', $e->impor_expor === 'e' ? $e->pessoa_id_cliente : $e->pessoa_id_importador)->first(['nome', 'cnpj']);
         $client = $party ? "{$party->nome} ({$party->cnpj})" : '';
-        $subject = "DMF Logistics: Demonstrativo de Baixa do Boleto Bancário{$type}: {$e->booking} - "
-            .preg_replace("/\r?\n/m", ' ', (string) $e->invoice)." - {$client}";
 
-        Mail::send('mail.cobranca.boleto-declaration', [], fn ($mail) => $mail
-            ->from(ChargeRecipients::COLLECTION_EMAIL, 'DMF Logistics do Brasil - Setor de Cobrança')
-            ->to([ChargeRecipients::COLLECTION_EMAIL, ...array_keys(($this->recipients)($charge))])
-            ->subject($subject)
-            ->attach(Storage::disk('tracking_uploads')->path($path), ['as' => "{$name}.pdf"]));
+        Alert::BoletoDeclarationSent->sendTemplate(
+            ['tipo' => $type, 'invoice' => preg_replace("/\r?\n/m", ' ', (string) $e->invoice), 'cliente' => $client],
+            $e->getKey(),
+            fn ($mail) => $mail
+                ->from(ChargeRecipients::COLLECTION_EMAIL, 'DMF Logistics do Brasil - Setor de Cobrança')
+                ->attach(Storage::disk('tracking_uploads')->path($path), ['as' => "{$name}.pdf"]),
+            array_keys(($this->recipients)($charge)),
+        );
     }
 }

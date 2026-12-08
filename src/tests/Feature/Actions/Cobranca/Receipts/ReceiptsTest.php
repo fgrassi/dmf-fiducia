@@ -9,6 +9,8 @@ use App\Actions\Cobranca\Receipts\DeleteReceipts;
 use App\Actions\Cobranca\Receipts\EditReceiptValue;
 use App\Actions\Cobranca\Receipts\GenerateReceipts;
 use App\Actions\Cobranca\Receipts\SendReceipts;
+use App\Actions\Notices\UpdateNoticeSetting;
+use App\Enums\Alert;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\FinCharges;
 use DomainException;
@@ -215,5 +217,34 @@ class ReceiptsTest extends TestCase
         } catch (DomainException $e) {
             $this->assertSame($message, $e->getMessage());
         }
+    }
+
+    public function test_the_receipts_email_goes_to_collection_and_the_client_contacts_with_the_files_attached(): void
+    {
+        $this->emissionGroups([]);
+        Storage::disk('tracking_uploads')->put('recibo/a.pdf', '%PDF-a');
+        Storage::disk('tracking_uploads')->put('recibo/b.pdf', '%PDF-b');
+        DB::table('pessoa')->insert(['pessoa_id' => 5, 'nome' => 'Cliente <A>', 'razao_social' => '']);
+        DB::table('fin_contato_cobranca')->insert(['ref_pessoa' => 5, 'email' => 'cliente@exemplo.com', 'descr' => 'Contato', 'created_by' => 1, 'created_at' => now()]);
+        $charge = $this->charge(booking: ['cliente_id' => 5, 'invoice' => "INV\n1"]);
+
+        app(SendReceipts::class)($charge, ['a.pdf', 'b.pdf']);
+
+        $this->assertSame(['DMF Logistics: Recibos de Pagamento : BKG10 - INV 1 - Cliente <A>'], $this->sentSubjects()->all());
+        $this->assertEqualsCanonicalizing(['cobranca@dmflog.com.br', 'cliente@exemplo.com'], $this->sentRecipients());
+        $this->assertStringContainsString('encontrará os Recibos Originais de Pagamento gerados através', $this->sentHtml());
+        $this->assertStringContainsString('A NFS-e correspondente será enviada em e-mail separado', $this->sentHtml());
+    }
+
+    public function test_the_receipts_email_text_saved_on_the_email_page_replaces_the_default_and_the_resend_drops_the_nfse_notice(): void
+    {
+        $this->emissionGroups([]);
+        Storage::disk('tracking_uploads')->put('recibo/a.pdf', '%PDF-a');
+        app(UpdateNoticeSetting::class)(Alert::ReceiptsSent, ['subject' => 'Recibo {{reserva}}', 'body' => '<p>Anexo {{recibos}}.</p>{{aviso_nfse}}']);
+
+        app(SendReceipts::class)($this->charge(), ['a.pdf'], resend: true);
+
+        $this->assertSame(['Recibo BKG10'], $this->sentSubjects()->all());
+        $this->assertSame('<p>Anexo o Recibo Original.</p>', $this->sentHtml());
     }
 }

@@ -21,6 +21,10 @@ enum Alert: string
     case ReceiptDeleted = 'alerta:recibo-excluido';
     case ChargeDeleted = 'alerta:cobranca-excluida';
     case ChargeItemsDeleted = 'alerta:cobranca-despesas-excluidas';
+    case ReceiptsSent = 'alerta:recibos-enviados';
+    case BoletoDeclarationSent = 'alerta:declaracao-boleto-enviada';
+    case NfseAuthorized = 'alerta:nfse-autorizada';
+    case NfseAuthorizedWithInstruction = 'alerta:ic-nfse-autorizada';
     case ManualSettlement = 'alerta:cobranca-baixa-manual';
     case CurrencyRate = 'alerta:cotacao';
     case ChargeChecks = 'alerta:cobranca-verificacoes';
@@ -88,6 +92,10 @@ enum Alert: string
             self::ReceiptDeleted => ['Cobrança: recibo ou declaração excluída', [self::BILLING]],
             self::ChargeDeleted => ['Cobrança: cobrança excluída', [self::BILLING]],
             self::ChargeItemsDeleted => ['Cobrança: despesas excluídas de uma IC', [self::FINANCE]],
+            self::ReceiptsSent => ['Cobrança: recibos de pagamento enviados (Para: cobrança e contatos de cobrança do cliente)', [self::BILLING]],
+            self::BoletoDeclarationSent => ['Cobrança: demonstrativo de baixa do boleto enviado (Para: cobrança e contatos de cobrança do cliente)', [self::BILLING]],
+            self::NfseAuthorized => ['Cobrança: NFS-e autorizada enviada (Para: cobrança e contatos de cobrança do cliente)', [self::BILLING]],
+            self::NfseAuthorizedWithInstruction => ['Cobrança: instrução de cobrança e NFS-e autorizada enviadas (Para: cobrança e contatos de cobrança do cliente)', [self::BILLING]],
             self::ManualSettlement => ['Cobrança: baixa manual', [self::FINANCE]],
             self::CurrencyRate => ['Cobrança: cotação ausente, desatualizada ou zerada', [self::FINANCE]],
             self::ChargeChecks => ['Cobrança: reserva com pendência que impede a geração (o autor da reserva também recebe quando falta despesa obrigatória)', [self::FINANCE]],
