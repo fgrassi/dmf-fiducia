@@ -13,6 +13,7 @@ use App\Actions\Cobranca\Nfse\NfseAlert;
 use App\Actions\Cobranca\Nfse\ServiceTaker;
 use App\Actions\Cobranca\Recalculation\ChargeRates;
 use App\Actions\InvoiceControls\InvoiceGate;
+use App\Actions\Notices\NoticeTable;
 use App\Enums\Alert;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\Embarque;
@@ -52,7 +53,7 @@ class GenerateCharges
     /** verificaBL = 0 nestes modais gera uma IC sem BL. */
     private const WITHOUT_BL = ['s', 'a', 'd', 'r'];
 
-    /** @var list<string> linhas do resumo enviado ao financeiro */
+    /** @var list<array<string, string>> linhas do resumo enviado ao financeiro */
     private array $created = [];
 
     /** @var list<array> */
@@ -496,22 +497,24 @@ class GenerateCharges
         ]);
     }
 
-    /** geraLinhaTabelaCobranca. */
-    private function summaryRow(Embarque $b, float $total): string
+    /**
+     * geraLinhaTabelaCobranca.
+     *
+     * @return array<string, string>
+     */
+    private function summaryRow(Embarque $b, float $total): array
     {
         $client = DB::table('pessoa')->where('pessoa_id', $b->cliente_id)->first(['nome', 'cnpj']);
-        $cells = [
-            $b->booking,
-            'R$ '.number_format($total, 2, ',', '.'),
-            $client ? "{$client->nome} ({$client->cnpj})" : '',
-            (string) DB::table('navio')->where('navio_id', $b->navio_id)->value('nome'),
-            $this->details->port($b->porto_origem_id),
-            $this->details->port($b->porto_destino_id),
-            (string) DB::table('armador')->where('armador_id', $b->armador_id)->value('nome'),
-        ];
-        $background = count($this->created) % 2 === 0 ? '#f6f6f6' : '#ffffff';
 
-        return "<tr style='background-color:{$background}'>".collect($cells)->map(fn ($v) => '<td>'.e((string) $v).'</td>')->implode('').'</tr>';
+        return [
+            'booking' => (string) $b->booking,
+            'valor_total' => 'R$ '.number_format($total, 2, ',', '.'),
+            'cliente' => $client ? "{$client->nome} ({$client->cnpj})" : '',
+            'navio' => (string) DB::table('navio')->where('navio_id', $b->navio_id)->value('nome'),
+            'poo' => $this->details->port($b->porto_origem_id),
+            'pod' => $this->details->port($b->porto_destino_id),
+            'armador' => (string) DB::table('armador')->where('armador_id', $b->armador_id)->value('nome'),
+        ];
     }
 
     /** E-mail "N cobrança(s) gerada(s) com sucesso" ao financeiro. */
@@ -523,8 +526,7 @@ class GenerateCharges
 
         Alert::ChargesGenerated->sendTemplate([
             'quantidade' => count($this->created),
-            'lista' => '<table cellpadding=1><tr><th>Booking</th><th>Valor Total</th><th>Cliente</th><th>Navio</th><th>POO</th><th>POD</th><th>Armador</th></tr>'
-                .implode('', $this->created).'</table>',
+            'lista' => NoticeTable::forNotice(Alert::ChargesGenerated, $this->created),
         ]);
     }
 }

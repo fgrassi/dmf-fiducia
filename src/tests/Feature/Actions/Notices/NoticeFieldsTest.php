@@ -3,6 +3,7 @@
 namespace Tests\Feature\Actions\Notices;
 
 use App\Actions\Notices\NoticeFields;
+use App\Enums\Alert;
 use App\Enums\Notice;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -15,7 +16,7 @@ class NoticeFieldsTest extends TestCase
     {
         $withTable = 0;
 
-        foreach (Notice::cases() as $notice) {
+        foreach ([...Notice::cases(), ...Alert::cases()] as $notice) {
             $catalog = NoticeFields::catalog($notice);
 
             foreach (NoticeFields::defaults($notice) as [$field]) {
@@ -27,6 +28,6 @@ class NoticeFieldsTest extends TestCase
             $withTable += (int) ($columns !== []);
         }
 
-        $this->assertGreaterThan(25, $withTable);
+        $this->assertGreaterThan(30, $withTable);
     }
 }

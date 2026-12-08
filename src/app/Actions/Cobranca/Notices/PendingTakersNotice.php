@@ -3,10 +3,12 @@
 namespace App\Actions\Cobranca\Notices;
 
 use App\Actions\Cobranca\Nfse\PendingTakers;
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
 use App\Filament\Pages\TakerCheck;
+use Illuminate\Support\HtmlString;
 
 /**
  * cron/avisoPendenciaTomador (legado): avisa o chamado dos tomadores com pendência de cadastro nos BLs dos próximos 5 dias
@@ -32,12 +34,11 @@ class PendingTakersNotice
         }
 
         $count = count($rows);
-        $lines = collect($rows)->map(fn (array $r) => '<tr><td>'.e($r['nome']).'</td><td>'.e($r['cnpj']).'</td><td>'
-            .collect($r['pendencias'])->map(fn ($p) => e($p))->implode('<br>').'</td></tr>')->implode('');
-
-        $list = '<table border="1" cellpadding="6" cellspacing="0"><tr bgcolor="#7e0001"><td><font face="Arial" color="white">Nome</font></td>'
-            .'<td><font face="Arial" color="white">CNPJ</font></td><td><font face="Arial" color="white">Pendências</font></td></tr>'
-            .$lines.'</table>';
+        $list = NoticeTable::forNotice(Notice::PendingTakers, collect($rows)->map(fn (array $r) => [
+            'nome' => $r['nome'],
+            'cnpj' => $r['cnpj'],
+            'pendencias' => new HtmlString(collect($r['pendencias'])->map(fn ($p) => e($p))->implode('<br>')),
+        ]));
 
         [$subject, $html] = app(RenderNoticeEmail::class)(Notice::PendingTakers, [
             'data' => today()->format('d/m/Y'),

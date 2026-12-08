@@ -48,6 +48,7 @@ class GenerateChargesTest extends TestCase
         $this->assertEquals(100.0, DB::table('fin_charges_items')->where('ref_charge', $charge->id)->sum('item_value'));
         $this->assertSame(0, (int) DB::table('embarque')->where('embarque_id', self::BOOKING)->value('ctr_desp'));
         $this->assertContains('DMF Logistics: 1 cobrança(s) gerada(s) com sucesso', $this->sentSubjects());
+        $this->assertStringContainsString('<table cellpadding=1><tr><th>Booking</th><th>Valor Total</th><th>Cliente</th><th>Navio</th><th>POO</th><th>POD</th><th>Armador</th></tr><tr style=\'background-color:#f6f6f6\'><td>', $this->sentHtml());
         $this->assertCount(1, Storage::disk('tracking_uploads')->files('cobranca'));
     }
 

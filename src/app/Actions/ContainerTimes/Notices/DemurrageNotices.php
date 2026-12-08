@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 
 /**
  * Avisos de demurrage e free time do módulo cron do legado, sobre os containers das importações ainda sem data de devolução:
@@ -139,14 +140,19 @@ class DemurrageNotices
 
         $groups = $this->overdueGroups($this->arrivedImports()->get());
 
-        $rows = $groups->map(fn (Collection $containers) => '<tr><td width="150px">'.e((string) $containers->first()->embarque->cliente?->nome).'</td><td>'.e((string) $containers->first()->embarque->booking).'</td><td>'.e((string) $containers->first()->embarque->invoice).'</td><td>'.e((string) $containers->first()->embarque->house_bl).'</td><td>'.$this->equipmentTable($containers).'</td></tr>');
+        $rows = $groups->map(fn (Collection $containers) => [
+            'cliente' => (string) $containers->first()->embarque->cliente?->nome,
+            'reserva' => (string) $containers->first()->embarque->booking,
+            'invoice' => (string) $containers->first()->embarque->invoice,
+            'house_bl' => (string) $containers->first()->embarque->house_bl,
+            'equipamentos' => new HtmlString($this->equipmentTable($containers)),
+        ]);
 
         if ($rows->isEmpty()) {
             return 0;
         }
 
-        $list = '<table width="960px" border="1"><tr><th width="150px">Cliente</th><th>Booking</th><th>Invoice</th><th>House BL</th><th>Detalhes do Equipamento</th></tr>'.$rows->implode('').'</table>';
-        [$subject, $html] = app(RenderNoticeEmail::class)(Notice::DemurrageList, ['lista' => $list]);
+        [$subject, $html] = app(RenderNoticeEmail::class)(Notice::DemurrageList, ['lista' => NoticeTable::forNotice(Notice::DemurrageList, $rows)]);
         app(SendNoticeMail::class)($subject, $html, Notice::DemurrageList->recipients());
 
         return $rows->count();

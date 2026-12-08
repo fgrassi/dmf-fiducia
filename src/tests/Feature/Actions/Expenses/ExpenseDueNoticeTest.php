@@ -23,5 +23,7 @@ class ExpenseDueNoticeTest extends TestCase
 
         $this->assertSame(1, app(ExpenseDueNotice::class)());
         $this->assertSame(['[Aviso] Vencimento de despesas em 3 dias (28/02/2027)'], $this->sentSubjects()->all());
+        $this->assertStringContainsString('<table border="1" cellpadding="4" cellspacing="0"><tr><th>Fornecedor</th><th>Categoria</th><th>Descrição</th><th>Dia de Vencimento</th><th>Data do Vencimento</th></tr>', $this->sentHtml());
+        $this->assertStringContainsString('<td>Fornecedor</td><td>Aluguel</td><td>dia 31</td><td align="center">31 <small>(último dia do mês)</small></td><td align="center">28/02/2027</td></tr>', $this->sentHtml());
     }
 }

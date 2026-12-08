@@ -41,6 +41,10 @@ class NoticeFields
             Alert::ExpensesNotImported => [['despesa', null], ['matriz', null], ['moeda_br', null], ['br', null], ['moeda_sr', null], ['sr', null], ['equipamento', null], ['billing', null]],
             Notice::AmsMissingUs, Notice::AmsMissingMexico => [['reserva', null], ['cliente_cnpj', 'Cliente'], ['etd', null]],
             Notice::AmsPendingAfrica, Notice::AmsPendingUae => [['reserva', null], ['cliente_cnpj', 'Cliente'], ['agente', null], ['etd', null]],
+            Notice::PendingTakers => [['nome', null], ['cnpj', null], ['pendencias', null]],
+            Notice::ExpenseDue => [['fornecedor', null], ['categoria', null], ['descricao', null], ['dia_vencimento', null], ['data_vencimento', null]],
+            Notice::DemurrageList => [['cliente', null], ['reserva', 'Booking'], ['invoice', null], ['house_bl', null], ['equipamentos', null]],
+            Alert::ChargesGenerated => [['booking', null], ['valor_total', null], ['cliente', null], ['navio', null], ['poo', null], ['pod', null], ['armador', null]],
             Notice::OpenImportCharges => [['reserva', null], ['cliente', null], ['data', 'Data'], ['armador', null]],
             Notice::OpenChargesReport => [['tipo', null], ['cliente', null], ['armador', null], ['reserva', 'Booking'], ['hbl', null], ['data_cobranca', null], ['saida_efetiva', null], ['dif_navio', null], ['dif_cobranca', null]],
             Notice::ReleaseList => [['reserva', 'Booking'], ['bl', null], ['originais', null], ['cliente', null], ['armador', null]],
@@ -71,6 +75,10 @@ class NoticeFields
             Alert::NfseNotIssued => ['charge' => 'Cobrança', 'booking' => 'Booking', 'bl' => 'BL', 'client' => 'Cliente', 'error' => 'Erro'],
             Alert::InvoiceControlPending => ['armador' => 'Armador', 'reserva' => 'Reserva', 'cliente' => 'Cliente', 'mbl' => 'MBL', 'created_at' => 'Criado em', 'etd' => 'ETD', 'eta' => 'ETA', 'liberado_at' => 'Liberado em', 'situacao' => 'Situação'],
             Alert::ExpensesNotImported => ['despesa' => 'Despesa', 'matriz' => 'Matriz', 'moeda_br' => 'Moeda B/R', 'br' => 'B/R', 'moeda_sr' => 'Moeda S/R', 'sr' => 'S/R', 'equipamento' => 'Equipamento', 'billing' => 'Billing'],
+            Notice::PendingTakers => ['nome' => 'Nome', 'cnpj' => 'CNPJ', 'pendencias' => 'Pendências'],
+            Notice::ExpenseDue => ['fornecedor' => 'Fornecedor', 'categoria' => 'Categoria', 'descricao' => 'Descrição', 'dia_vencimento' => 'Dia de Vencimento', 'data_vencimento' => 'Data do Vencimento'],
+            Notice::DemurrageList => ['cliente' => 'Cliente', 'reserva' => 'Booking', 'invoice' => 'Invoice', 'house_bl' => 'House BL', 'equipamentos' => 'Detalhes do Equipamento'],
+            Alert::ChargesGenerated => ['booking' => 'Booking', 'valor_total' => 'Valor Total', 'cliente' => 'Cliente', 'navio' => 'Navio', 'poo' => 'POO', 'pod' => 'POD', 'armador' => 'Armador'],
             Notice::OpenImportCharges => ['reserva' => 'Reserva', 'cliente' => 'Cliente', 'data' => 'Data da cobrança', 'armador' => 'Armador', 'hbl' => 'HBL'],
             Notice::OpenChargesReport => ['tipo' => 'Tipo', 'cliente' => 'Cliente', 'armador' => 'Armador', 'reserva' => 'Reserva', 'hbl' => 'HBL', 'data_cobranca' => 'Data da Cobrança', 'saida_efetiva' => 'Saída/Chegada Efetiva', 'dif_navio' => 'Diferença Navio', 'dif_cobranca' => 'Diferença Cobrança'],
             Notice::ReleaseList => ['reserva' => 'Reserva', 'bl' => 'BL', 'originais' => 'Originais', 'cliente' => 'Cliente', 'armador' => 'Armador'],
@@ -97,6 +105,34 @@ class NoticeFields
         };
     }
 
+    /**
+     * Campos que o legado centraliza.
+     *
+     * @return list<string>
+     */
+    public static function centered(Notice|Alert $notice): array
+    {
+        return match ($notice) {
+            Notice::ExpenseDue => ['dia_vencimento', 'data_vencimento'],
+            default => [],
+        };
+    }
+
+    /** Célula de título da coluna; o padrão é um <th>. */
+    public static function headerCell(Notice|Alert $notice, string $title): string
+    {
+        return match ($notice) {
+            Notice::PendingTakers => '<td bgcolor="#7e0001"><font face="Arial" color="white">'.e($title).'</font></td>',
+            default => '<th>'.e($title).'</th>',
+        };
+    }
+
+    /** As linhas alternam o fundo cinza e branco, como no legado. */
+    public static function striped(Notice|Alert $notice): bool
+    {
+        return $notice === Alert::ChargesGenerated;
+    }
+
     /** Atributos da tag <table> de cada aviso (os do legado); o padrão é só a borda. */
     public static function tableAttributes(Notice|Alert $notice): string
     {
@@ -104,6 +140,10 @@ class NoticeFields
             Notice::OpenImportCharges => '',
             Alert::NfseNotIssued, Alert::InvoiceControlPending => 'cellpadding="4" border="1" style="border-collapse:collapse"',
             Notice::OpenChargesReport, Notice::ReleaseList, Notice::NotesMonthlyReport => 'border=1',
+            Notice::PendingTakers => 'border="1" cellpadding="6" cellspacing="0"',
+            Notice::ExpenseDue => 'border="1" cellpadding="4" cellspacing="0"',
+            Notice::DemurrageList => 'width="960px" border="1"',
+            Alert::ChargesGenerated => 'cellpadding=1',
             Notice::UnreviewedExpenses, Notice::OpenCommissions => 'border=1 cellpadding=4 cellspacing=0',
             default => 'border="1"',
         };

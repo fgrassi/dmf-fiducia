@@ -118,7 +118,7 @@ class DemurrageNoticesTest extends TestCase
         $this->assertSame(2, app(DemurrageNotices::class)->overdueList());
         $this->assertSame(['[Aviso] Relação de Equipamentos sem Guia de Devolução'], $this->sentSubjects()->all());
         $this->assertSame(['suporte@dmflog.com.br'], $this->sentRecipients());
-        $this->assertSame(2, substr_count($this->sentHtml(), '<td width="150px">Cliente &lt;A&gt;</td>'));
+        $this->assertSame(2, substr_count($this->sentHtml(), '<td>Cliente &lt;A&gt;</td>'));
         $this->assertStringNotContainsString('WITHIN', $this->sentHtml());
         $this->assertStringNotContainsString('LCL1', $this->sentHtml());
     }

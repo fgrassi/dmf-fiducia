@@ -2,10 +2,12 @@
 
 namespace App\Actions\Expenses;
 
+use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 
 /**
  * cron/avisoVencimentoDespesa (legado): lembrete ao financeiro dos vencimentos fixos (despesa_vencimento) que caem daqui a
@@ -41,13 +43,17 @@ class ExpenseDueNotice
             return 0;
         }
 
-        $table = '<table border="1" cellpadding="4" cellspacing="0"><tr><th>Fornecedor</th><th>Categoria</th><th>Descrição</th><th>Dia de Vencimento</th><th>Data do Vencimento</th></tr>';
+        $rows = [];
         $details = '';
 
         foreach ($items as $v) {
-            $table .= '<tr><td>'.e($v->fornecedor).'</td><td>'.e($v->categoria).'</td><td>'.(filled($v->descricao) ? e($v->descricao) : '-').'</td>'
-                .'<td align="center">'.$v->dia_vencimento.($v->dia_vencimento > $lastDay ? ' <small>(último dia do mês)</small>' : '').'</td>'
-                ."<td align=\"center\">{$due}</td></tr>";
+            $rows[] = [
+                'fornecedor' => $v->fornecedor,
+                'categoria' => $v->categoria,
+                'descricao' => filled($v->descricao) ? $v->descricao : '-',
+                'dia_vencimento' => new HtmlString(e((string) $v->dia_vencimento).($v->dia_vencimento > $lastDay ? ' <small>(último dia do mês)</small>' : '')),
+                'data_vencimento' => $due,
+            ];
 
             $expenses = DB::table('despesa')
                 ->where('fornecedor_id', $v->fornecedor_id)
@@ -66,7 +72,7 @@ class ExpenseDueNotice
                     .'</table>';
         }
 
-        [$subject, $html] = app(RenderNoticeEmail::class)(Notice::ExpenseDue, ['vencimento' => $due, 'lista' => $table.'</table>', 'detalhes' => $details]);
+        [$subject, $html] = app(RenderNoticeEmail::class)(Notice::ExpenseDue, ['vencimento' => $due, 'lista' => NoticeTable::forNotice(Notice::ExpenseDue, $rows), 'detalhes' => $details]);
 
         app(SendNoticeMail::class)($subject, $html, Notice::ExpenseDue->recipients());
 
