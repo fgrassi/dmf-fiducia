@@ -1,6 +1,6 @@
 {{-- Instrução de Cobrança de seguro: mesmo HTML do Cobranca::geraPdfSeguro legado. --}}
 <table width="960px" border="0">
-    <tr bgcolor="#7e0001"><td>&nbsp;</td></tr>
+    <tr bgcolor="#7e0001"><td><img src="{{ rtrim((string) config('services.tracking.url'), '/') }}/images/email/logo.png"/></td></tr>
     <tr>
         @if ($exception)
             <td>A reserva {{ $booking }} é de um cliente que possui taxa negociada e precisa ser recalculada manualmente.</td>

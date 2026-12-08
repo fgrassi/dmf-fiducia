@@ -18,7 +18,7 @@ class NoticeTexts
         if ($notice instanceof Alert) {
             [$subject, $body, $tags] = AlertTexts::for($notice);
 
-            return ['subject' => $subject, 'body' => $body, 'tags' => [...self::bookingTags(), ...$tags]];
+            return ['subject' => $subject, 'body' => $body, 'tags' => [...self::bookingTags(), ...self::logoTag($body), ...$tags]];
         }
 
         $list = self::tag('Lista (tabela) calculada pela rotina', '<table border="1"><tr><th>Reserva</th><th>Cliente</th></tr><tr><td>BKG123</td><td>Cliente Exemplo</td></tr></table>', true);
@@ -69,7 +69,7 @@ class NoticeTexts
             ],
             Notice::UnreviewedExpenses => [
                 '[Aviso] Embarques sem revisão de despesas',
-                '<p>Segue abaixo reservas que não tiveram suas despesas revisadas.</p><p>Por favor, revise as despesas para que a cobrança possa ser gerada.</p>{{lista}}',
+                self::LOGO_BAR.'<p>Segue abaixo reservas que não tiveram suas despesas revisadas.</p><p>Por favor, revise as despesas para que a cobrança possa ser gerada.</p>{{lista}}',
                 ['lista' => $list],
             ],
             Notice::MblRelease => [
@@ -161,7 +161,7 @@ class NoticeTexts
             Notice::PendingArrival => ['[Aviso] Embarques com ETA próximo', '<h3>Os seguintes embarques não têm chegada confirmada:</h3>{{lista}}', ['lista' => $list]],
             Notice::DeparturesHsudMaersk => ['Relação de Reservas HSUD/MAERSK ETD+10 dias', '<p>Segue abaixo a relação de reservas com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::DeparturesHapag => ['Relação de Reservas Hapag Lloyd ETD + 20 dias', '<p>Segue abaixo a relação de reservas do armador Hapag Lloyd com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
-            Notice::CargoReady => ['[Aviso] Previsão Carga Pronta (IMPO)', '<h3>Embarques com previsão de carga pronta</h3><p>Os seguintes embarques possuem previsão de carga pronta para os próximos dias.</p>{{lista}}', ['lista' => $list]],
+            Notice::CargoReady => ['[Aviso] Previsão Carga Pronta (IMPO)', self::LOGO_BAR.'<h3>Embarques com previsão de carga pronta</h3><p>Os seguintes embarques possuem previsão de carga pronta para os próximos dias.</p>{{lista}}', ['lista' => $list]],
             Notice::DirectBlWithoutMbl => ['[Aviso] Embarques com BL Direto sem MBL Salvo', '<h3>Os seguintes embarques tem BL Direto e ainda não tem MBL salvo:</h3>{{lista}}', ['lista' => $list]],
             Notice::OriginalBlReminder => [
                 '[Lembrete] BL Original: {{reserva}}/{{invoice}}{{assunto_importador}}',
@@ -172,7 +172,7 @@ class NoticeTexts
             Notice::DraftReadiness => ['[Aviso] Prontidão de Draft', '<p>Abaixo relação de reservas com deadline de draft do armador vencendo no dia de hoje e que não tem o HBL informado:</p>{{lista}}', ['lista' => $list]],
             Notice::TemperatureLetterDeadline => [
                 '[Aviso] Deadline Carta Temperatura',
-                '<h3>Deadline Carta Temperatura</h3><p>Os seguintes embarques possuem Dead Line Carta Temperatura para o dia {{data}}</p>{{lista}}',
+                self::LOGO_BAR.'<h3>Deadline Carta Temperatura</h3><p>Os seguintes embarques possuem Dead Line Carta Temperatura para o dia {{data}}</p>{{lista}}',
                 ['data' => self::tag('Dia do deadline', '19/11/2026'), 'lista' => self::tag('Reservas e exportadores, calculados pela rotina', '<ul><li>BKG123 - Exportador Exemplo</li></ul>', true)],
             ],
             Notice::ReeferDivergence => ['[Aviso] Temperatura REEFER divergente', '{{lista}}', ['lista' => self::tag('Tabelas de temperaturas por cliente, calculadas pela rotina', '<h3>Cliente Exemplo</h3><table border="1"><tr><th>Reserva</th></tr><tr><td>BKG123</td></tr></table>', true)]],
@@ -194,9 +194,18 @@ class NoticeTexts
             ),
         };
 
-        $tags = [...self::bookingTags(), ...$tags];
+        $tags = [...self::bookingTags(), ...self::logoTag($body), ...$tags];
 
         return compact('subject', 'body', 'tags');
+    }
+
+    /** Faixa vermelha com o logo no topo do e-mail, como os avisos do legado (EmailImages 'logo-dmf'). */
+    public const LOGO_BAR = '<table width="960" border="0"><tr bgcolor="#7e0001"><td><img src="{{logo}}"/></td></tr></table>';
+
+    /** @return array<string, array{label: string, sample: string, html: bool}> a variável {{logo}}, quando o corpo usa */
+    private static function logoTag(string $body): array
+    {
+        return str_contains($body, '{{logo}}') ? ['logo' => self::tag('Endereço da imagem do cabeçalho', 'https://exemplo.local/images/email/logo.png')] : [];
     }
 
     /** @return array{0: string, 1: string, 2: array<string, array{label: string, sample: string, html: bool}>} */

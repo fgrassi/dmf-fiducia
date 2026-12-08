@@ -115,7 +115,7 @@ class AlertTexts
             ],
             Alert::NoteConversion => [
                 'DMF Logistics: CONVERSÃO DE {{nota}} {{numero}} - VESSEL {{navio}} - HBL {{hbl}} - BOOKING {{reserva}}',
-                '<p>A nota gerada para este embarque precisa ser convertida para EURO</p>',
+                NoticeTexts::LOGO_BAR.'<p>A nota gerada para este embarque precisa ser convertida para EURO</p>',
                 self::noteTags($tag),
             ],
             Alert::ManualSettlement => [
@@ -205,17 +205,17 @@ class AlertTexts
             ],
             Alert::HouseBlValue => [
                 '[AVISO] Atualização de valor House BL | {{reserva}} | {{importador}}',
-                '<table><tr><td>Segue abaixo informações de atualização do valor House BL.</td></tr><tr style=\'height:15px;\'></tr><tr><td><table><tr><th style=\'white-space: nowrap\' align=\'left\'>Reserva:</th><td>{{reserva}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Importador:</th><td>{{importador}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Valor:</th><td>{{valor}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Justificativa:</th><td>{{justificativa}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Atualizado por:</th><td>{{usuario}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Atualizado em:</th><td>{{data_hora}}</td></tr></table></td></tr><tr><td><hr/></td></tr></table>',
+                NoticeTexts::LOGO_BAR.'<table><tr><td>Segue abaixo informações de atualização do valor House BL.</td></tr><tr style=\'height:15px;\'></tr><tr><td><table><tr><th style=\'white-space: nowrap\' align=\'left\'>Reserva:</th><td>{{reserva}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Importador:</th><td>{{importador}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Valor:</th><td>{{valor}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Justificativa:</th><td>{{justificativa}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Atualizado por:</th><td>{{usuario}}</td></tr><tr><th style=\'white-space: nowrap\' align=\'left\'>Atualizado em:</th><td>{{data_hora}}</td></tr></table></td></tr><tr><td><hr/></td></tr></table>',
                 ['valor' => $tag('Valor do House BL', 'Frete USD 1.000,00', true), 'justificativa' => $tag('Justificativa', 'Justificativa de exemplo'), 'usuario' => $user, 'data_hora' => $datetime],
             ],
             Alert::LargeShip => [
                 '[Aviso] Navio com mais de 300 metros de comprimento',
-                '<h3>O navio selecionado possui mais de 300 metros de comprimento.</h3><table border="1" cellpadding="4"><tr><th align="left">Navio</th><td>{{navio}}</td></tr><tr><th align="left">Tamanho</th><td>{{tamanho}}</td></tr><tr><th align="left">Porto de Destino</th><td>{{porto_destino}}</td></tr><tr><th align="left">Saída Prevista</th><td>{{saida_prevista}}</td></tr><tr><th align="left">Chegada Prevista</th><td>{{chegada_prevista}}</td></tr><tr><th align="left">Armador</th><td>{{armador}}</td></tr><tr><th align="left">Cliente</th><td>{{cliente}}</td></tr><tr><th align="left">Booking</th><td>{{reserva}}</td></tr></table>',
+                NoticeTexts::LOGO_BAR.'<h3>O navio selecionado possui mais de 300 metros de comprimento.</h3><table border="1" cellpadding="4"><tr><th align="left">Navio</th><td>{{navio}}</td></tr><tr><th align="left">Tamanho</th><td>{{tamanho}}</td></tr><tr><th align="left">Porto de Destino</th><td>{{porto_destino}}</td></tr><tr><th align="left">Saída Prevista</th><td>{{saida_prevista}}</td></tr><tr><th align="left">Chegada Prevista</th><td>{{chegada_prevista}}</td></tr><tr><th align="left">Armador</th><td>{{armador}}</td></tr><tr><th align="left">Cliente</th><td>{{cliente}}</td></tr><tr><th align="left">Booking</th><td>{{reserva}}</td></tr></table>',
                 ['navio' => $tag('Navio da rota', 'Navio Exemplo'), 'tamanho' => $tag('Tamanho do navio', '320m'), 'saida_prevista' => $tag('Saída prevista da rota', '20/11/2026'), 'chegada_prevista' => $tag('Chegada prevista da rota', '20/12/2026'), 'cliente' => $client],
             ],
             Alert::Demurrage, Alert::Detention => [
                 'Embarque com incidencia de {{tipo}}',
-                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td>&nbsp;</td></tr><tr><td><h3><font face="Arial" color="black">Equipamentos em {{tipo}}</font></h3></td></tr>'
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td><img src="{{logo}}"/></td></tr><tr><td><h3><font face="Arial" color="black">Equipamentos em {{tipo}}</font></h3></td></tr>'
                     .'<tr><td>O embarque {{reserva}} possui pelo menos um container onde houve a incidência de {{tipo_minusculo}}.<p>Cliente: {{cliente}}</p><p>Armador: {{armador}}</p>'
                     .'<table cellspacing="0" cellpadding="10" border="0"><tr style="background-color:#eceef1"><td>{{aviso_cliente}}</td></tr></table><br/>{{tabela}}</td></tr>'
                     .'<tr bgcolor="#7e0001"><td><center><font face="Arial" color="white">DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200</font></center></td></tr></table>',
@@ -260,7 +260,7 @@ class AlertTexts
             ],
             Alert::BookingDeletedImport, Alert::BookingDeletedExport => [
                 '[Aviso] Reserva Excluída - {{reserva}}',
-                '<h3>Reserva Excluída</h3>A reserva <b>{{reserva}}</b> foi excluída pelo usuário {{usuario}} no dia {{data}} as {{hora}}<p>Justificativa: {{justificativa}}</p>',
+                NoticeTexts::LOGO_BAR.'<h3>Reserva Excluída</h3>A reserva <b>{{reserva}}</b> foi excluída pelo usuário {{usuario}} no dia {{data}} as {{hora}}<p>Justificativa: {{justificativa}}</p>',
                 ['usuario' => $user, 'data' => $tag('Data da exclusão', '18/11/2026'), 'hora' => $tag('Hora da exclusão', '14:30'), 'justificativa' => $justification],
             ],
             Alert::MblAwaitingApproval => self::mbl('[AVISO] MBL disponível para aprovação - {{reserva}} - {{cliente}}', 'Segue abaixo informações do MBL que está disponível para aprovação.', 'Incluído por', 'Incluído em', $tag),

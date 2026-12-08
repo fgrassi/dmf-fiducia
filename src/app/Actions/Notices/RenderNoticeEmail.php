@@ -31,7 +31,8 @@ class RenderNoticeEmail
     {
         $text = NoticeTexts::for($notice);
         // variável que a rotina não preenche (ex.: {{reserva}} num aviso de lista) sai em branco, não como {{texto}}
-        $raw = [...array_fill_keys(array_keys($text['tags']), ''), ...array_map(fn ($value) => (string) $value, $values)];
+        $logo = isset($text['tags']['logo']) ? ['logo' => rtrim((string) config('services.tracking.url'), '/').'/images/email/logo.png'] : [];
+        $raw = [...array_fill_keys(array_keys($text['tags']), ''), ...$logo, ...array_map(fn ($value) => (string) $value, $values)];
         $safe = [];
         $subjectValues = [];
 
