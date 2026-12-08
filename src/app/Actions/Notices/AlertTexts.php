@@ -55,7 +55,7 @@ class AlertTexts
             ],
             Alert::ReceiptsSent => [
                 'DMF Logistics: Recibo{{s}} de Pagamento {{tipo}}: {{reserva}} - {{invoice}} - {{cliente}}',
-                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><font face="Arial" color="black"><h3>Recibo{{s}} de Pagamento </h3></font></td></tr>'
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><h3><font face="Arial" color="black">Recibo{{s}} de Pagamento </font></h3></td></tr>'
                     .'<tr><td><font face="Arial"><strong>Cliente</strong><br/><br/> Em anexo você encontrará {{recibos}} de Pagamento {{gerados}} através de nosso sistema.<br/>{{aviso_nfse}}<br/> <br/><br/>Atenciosamente,<br/> Equipe da DMF Logistics <br/> <br/></font></td></tr></table>',
                 [
                     's' => $plural,
@@ -69,13 +69,13 @@ class AlertTexts
             ],
             Alert::BoletoDeclarationSent => [
                 'DMF Logistics: Demonstrativo de Baixa do Boleto Bancário{{tipo}}: {{reserva}} - {{invoice}} - {{cliente}}',
-                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><font face="Arial" color="black"><h3>Demonstrativo de Baixa do Boleto Bancário </h3></font></td></tr>'
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><h3><font face="Arial" color="black">Demonstrativo de Baixa do Boleto Bancário </font></h3></td></tr>'
                     .'<tr><td><font face="Arial"><strong>Cliente</strong><br/><br/> Em anexo você encontrará o Demonstrativo dos Valores pertinentes ao Boleto Bancário gerado através de nosso sistema.<br/><br/> <br/><br/>Atenciosamente,<br/> Equipe da DMF Logistics <br/> <br/></font></td></tr></table>',
                 ['tipo' => $type, 'invoice' => $invoice, 'cliente' => $tag('Cliente com o CNPJ', 'Cliente Exemplo (00.000.000/0001-00)')],
             ],
             Alert::NfseAuthorized => [
                 'DMF Logistics: NFS-e Autorizada{{s}}{{tipo}}: {{reserva}} - {{invoice}} - {{cliente}}',
-                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><font face="Arial" color="black"><h3>NFS-e Autorizada{{s}}</h3></font></td></tr>'
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><h3><font face="Arial" color="black">NFS-e Autorizada{{s}}</font></h3></td></tr>'
                     .'<tr><td><font face="Arial"><strong>Cliente</strong><br/><br/>{{introducao}}<br/>{{notas}}<br/>{{anexos}}<br/><br/><br/>Atenciosamente,<br/> Equipe da DMF Logistics <br/><br/></font></td></tr></table>',
                 [
                     's' => $plural,
@@ -89,10 +89,10 @@ class AlertTexts
             ],
             Alert::NfseAuthorizedWithInstruction => [
                 'DMF Logistics: Instrução de Cobrança e NFS-e Autorizada{{s}}{{tipo}}: {{reserva}} - {{invoice}} - {{cliente}}',
-                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td>&nbsp;</td></tr>{{saudacao}}<tr><td><font face="Arial" color="black"><h3>Instrução de Cobrança e NFS-e Autorizada{{s}}</h3></font></td></tr>{{secoes}}'
-                    .'<tr><td><hr/></td></tr><tr><td><font face="Arial" color="black"><h3>NFS-e Autorizada{{s}}</h3></font></td></tr>'
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td>&nbsp;</td></tr>{{saudacao}}<tr><td><h3><font face="Arial" color="black">Instrução de Cobrança e NFS-e Autorizada{{s}}</font></h3></td></tr>{{secoes}}'
+                    .'<tr><td><hr/></td></tr><tr><td><h3><font face="Arial" color="black">NFS-e Autorizada{{s}}</font></h3></td></tr>'
                     .'<tr><td><font face="Arial">{{anexos}}{{notas}}<br/><br/>Atenciosamente,<br/>Departamento Financeiro<br/><br/></font></td></tr>'
-                    .'<tr bgcolor="#7e0001"><td><font face="Arial" color="white"><center>DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200 </center></font></td></tr></table>',
+                    .'<tr bgcolor="#7e0001"><td><center><font face="Arial" color="white">DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200 </font></center></td></tr></table>',
                 [
                     's' => $plural,
                     'tipo' => $type,
@@ -215,10 +215,10 @@ class AlertTexts
             ],
             Alert::Demurrage, Alert::Detention => [
                 'Embarque com incidencia de {{tipo}}',
-                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td>&nbsp;</td></tr><tr><td><font face="Arial" color="black"><h3>Equipamentos em {{tipo}}</h3></font></td></tr>'
+                '<table width="960px" border="0"><tr bgcolor="#7e0001"><td>&nbsp;</td></tr><tr><td><h3><font face="Arial" color="black">Equipamentos em {{tipo}}</font></h3></td></tr>'
                     .'<tr><td>O embarque {{reserva}} possui pelo menos um container onde houve a incidência de {{tipo_minusculo}}.<p>Cliente: {{cliente}}</p><p>Armador: {{armador}}</p>'
                     .'<table cellspacing="0" cellpadding="10" border="0"><tr style="background-color:#eceef1"><td>{{aviso_cliente}}</td></tr></table><br/>{{tabela}}</td></tr>'
-                    .'<tr bgcolor="#7e0001"><td><font face="Arial" color="white"><center>DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200</center></font></td></tr></table>',
+                    .'<tr bgcolor="#7e0001"><td><center><font face="Arial" color="white">DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200</font></center></td></tr></table>',
                 [
                     'tipo' => $tag('Demurrage ou Detention', 'Demurrage'),
                     'tipo_minusculo' => $tag('demurrage ou detention, em minúsculas', 'demurrage'),
