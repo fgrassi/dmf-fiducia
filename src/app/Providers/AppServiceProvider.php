@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Auth\LegacyUsuarioProvider;
 use App\Filament\Livewire\Birthdays;
+use App\Filament\Livewire\MenuFavorites;
 use App\Filament\Resources\AccountingCovers\AccountingCoverResource;
 use App\Filament\Resources\AccountingCovers\Pages\ListAccountingCovers;
 use App\Filament\Resources\ManualAccountingCovers\ManualAccountingCoverResource;
@@ -37,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
 
         // campo "Pesquisar no menu" no topo da sidebar
         FilamentView::registerRenderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => view('filament.sidebar-search'));
+        FilamentView::registerRenderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => auth()->check() ? Blade::render('@livewire(\App\Filament\Livewire\MenuFavorites::class, $params)', ['params' => MenuFavorites::current()]) : '');
         FilamentView::registerRenderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn () => Birthdays::canView() ? Blade::render('@livewire(\App\Filament\Livewire\Birthdays::class)') : '');
 
         // abas "Capas normais" / "Capas manuais" no topo das duas listas (são dois resources, em tabelas diferentes)
