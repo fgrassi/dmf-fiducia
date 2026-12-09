@@ -59,6 +59,9 @@ class QuickEditBooking
         'obs_free_time_destino' => 'Obs. free time (destino)',
     ];
 
+    /** Obrigatórios na edição completa da exportação marítima (CreateBooking::validate): o lápis não deixa apagar. */
+    private const REQUIRED_ON_EXPORT = ['via', 'free_time_detention'];
+
     private const DATES = ['data_validade', 'chegada_desejada', 'data_entrega_agente', 'data_entrega_container_origem'];
 
     private const OPTIONS = [
@@ -119,6 +122,14 @@ class QuickEditBooking
             $old = self::isDate($field) ? self::day($booking->{$field}) : trim((string) $booking->{$field});
 
             $new !== $old && $changes[$field] = [$old, $new];
+        }
+
+        foreach ($changes as $field => [, $new]) {
+            throw_if(
+                $booking->impor_expor === 'e' && $new === '' && in_array($field, self::REQUIRED_ON_EXPORT, true),
+                DomainException::class,
+                "O campo {$fields[$field]} não pode ficar em branco.",
+            );
         }
 
         DB::transaction(function () use ($booking, $fields, $changes, $user) {

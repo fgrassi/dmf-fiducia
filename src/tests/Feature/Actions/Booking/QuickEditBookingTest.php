@@ -53,6 +53,18 @@ class QuickEditBookingTest extends TestCase
         $this->edit($air, ['invoice' => 'X']);
     }
 
+    public function test_the_export_does_not_let_the_required_fields_be_blanked_but_the_import_does(): void
+    {
+        $export = $this->booking(['impor_expor' => 'e', 'via' => 'Santos']);
+        $import = $this->booking(['via' => 'Santos']);
+
+        $this->edit($import, ['via' => '']);
+        $this->assertNull($import->fresh()->via);
+
+        $this->expectException(DomainException::class);
+        $this->edit($export, ['via' => '']);
+    }
+
     /** @param  array<string, mixed>  $attributes */
     private function booking(array $attributes = []): Embarque
     {
