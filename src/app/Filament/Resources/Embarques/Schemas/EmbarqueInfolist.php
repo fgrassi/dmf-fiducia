@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Embarques\Schemas;
 
+use App\Actions\Booking\QuickEditBooking;
 use App\Filament\Support\OperationBadge;
 use App\Models\Cidade;
 use App\Models\Container;
@@ -12,9 +13,16 @@ use App\Models\Navio;
 use App\Models\Pais;
 use Carbon\Carbon;
 use Closure;
+use DomainException;
+use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -89,12 +97,12 @@ class EmbarqueInfolist
                                 Group::make([
                                     TextEntry::make('booking')
                                         ->label('Reserva'),
-                                    TextEntry::make('invoice')
+                                    self::editable(TextEntry::make('invoice')
                                         ->label('Invoice')
-                                        ->placeholder('Não informado'),
-                                    TextEntry::make('customer_ref')
+                                        ->placeholder('Não informado')),
+                                    self::editable(TextEntry::make('customer_ref')
                                         ->label('Customer reference')
-                                        ->placeholder('Não informado'),
+                                        ->placeholder('Não informado')),
                                     TextEntry::make('house_bl')
                                         ->label('HBL')
                                         ->placeholder('Não informado'),
@@ -110,22 +118,22 @@ class EmbarqueInfolist
                                         ->extraAttributes(['class' => 'whitespace-pre-line'])
                                         ->placeholder('Não informado')
                                         ->visible(fn (Embarque $record) => $record->impor_expor !== 'e' && $record->tipo_embarque === 'm'),
-                                    TextEntry::make('ce_mercante')
+                                    self::editable(TextEntry::make('ce_mercante')
                                         ->label('CE Mercante')
                                         ->placeholder('Não informado')
-                                        ->visible(fn (Embarque $record) => $record->impor_expor !== 'e' && $record->tipo_embarque === 'm'),
-                                    self::date('data_validade', 'Validade da cotação')
-                                        ->visible(fn (Embarque $record) => $record->tipo_embarque === 'm'),
-                                    TextEntry::make('consolidado')
+                                        ->visible(fn (Embarque $record) => $record->impor_expor !== 'e' && $record->tipo_embarque === 'm')),
+                                    self::editable(self::date('data_validade', 'Validade da cotação')
+                                        ->visible(fn (Embarque $record) => $record->tipo_embarque === 'm')),
+                                    self::editable(TextEntry::make('consolidado')
                                         ->label('Consolidado')
                                         ->formatStateUsing(fn (?string $state) => ['n' => 'NÃO', 's' => 'SIM'][$state] ?? null)
                                         ->placeholder('N/D')
-                                        ->visible(fn (Embarque $record) => $record->tipo_embarque === 'm'),
-                                    TextEntry::make('tipo_frete')
+                                        ->visible(fn (Embarque $record) => $record->tipo_embarque === 'm')),
+                                    self::editable(TextEntry::make('tipo_frete')
                                         ->label('Local de pagamento do frete')
                                         ->formatStateUsing(fn (?string $state) => ['p' => 'PP', 'c' => 'CC', 'a' => 'ABROAD'][$state] ?? null)
                                         ->placeholder('N/D')
-                                        ->visible(fn (Embarque $record) => $record->tipo_embarque === 'm'),
+                                        ->visible(fn (Embarque $record) => $record->tipo_embarque === 'm')),
                                     TextEntry::make('controle_imo')
                                         ->label('Controle IMO')
                                         ->formatStateUsing(fn (?string $state) => $state === 's' ? 'OK' : null)
@@ -277,7 +285,7 @@ class EmbarqueInfolist
 
         foreach ($keys as $key => $label) {
             $entry = self::shipmentEntry(is_int($key) ? $label : $key);
-            $entries[] = is_int($key) ? $entry : $entry->label($label);
+            $entries[] = self::editable(is_int($key) ? $entry : $entry->label($label));
         }
 
         return Group::make($entries);
@@ -433,6 +441,49 @@ class EmbarqueInfolist
             ]);
     }
 
+    /**
+     * Lápis ao lado do texto (x-editable do legado): edita só aquele campo, sem abrir a edição da reserva.
+     * Aparece nos campos que o legado editava na própria tela (QuickEditBooking::fields).
+     */
+    private static function editable(TextEntry $entry): TextEntry
+    {
+        $field = $entry->getName();
+        $label = fn (Embarque $record) => QuickEditBooking::fields($record)[$field] ?? $field;
+
+        return $entry->afterLabel(Schema::make()->alignStart()->components([Action::make("editar_{$field}")
+            ->icon(Heroicon::PencilSquare)
+            ->iconButton()
+            ->size('xs')
+            ->tooltip(fn (Embarque $record) => 'Alterar '.$label($record))
+            ->modalHeading(fn (Embarque $record) => 'Alterar '.$label($record))
+            ->modalWidth('sm')
+            ->visible(fn (Embarque $record) => array_key_exists($field, QuickEditBooking::fields($record)) && QuickEditBooking::allows($record, auth()->user()))
+            ->fillForm(fn (Embarque $record) => [$field => $record->{$field}])
+            ->schema(fn (Embarque $record) => [self::editField($field, $label($record))])
+            ->action(function (array $data, Embarque $record, Action $action) {
+                try {
+                    $changed = app(QuickEditBooking::class)($record, $data, auth()->user());
+                } catch (DomainException $e) {
+                    Notification::make()->title($e->getMessage())->danger()->send();
+                    $action->halt();
+                }
+
+                $record->refresh();
+                Notification::make()->title($changed ? 'Reserva atualizada' : 'Nada foi alterado')->success()->send();
+            })]));
+    }
+
+    private static function editField(string $field, string $label): DatePicker|Select|Textarea|TextInput
+    {
+        return match (true) {
+            QuickEditBooking::isDate($field) => DatePicker::make($field)->label($label),
+            QuickEditBooking::options($field) !== null => Select::make($field)->label($label)->options(QuickEditBooking::options($field)),
+            in_array($field, ['invoice', 'customer_ref', 'embarque_obs', 'obs_free_time_destino', 'place_of_receipt', 'conta_cliente'], true) => Textarea::make($field)->label($label),
+            in_array($field, ['free_time', 'free_time_detention'], true) => TextInput::make($field)->label($label)->integer(),
+            default => TextInput::make($field)->label($label),
+        };
+    }
+
     private static function multiline(string $field, string $label): TextEntry
     {
         return TextEntry::make($field)
@@ -580,7 +631,7 @@ class EmbarqueInfolist
                 Group::make([
                     $name('Assessoria', 'assessoria_id', 'assessoria', 'assessoria_id'),
                     $name('Trading', 'trading_id', 'trading', 'trading_id'),
-                    ...($air ? [] : [self::multiline('conta_cliente', 'Conta Cliente')]),
+                    ...($air ? [] : [self::editable(self::multiline('conta_cliente', 'Conta Cliente'))]),
                     $name($air ? 'Customer Broker' : 'Despachante Cliente', 'despachante_id', 'despachante', 'despachante_id'),
                     ...($air ? [] : [self::brokerContacts()]),
                     ...($air || $import ? [$name($air ? 'DMF Broker' : 'Despachante DMF', 'despachante_dmf_id', 'despachante', 'despachante_id')] : []),
