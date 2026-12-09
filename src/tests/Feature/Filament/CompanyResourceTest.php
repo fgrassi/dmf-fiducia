@@ -76,6 +76,29 @@ class CompanyResourceTest extends TestCase
         $this->assertSame('Atualização dos dados', DB::table('historico_pessoa')->where('pessoa_id', $company->pessoa_id)->value('assunto'));
     }
 
+    public function test_new_company_with_prospect_cnpj_converts_the_prospect(): void
+    {
+        DB::table('crm_prospect')->insert([
+            ['id' => 1, 'cnpj' => '11222333000181', 'nome' => 'P', 'vendedor_id' => 1, 'requested_by' => 1, 'status' => 'active', 'reserved_until' => '2027-01-01'],
+            ['id' => 2, 'cnpj' => '99888777000166', 'nome' => 'Outro', 'vendedor_id' => 1, 'requested_by' => 1, 'status' => 'active', 'reserved_until' => null],
+        ]);
+        DB::table('cmn_client_fup')->insert(['ref_prospect' => 1, 'descr' => 'x', 'ref_user' => 1, 'created_at' => now(), 'data_ocorrencia' => now(), 'status' => 1]);
+        DB::table('crm_agenda')->insert(['ref_vendedor' => 1, 'ref_prospect' => 1, 'descricao' => 'x']);
+        DB::table('crm_atividade_comercial')->insert(['prospect_id' => 1, 'vendedor_id' => 1, 'usuario_id' => 1, 'tipo' => 'visita', 'situacao' => 'prevista']);
+
+        $company = app(SaveCompany::class)(['nome' => 'ACME', 'cnpj' => '11.222.333/0001-81', 'tipo_empresa' => [], 'armadores_permitidos' => [], 'pessoa_sede' => null], 1);
+
+        $prospect = DB::table('crm_prospect')->where('id', 1)->first();
+        $this->assertSame('converted', $prospect->status);
+        $this->assertSame($company->pessoa_id, (int) $prospect->pessoa_id);
+        $this->assertNull($prospect->reserved_until);
+        $this->assertSame($company->pessoa_id, (int) DB::table('cmn_client_fup')->value('ref_pessoa'));
+        $this->assertNull(DB::table('cmn_client_fup')->value('ref_prospect'));
+        $this->assertSame($company->pessoa_id, (int) DB::table('crm_agenda')->value('ref_pessoa'));
+        $this->assertSame($company->pessoa_id, (int) DB::table('crm_atividade_comercial')->value('pessoa_id'));
+        $this->assertSame('active', DB::table('crm_prospect')->where('id', 2)->value('status'));
+    }
+
     public function test_deletes_company_with_links(): void
     {
         $this->actingAs($this->user('empresa'));

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * pessoa/update (legado): grava a empresa, os tipos, os armadores permitidos na cotação e o escritório comercial,
  * e registra o histórico ("Cadastro realizado" / snapshot dos dados na atualização), numa transação.
+ * Empresa nova com CNPJ de um prospect do CRM converte o prospect (follow-ups, agendas e atividades passam para a empresa).
  */
 class SaveCompany
 {
@@ -89,8 +90,30 @@ class SaveCompany
                 'created_by' => $userId,
             ]);
 
+            if ($isNew) {
+                $this->convertProspect($id, (string) $company->cnpj);
+            }
+
             return $company;
         });
+    }
+
+    /** Espelha ProspectService::convertToCustomer do CRM (CrmProspectTable::convertToCustomer no legado). */
+    private function convertProspect(int $companyId, string $cnpj): void
+    {
+        $cnpj = strtoupper(preg_replace('/[\s.\-\/]/', '', $cnpj));
+        $prospectId = strlen($cnpj) === 14
+            ? DB::table('crm_prospect')->where('cnpj', $cnpj)->where('status', '<>', 'converted')->value('id')
+            : null;
+
+        if (! $prospectId) {
+            return;
+        }
+
+        DB::table('cmn_client_fup')->where('ref_prospect', $prospectId)->update(['ref_pessoa' => $companyId, 'ref_prospect' => null]);
+        DB::table('crm_agenda')->where('ref_prospect', $prospectId)->update(['ref_pessoa' => $companyId, 'ref_prospect' => null]);
+        DB::table('crm_atividade_comercial')->where('prospect_id', $prospectId)->update(['pessoa_id' => $companyId, 'prospect_id' => null]);
+        DB::table('crm_prospect')->where('id', $prospectId)->update(['status' => 'converted', 'pessoa_id' => $companyId, 'reserved_until' => null, 'updated_at' => now()]);
     }
 
     private function snapshot(Pessoa $company): string
