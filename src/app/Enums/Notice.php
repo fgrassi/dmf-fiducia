@@ -68,6 +68,10 @@ enum Notice: string
     case CargoReady = 'importacao:aviso-carga-pronta';
     case DirectBlWithoutMbl = 'exportacao:aviso-bl-direto-sem-mbl';
     case MblApprovalPending = 'importacao:relacao-aprovacao-mbl';
+    case CnpjReviews = 'cadastro:aviso-consulta-cnpj';
+    case BlockedUsers = 'cadastro:aviso-usuarios-bloqueados';
+    case NewAgents = 'agentes:relacao-cadastrados';
+    case ClientRestrictions = 'cadastro:relatorio-clientes-restricoes';
     case NoInsurance = 'importacao:aviso-embarques-sem-seguro';
     case MissingPolicy = 'exportacao:aviso-reservas-sem-apolice';
     case InsuranceWithoutValues = 'importacao:aviso-seguros-sem-valores';
@@ -164,6 +168,10 @@ enum Notice: string
             self::DeparturesHsudMaersk => ['label' => 'Exportações HSUD e Maersk com ETD em até 10 dias', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
             self::DeparturesHapag => ['label' => 'Exportações Hapag Lloyd com ETD em até 20 dias', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
             self::CargoReady => ['label' => 'Importações com previsão de carga pronta em 2 e 15 dias', ...$daily, 'to' => [self::IMPORT_TEAM], 'cc' => []],
+            self::CnpjReviews => ['label' => 'Consultas de CNPJ vencidas ou vencendo em até 15 dias', ...$daily, 'to' => [self::IT_CALLS], 'cc' => []],
+            self::BlockedUsers => ['label' => 'Usuários ativos bloqueados por tentativas de senha', ...$daily, 'to' => [self::IT_CALLS], 'cc' => []],
+            self::NewAgents => ['label' => 'Agentes cadastrados no dia', ...$daily, 'to' => ['fz@dmflog.com.br', 'diego@dmflog.com.br', self::MARCIA], 'cc' => []],
+            self::ClientRestrictions => ['label' => 'Clientes com restrição parcial ou total', ...$daily, 'to' => ['mgt@dmflog.com.br'], 'cc' => []],
             self::NoInsurance => ['label' => 'Importações com booking programado enviado na semana e seguro não contratado', ...$daily, 'to' => [self::IMPORT_TEAM], 'cc' => []],
             self::MissingPolicy => ['label' => 'Exportações com despesa de seguro e deadline de draft hoje, sem apólice cadastrada', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
             self::InsuranceWithoutValues => ['label' => 'Reservas de seguro sem valores, com a reserva marítima saindo em até 7 dias', ...$daily, 'to' => ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br'], 'cc' => []],

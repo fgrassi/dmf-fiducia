@@ -24,6 +24,7 @@ use App\Actions\Cobranca\Notices\OpenImportChargesNotice;
 use App\Actions\Cobranca\Notices\PendingTakersNotice;
 use App\Actions\Cobranca\Notices\ReleaseList;
 use App\Actions\Comissoes\OpenCommissionsNotice;
+use App\Actions\Companies\Notices\CompanyNotices;
 use App\Actions\ContainerTimes\Notices\DemurrageNotices;
 use App\Actions\ControlePa\ControlePaNotices;
 use App\Actions\Expenses\ExpenseDueNotice;
@@ -102,6 +103,10 @@ $notices = [
     ['importacao:aviso-carga-pronta', ScheduleNotices::class, 'Importações marítimas com carga pronta daqui a 2 e 15 dias (avisoCargaPronta)', 'cargoReady'],
     ['exportacao:aviso-bl-direto-sem-mbl', DocumentNotices::class, 'Exportações com BL direto e saída confirmada sem MBL salvo (avisoBlDireto)', 'directBlWithoutMbl'],
     ['importacao:relacao-aprovacao-mbl', DocumentNotices::class, 'Reservas com MBL pendente de aprovação (relacaoAprovacaoMbl)', 'mblApprovalPending'],
+    ['cadastro:aviso-consulta-cnpj', CompanyNotices::class, 'Consultas de CNPJ vencidas ou vencendo em 15 dias (avisoConsultaCnpj)', 'cnpjReviews'],
+    ['cadastro:aviso-usuarios-bloqueados', CompanyNotices::class, 'Usuários bloqueados por tentativas de senha (avisoUsuariosBloqueados)', 'blockedUsers'],
+    ['agentes:relacao-cadastrados', CompanyNotices::class, 'Agentes cadastrados no dia (enviaRelAgentesCadastrados)', 'newAgents'],
+    ['cadastro:relatorio-clientes-restricoes', CompanyNotices::class, 'Clientes com restrição parcial ou total (relatorioClientesComRestricoes)', 'clientRestrictions'],
     ['importacao:aviso-embarques-sem-seguro', InsuranceNotices::class, 'Importações sem seguro contratado após o booking programado (relacaoEmbarquesNovosSemSeguro)', 'withoutInsurance'],
     ['exportacao:aviso-reservas-sem-apolice', InsuranceNotices::class, 'Exportações com seguro lançado e sem apólice no deadline de draft (reservasSemApoliceSeguro)', 'missingPolicy'],
     ['importacao:aviso-seguros-sem-valores', InsuranceNotices::class, 'Reservas de seguro sem valores com embarque próximo (verificaReservasSeguro)', 'insuranceWithoutValues'],
