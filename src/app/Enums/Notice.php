@@ -68,6 +68,7 @@ enum Notice: string
     case CargoReady = 'importacao:aviso-carga-pronta';
     case DirectBlWithoutMbl = 'exportacao:aviso-bl-direto-sem-mbl';
     case MblApprovalPending = 'importacao:relacao-aprovacao-mbl';
+    case ImportDocuments = 'importacao:envio-documentos';
     case CnpjReviews = 'cadastro:aviso-consulta-cnpj';
     case BlockedUsers = 'cadastro:aviso-usuarios-bloqueados';
     case NewAgents = 'agentes:relacao-cadastrados';
@@ -168,6 +169,7 @@ enum Notice: string
             self::DeparturesHsudMaersk => ['label' => 'Exportações HSUD e Maersk com ETD em até 10 dias', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
             self::DeparturesHapag => ['label' => 'Exportações Hapag Lloyd com ETD em até 20 dias', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
             self::CargoReady => ['label' => 'Importações com previsão de carga pronta em 2 e 15 dias', ...$daily, 'to' => [self::IMPORT_TEAM], 'cc' => []],
+            self::ImportDocuments => ['label' => 'Documentos da importação (frete de compra, cotação e billing) à equipe, uma vez por reserva', ...$daily, 'to' => ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br'], 'cc' => []],
             self::CnpjReviews => ['label' => 'Consultas de CNPJ vencidas ou vencendo em até 15 dias', ...$daily, 'to' => [self::IT_CALLS], 'cc' => []],
             self::BlockedUsers => ['label' => 'Usuários ativos bloqueados por tentativas de senha', ...$daily, 'to' => [self::IT_CALLS], 'cc' => []],
             self::NewAgents => ['label' => 'Agentes cadastrados no dia', ...$daily, 'to' => ['fz@dmflog.com.br', 'diego@dmflog.com.br', self::MARCIA], 'cc' => []],

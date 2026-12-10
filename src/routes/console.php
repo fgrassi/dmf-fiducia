@@ -8,6 +8,7 @@ use App\Actions\Booking\ExpenseReviewNotice;
 use App\Actions\Booking\FreightInvoice\RequestAgentInvoice;
 use App\Actions\Booking\Notices\DocumentNotices;
 use App\Actions\Booking\Notices\ImoNotices;
+use App\Actions\Booking\Notices\ImportDocumentsNotice;
 use App\Actions\Booking\Notices\InsuranceNotices;
 use App\Actions\Booking\Notices\RegistrationNotices;
 use App\Actions\Booking\Notices\ReleaseNotices;
@@ -103,6 +104,7 @@ $notices = [
     ['importacao:aviso-carga-pronta', ScheduleNotices::class, 'Importações marítimas com carga pronta daqui a 2 e 15 dias (avisoCargaPronta)', 'cargoReady'],
     ['exportacao:aviso-bl-direto-sem-mbl', DocumentNotices::class, 'Exportações com BL direto e saída confirmada sem MBL salvo (avisoBlDireto)', 'directBlWithoutMbl'],
     ['importacao:relacao-aprovacao-mbl', DocumentNotices::class, 'Reservas com MBL pendente de aprovação (relacaoAprovacaoMbl)', 'mblApprovalPending'],
+    ['importacao:envio-documentos', ImportDocumentsNotice::class, 'Documentos da importação (frete de compra, cotação e billing) à equipe (enviaDocumentosImpo)', 'send'],
     ['cadastro:aviso-consulta-cnpj', CompanyNotices::class, 'Consultas de CNPJ vencidas ou vencendo em 15 dias (avisoConsultaCnpj)', 'cnpjReviews'],
     ['cadastro:aviso-usuarios-bloqueados', CompanyNotices::class, 'Usuários bloqueados por tentativas de senha (avisoUsuariosBloqueados)', 'blockedUsers'],
     ['agentes:relacao-cadastrados', CompanyNotices::class, 'Agentes cadastrados no dia (enviaRelAgentesCadastrados)', 'newAgents'],
