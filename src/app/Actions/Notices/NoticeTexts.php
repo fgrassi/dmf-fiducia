@@ -172,6 +172,16 @@ class NoticeTexts
             Notice::DeparturesHsudMaersk => ['Relação de Reservas HSUD/MAERSK ETD+10 dias', '<p>Segue abaixo a relação de reservas com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::DeparturesHapag => ['Relação de Reservas Hapag Lloyd ETD + 20 dias', '<p>Segue abaixo a relação de reservas do armador Hapag Lloyd com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::CargoReady => ['[Aviso] Previsão Carga Pronta (IMPO)', self::LOGO_BAR.'<h3>Embarques com previsão de carga pronta</h3><p>Os seguintes embarques possuem previsão de carga pronta para os próximos dias.</p>{{lista}}', ['lista' => $list]],
+            Notice::CommercialFollowUpExport => [
+                'Follow Up Comercial Exportacao - {{data}}',
+                '<p>Boa noite!</p><p>Segue abaixo histórico de contatos Comercial Exportação.</p>{{lista}}',
+                ['data' => self::tag('Dia do relatório', '03/12/2026'), 'lista' => self::tag('Tabela dos follow ups, ou o aviso de que nenhum foi registrado', '<table border="1"><tr><th>Responsável</th></tr><tr><td>Joana</td></tr></table>', true)],
+            ],
+            Notice::CommercialFollowUpImport => [
+                'Follow Up Comercial Importação - {{data}}',
+                '<p>Boa noite!</p><p>Segue abaixo histórico de contatos Comercial Importação.</p>{{lista}}',
+                ['data' => self::tag('Dia do relatório', '03/12/2026'), 'lista' => self::tag('Tabela dos follow ups, ou o aviso de que nenhum foi registrado', '<table border="1"><tr><th>Responsável</th></tr><tr><td>Joana</td></tr></table>', true)],
+            ],
             Notice::DailyExportReport => [
                 'EXPORT REPORT - {{data_hora}}',
                 '<table width="926px" border="0"><tr bgcolor="#eceef1"><td></td></tr><tr><td><font face="Arial" color="black"><h3>Relatório de Reservas EXPORT {{data}}</h3></font></td></tr><tr><td>{{lista}}</td></tr></table>',

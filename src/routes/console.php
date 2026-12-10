@@ -37,6 +37,7 @@ use App\Actions\Financeiro\ProvisioningNotice;
 use App\Actions\PaymentOrders\Generation\GeneratePaymentOrders;
 use App\Actions\PaymentOrders\Other\GenerateOtherPaymentOrders;
 use App\Actions\Reports\ClientShipmentReport;
+use App\Actions\Reports\CommercialFollowUpReport;
 use App\Actions\Reports\DailyBookingReport;
 use App\Enums\Notice;
 use App\Enums\Routine;
@@ -71,6 +72,8 @@ Schedule::command('cobranca:gerar')
 
 // rotinas do módulo cron do legado: [comando, Action, descrição, método]; o horário vem de App\Enums\Notice::time() (tela Avisos por e-mail)
 $notices = [
+    ['relatorios:follow-up-comercial-exportacao', CommercialFollowUpReport::class, 'Follow ups comerciais de exportação ainda não relatados (enviaRelatorioFupComercialExportacao)', 'export'],
+    ['relatorios:follow-up-comercial-importacao', CommercialFollowUpReport::class, 'Follow ups comerciais de importação ainda não relatados (enviaRelatorioFupComercialImportacao)', 'import'],
     ['cobranca:aviso-aberta', OpenChargeReminders::class, 'Avisa os clientes das cobranças em aberto há 7 dias ou mais (avisoCobrancaAberta)'],
     ['cobranca:aviso-aberta-impo', OpenImportChargesNotice::class, 'Avisa o financeiro das ICs de importação em aberto há 7 dias (avisoCobrancaAbertaImpo)'],
     ['cobranca:aviso-hapag', HapagPendingNotice::class, 'Avisa o financeiro das exportações Hapag pendentes de cobrança (avisoCobrancaHapag)'],

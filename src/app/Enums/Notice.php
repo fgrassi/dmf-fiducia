@@ -70,6 +70,8 @@ enum Notice: string
     case MblApprovalPending = 'importacao:relacao-aprovacao-mbl';
     case DailyExportReport = 'relatorios:reservas-exportacao';
     case DailyImportReport = 'relatorios:reservas-importacao';
+    case CommercialFollowUpExport = 'relatorios:follow-up-comercial-exportacao';
+    case CommercialFollowUpImport = 'relatorios:follow-up-comercial-importacao';
     case ClientShipmentReport = 'relatorios:envio-reservas-cliente';
     case ImportDocuments = 'importacao:envio-documentos';
     case CnpjReviews = 'cadastro:aviso-consulta-cnpj';
@@ -174,6 +176,8 @@ enum Notice: string
             self::CargoReady => ['label' => 'Importações com previsão de carga pronta em 2 e 15 dias', ...$daily, 'to' => [self::IMPORT_TEAM], 'cc' => []],
             self::DailyExportReport => ['label' => 'Relatório diário de reservas de exportação cadastradas hoje (marítimo, aéreo e cancelados)', ...$daily, 'to' => [self::EXPORT_TEAM, 'mgt@dmflog.com.br', 'it@dmflog.com.br'], 'cc' => []],
             self::DailyImportReport => ['label' => 'Relatório diário de reservas de importação cadastradas hoje (marítimo, aéreo, seguro e cancelados)', ...$daily, 'to' => [self::IMPORT_TEAM, 'mgt@dmflog.com.br', 'it@dmflog.com.br'], 'cc' => []],
+            self::CommercialFollowUpExport => ['label' => 'Follow ups comerciais de exportação ainda não relatados', 'weekdays' => self::EVERY_DAY, 'time' => '18:00', 'to' => ['fabiano@dmflog.com.br', 'fernando@dmflog.com.br', self::EXPORT_TEAM], 'cc' => []],
+            self::CommercialFollowUpImport => ['label' => 'Follow ups comerciais de importação ainda não relatados', 'weekdays' => self::EVERY_DAY, 'time' => '18:00', 'to' => ['fabiano@dmflog.com.br', 'fernando@dmflog.com.br', self::IMPORT_TEAM], 'cc' => []],
             self::ClientShipmentReport => ['label' => 'Relatório de reservas aos clientes, no dia e na hora da tela Envio de Relatórios', ...$daily, 'to' => [], 'cc' => []],
             self::ImportDocuments => ['label' => 'Documentos da importação (frete de compra, cotação e billing) à equipe, uma vez por reserva', ...$daily, 'to' => ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br'], 'cc' => []],
             self::CnpjReviews => ['label' => 'Consultas de CNPJ vencidas ou vencendo em até 15 dias', ...$daily, 'to' => [self::IT_CALLS], 'cc' => []],
