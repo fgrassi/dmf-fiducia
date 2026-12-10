@@ -39,6 +39,12 @@ class FinChargesBoletoSicredi extends Model
         return $this->belongsTo(CmnFile::class, 'ref_file', 'id');
     }
 
+    /** temEmitidoPorCobranca: a cobrança já tem boleto emitido, inclusive de parcela. */
+    public static function hasIssued(int $chargeId): bool
+    {
+        return self::issuedQuery($chargeId)->exists();
+    }
+
     /** getEmitidoPorCobranca: o último boleto emitido do valor inteiro (sem parcela), com linha digitável. */
     public static function issuedFor(int $chargeId): ?self
     {

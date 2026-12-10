@@ -5,6 +5,7 @@ namespace App\Actions\Cobranca\Nfse;
 use App\Actions\Cobranca\Recalculation\ChargeRates;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\FinCharges;
+use App\Models\FinChargesBoletoSicredi;
 use App\Models\FinChargesNfse;
 use App\Services\LegacyMath;
 use DomainException;
@@ -56,12 +57,13 @@ class IssueNfse
         return collect($groups)->contains(fn ($g) => ! isset($active[$g['operation_id']]));
     }
 
-    /** podeEmitirNfseSemBaixa: em aberto, só com armador que não recalcula ou cliente em exceção (prazo/boleto emitem na baixa). */
+    /** podeEmitirNfseSemBaixa: em aberto, só com armador que não recalcula, cliente em exceção ou boleto Sicredi já emitido (prazo emite na baixa). */
     public static function canIssueBeforeSettlement(FinCharges $charge): bool
     {
         return $charge->status !== ChargeStatus::Open
             || EmissionGroups::issuedWithInstruction($charge->embarque)
-            || self::clientInException($charge);
+            || self::clientInException($charge)
+            || FinChargesBoletoSicredi::hasIssued($charge->id);
     }
 
     /** clienteEmExcecaoPorEmbarque: FinClientsException, salvo armador que não recalcula. */
