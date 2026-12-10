@@ -36,6 +36,7 @@ use App\Actions\Financeiro\PriorityArrivalsNotice;
 use App\Actions\Financeiro\ProvisioningNotice;
 use App\Actions\PaymentOrders\Generation\GeneratePaymentOrders;
 use App\Actions\PaymentOrders\Other\GenerateOtherPaymentOrders;
+use App\Actions\Reports\ClientShipmentReport;
 use App\Enums\Notice;
 use App\Enums\Routine;
 use Illuminate\Foundation\Inspiring;
@@ -162,6 +163,18 @@ foreach ($notices as $row) {
             && now()->format('H:i') === Notice::from($command)->time()
             && Notice::from($command)->runsToday());
 }
+
+// cron/enviaReservaHtml (legado): de hora em hora, manda o relatório de reservas aos clientes cuja agenda (tela Envio de Relatórios) cai no dia da semana e na hora de agora.
+Artisan::command('relatorios:envio-reservas-cliente', function () {
+    $this->info(app(ClientShipmentReport::class)().' relatório(s) enviado(s).');
+})->purpose('Relatório de reservas aos clientes agendados para esta hora (enviaReservaHtml)');
+
+//  de hora em hora, na hora cheia, como o legado (o crontab do tracking não está no repo); confirmar com produção antes de ligar
+// desligado até o cron do tracking parar de chamar cron/enviaReservaHtml (COBRANCA_ROTINAS_AUTOMATICAS=true); o fuso do app decide a hora
+Schedule::command('relatorios:envio-reservas-cliente')
+    ->hourly()
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('services.cobranca.automatic_notices') && Notice::ClientShipmentReport->enabled());
 
 // cron/provisionamento (legado): o assunto leva o número da semana, então roda uma vez por semana (segunda por padrão; dia e hora editáveis na tela Avisos por e-mail; confirmar com o crontab de produção).
 Artisan::command('financeiro:provisionamento-semanal', function () {
