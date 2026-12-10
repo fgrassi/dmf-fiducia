@@ -37,6 +37,7 @@ use App\Actions\Financeiro\ProvisioningNotice;
 use App\Actions\PaymentOrders\Generation\GeneratePaymentOrders;
 use App\Actions\PaymentOrders\Other\GenerateOtherPaymentOrders;
 use App\Actions\Reports\ClientShipmentReport;
+use App\Actions\Reports\DailyBookingReport;
 use App\Enums\Notice;
 use App\Enums\Routine;
 use Illuminate\Foundation\Inspiring;
@@ -175,6 +176,24 @@ Schedule::command('relatorios:envio-reservas-cliente')
     ->hourly()
     ->withoutOverlapping()
     ->when(fn () => (bool) config('services.cobranca.automatic_notices') && Notice::ClientShipmentReport->enabled());
+
+// cron/enviaRelReservasExp e enviaRelReservasImp (legado): relatório das reservas cadastradas hoje, só com as ainda não relatadas no dia; depois das 19h é o final e só sai se houver reserva nova.
+Artisan::command('relatorios:reservas-exportacao', function () {
+    $this->info(app(DailyBookingReport::class)->export().' reserva(s) listada(s).');
+})->purpose('Relatório diário das reservas de exportação cadastradas hoje (enviaRelReservasExp)');
+
+Artisan::command('relatorios:reservas-importacao', function () {
+    $this->info(app(DailyBookingReport::class)->import().' reserva(s) listada(s).');
+})->purpose('Relatório diário das reservas de importação cadastradas hoje (enviaRelReservasImp)');
+
+//  de hora em hora é um chute (o crontab do tracking não está no repo); confirmar com produção antes de ligar
+// desligado até o cron do tracking parar de chamar cron/enviaRelReservasExp e cron/enviaRelReservasImp (COBRANCA_ROTINAS_AUTOMATICAS=true)
+foreach (['relatorios:reservas-exportacao', 'relatorios:reservas-importacao'] as $command) {
+    Schedule::command($command)
+        ->hourly()
+        ->withoutOverlapping()
+        ->when(fn () => (bool) config('services.cobranca.automatic_notices') && Notice::from($command)->enabled());
+}
 
 // cron/provisionamento (legado): o assunto leva o número da semana, então roda uma vez por semana (segunda por padrão; dia e hora editáveis na tela Avisos por e-mail; confirmar com o crontab de produção).
 Artisan::command('financeiro:provisionamento-semanal', function () {

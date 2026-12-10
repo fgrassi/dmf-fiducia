@@ -172,6 +172,16 @@ class NoticeTexts
             Notice::DeparturesHsudMaersk => ['Relação de Reservas HSUD/MAERSK ETD+10 dias', '<p>Segue abaixo a relação de reservas com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::DeparturesHapag => ['Relação de Reservas Hapag Lloyd ETD + 20 dias', '<p>Segue abaixo a relação de reservas do armador Hapag Lloyd com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::CargoReady => ['[Aviso] Previsão Carga Pronta (IMPO)', self::LOGO_BAR.'<h3>Embarques com previsão de carga pronta</h3><p>Os seguintes embarques possuem previsão de carga pronta para os próximos dias.</p>{{lista}}', ['lista' => $list]],
+            Notice::DailyExportReport => [
+                'EXPORT REPORT - {{data_hora}}',
+                '<table width="926px" border="0"><tr bgcolor="#eceef1"><td></td></tr><tr><td><font face="Arial" color="black"><h3>Relatório de Reservas EXPORT {{data}}</h3></font></td></tr><tr><td>{{lista}}</td></tr></table>',
+                ['data' => self::tag('Dia do relatório', '03/12/2026'), 'data_hora' => self::tag('Data e hora do envio', '03/12/2026 14:00'), 'lista' => self::tag('Seções de reservas calculadas pela rotina', '<table border="1"><tr><th>Cliente</th></tr><tr><td>Cliente Exemplo</td></tr></table>', true)],
+            ],
+            Notice::DailyImportReport => [
+                'IMPORT REPORT - {{data_hora}}',
+                '<table width="926px" border="0"><tr bgcolor="#eceef1"><td></td></tr><tr><td><font face="Arial" color="black"><h3>Relatório de Reservas IMPO {{data}}</h3></font></td></tr><tr><td>{{lista}}</td></tr></table>',
+                ['data' => self::tag('Dia do relatório', '03/12/2026'), 'data_hora' => self::tag('Data e hora do envio', '03/12/2026 14:00'), 'lista' => self::tag('Seções de reservas calculadas pela rotina', '<table border="1"><tr><th>Cliente</th></tr><tr><td>Cliente Exemplo</td></tr></table>', true)],
+            ],
             Notice::ClientShipmentReport => [
                 'DMF Logistics: Shipment Report - {{cliente}}',
                 '<table width="960px"><tr><td><h3>Shipment Report</h3></td></tr><tr><td><font face="Arial"><br/> Enclosed to this message you will find our Shipment Report.<br/> This report is related to the company <strong>{{cliente}}</strong>.<br/> <br/>Our company is proud to work with you. Thank you for choosing us.<br/> <br/><br/>Regards, <br/> DMF Logistics Team <br/> <br/></font></td></tr><tr><td>{{lista}}</td></tr></table>',
