@@ -160,6 +160,12 @@ class Embarque extends Model
         return $this->belongsTo(Despachante::class, 'despachante_dmf_id', 'despachante_id');
     }
 
+    /** A reserva marítima a que a reserva de seguro (tipo 's') está vinculada. */
+    public function linkedBooking(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reserva_vinculada_id', 'embarque_id');
+    }
+
     public function ciaAerea(): BelongsTo
     {
         return $this->belongsTo(CiaAerea::class, 'ref_cia_aerea', 'id');

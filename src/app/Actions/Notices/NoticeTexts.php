@@ -172,6 +172,9 @@ class NoticeTexts
             Notice::DeparturesHsudMaersk => ['Relação de Reservas HSUD/MAERSK ETD+10 dias', '<p>Segue abaixo a relação de reservas com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::DeparturesHapag => ['Relação de Reservas Hapag Lloyd ETD + 20 dias', '<p>Segue abaixo a relação de reservas do armador Hapag Lloyd com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::CargoReady => ['[Aviso] Previsão Carga Pronta (IMPO)', self::LOGO_BAR.'<h3>Embarques com previsão de carga pronta</h3><p>Os seguintes embarques possuem previsão de carga pronta para os próximos dias.</p>{{lista}}', ['lista' => $list]],
+            Notice::NoInsurance => ['[Aviso] Relação de Embarques sem seguro contratado', '{{lista}}', ['lista' => $list]],
+            Notice::MissingPolicy => ['[Aviso] Embarques sem Apólice de Seguro Cadastradas', '<h3>As seguintes reservas não tem Apólice de Seguro cadastradas:</h3>{{lista}}', ['lista' => $list]],
+            Notice::InsuranceWithoutValues => ['[Aviso] Seguros sem valores', '<h3>As seguintes reservas com data prevista de embarque próxima e não possuem valores</h3>{{lista}}', ['lista' => $list]],
             Notice::MercanteMissing => [
                 'DMF Logistics: Relação de Reservas sem Mercante - {{despachante}}',
                 '<p>Bom dia!</p><p>Segue abaixo a relação de reservas previstas para chegar nos próximos dias e que ainda não tem CE Mercante informado.</p><p>Favor nos informar, assim que possível, o número do CE Mercante para adicionarmos ao sistema.</p><p>Att.,</p><p>DMF Logistics</p>{{lista}}',

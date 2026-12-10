@@ -8,6 +8,7 @@ use App\Actions\Booking\ExpenseReviewNotice;
 use App\Actions\Booking\FreightInvoice\RequestAgentInvoice;
 use App\Actions\Booking\Notices\DocumentNotices;
 use App\Actions\Booking\Notices\ImoNotices;
+use App\Actions\Booking\Notices\InsuranceNotices;
 use App\Actions\Booking\Notices\RegistrationNotices;
 use App\Actions\Booking\Notices\ReleaseNotices;
 use App\Actions\Booking\Notices\ScheduleNotices;
@@ -101,6 +102,9 @@ $notices = [
     ['importacao:aviso-carga-pronta', ScheduleNotices::class, 'Importações marítimas com carga pronta daqui a 2 e 15 dias (avisoCargaPronta)', 'cargoReady'],
     ['exportacao:aviso-bl-direto-sem-mbl', DocumentNotices::class, 'Exportações com BL direto e saída confirmada sem MBL salvo (avisoBlDireto)', 'directBlWithoutMbl'],
     ['importacao:relacao-aprovacao-mbl', DocumentNotices::class, 'Reservas com MBL pendente de aprovação (relacaoAprovacaoMbl)', 'mblApprovalPending'],
+    ['importacao:aviso-embarques-sem-seguro', InsuranceNotices::class, 'Importações sem seguro contratado após o booking programado (relacaoEmbarquesNovosSemSeguro)', 'withoutInsurance'],
+    ['exportacao:aviso-reservas-sem-apolice', InsuranceNotices::class, 'Exportações com seguro lançado e sem apólice no deadline de draft (reservasSemApoliceSeguro)', 'missingPolicy'],
+    ['importacao:aviso-seguros-sem-valores', InsuranceNotices::class, 'Reservas de seguro sem valores com embarque próximo (verificaReservasSeguro)', 'insuranceWithoutValues'],
     ['importacao:aviso-ce-mercante', RegistrationNotices::class, 'Reservas sem CE Mercante, um e-mail por despachante (ceMercanteImport)', 'mercanteMissing'],
     ['importacao:aviso-validade-mercante', RegistrationNotices::class, 'Registro no Mercante dos agentes expirando em 60 dias (validadeCeMercanteAgente)', 'mercanteValidity'],
     ['importacao:aviso-eta-desejado', RegistrationNotices::class, 'Embarques com ETA previsto 4 dias ou mais após o desejado (verificaEtaDesejado)', 'desiredEtaMismatch'],
