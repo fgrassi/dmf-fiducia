@@ -30,6 +30,11 @@ class NoticeFields
         return match ($notice) {
             Notice::LclPending => [['reserva', null], ['cliente', null], ['eta', null]],
             Notice::FreeHandPending => [['reserva', 'N° Reserva'], ['cliente', 'Nome Cliente'], ['eta', null]],
+            Notice::ReleasePending => [['reserva', null], ['chegada_texto', null]],
+            Notice::UnconfirmedDepartures => [['reserva', null], ['cliente', null], ['etd', null]],
+            Notice::OriginDocsPending => [['cliente', null], ['reserva', 'Embarque'], ['agente', null], ['etd', null], ['eta', null]],
+            Notice::CarrierConfirmations => [['reserva', null], ['cliente', null], ['armador', null]],
+            Notice::StaleExportBookings, Notice::StaleImportBookings => [['reserva', 'N° Reserva'], ['cliente', 'Nome Cliente'], ['armador', null], ['etd', null], ['eta', null], ['porto_origem', 'Origem'], ['porto_destino', 'Destino'], ['ultimo_tracking', null]],
             Notice::PendingArrival => [['reserva', null], ['cliente', null], ['eta', null], ['equipamento', null], ['armador', null], ['master_bl', 'BL Master'], ['navio_final', null], ['porto_destino', 'Destino']],
             Notice::DeparturesHsudMaersk, Notice::DeparturesHapag => [['reserva', 'Booking'], ['cliente', null], ['armador', null], ['etd', null], ['porto_destino', 'Destino'], ['confirmacao', null]],
             Notice::DirectBlWithoutMbl => [['reserva', null], ['cliente', null], ['saida_efetiva', null]],
@@ -113,7 +118,7 @@ class NoticeFields
     /** Os avisos cuja lista é de itens `<li>` com os campos separados por " - ", em vez de tabela (os títulos não valem). */
     public static function isList(Notice|Alert $notice): bool
     {
-        return in_array($notice, [Notice::CargoReady, Notice::TemperatureLetterDeadline, Notice::CarrierWithoutImoFiles, Notice::HapagPending], true);
+        return in_array($notice, [Notice::CargoReady, Notice::TemperatureLetterDeadline, Notice::CarrierWithoutImoFiles, Notice::HapagPending, Notice::ReleasePending], true);
     }
 
     /**
@@ -148,7 +153,8 @@ class NoticeFields
     public static function tableAttributes(Notice|Alert $notice): string
     {
         return match ($notice) {
-            Notice::OpenImportCharges => '',
+            Notice::OpenImportCharges, Notice::CarrierConfirmations => '',
+            Notice::StaleImportBookings => 'border=1 width="100%"',
             Alert::NfseNotIssued, Alert::InvoiceControlPending => 'cellpadding="4" border="1" style="border-collapse:collapse"',
             Notice::OpenChargesReport, Notice::ReleaseList, Notice::NotesMonthlyReport => 'border=1',
             Notice::PendingTakers => 'border="1" cellpadding="6" cellspacing="0"',
@@ -185,13 +191,15 @@ class NoticeFields
             'master_bl' => $booking('Master BL', fn (Embarque $b) => $b->master_bl),
             'importador' => $booking('Importador', fn (Embarque $b) => $b->importador?->nome),
             'agente' => $booking('Agente', fn (Embarque $b) => $b->agente?->nome),
-            'armador' => $booking('Armador', fn (Embarque $b) => $b->armador?->nome),
+            'armador' => $booking('Armador', fn (Embarque $b) => $b->armador?->nome ?: $b->ciaAerea?->name),
             'navio' => $booking('Navio', fn (Embarque $b) => $b->navio?->nome),
             'navio_final' => $booking('Navio Final', fn (Embarque $b) => ($b->navioDestino ?? $b->navio)?->nome),
             'porto_origem' => $booking('Porto de origem', fn (Embarque $b) => $b->portoOrigem?->nome),
             'porto_destino' => $booking('Porto de destino', fn (Embarque $b) => $b->portoDestino?->nome),
             'etd' => $booking('ETD', fn (Embarque $b) => self::date($b->saida_prevista)),
             'eta' => $booking('ETA', fn (Embarque $b) => self::date($b->chegada_prevista)),
+            'chegada_texto' => $booking('Chegada prevista', fn (Embarque $b) => 'Chegada prevista para '.self::date($b->chegada_prevista)),
+            'ultimo_tracking' => $booking('Último Tracking', fn (Embarque $b) => self::date($b->ultimo_tracking_em)),
             'saida_efetiva' => $booking('Saída Efetiva', fn (Embarque $b) => self::date($b->saida_efetiva)),
             'chegada_efetiva' => $booking('Chegada Efetiva', fn (Embarque $b) => self::date($b->chegada_efetiva)),
             'deadline_draft' => $booking('Deadline Draft Armador', fn (Embarque $b) => filled($b->deadline_draft_armador) && ! str_starts_with($b->deadline_draft_armador, '0000') ? date('d/m/Y H:i', strtotime($b->deadline_draft_armador)) : ''),

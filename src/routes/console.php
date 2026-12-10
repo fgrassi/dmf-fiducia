@@ -8,8 +8,10 @@ use App\Actions\Booking\ExpenseReviewNotice;
 use App\Actions\Booking\FreightInvoice\RequestAgentInvoice;
 use App\Actions\Booking\Notices\DocumentNotices;
 use App\Actions\Booking\Notices\ImoNotices;
+use App\Actions\Booking\Notices\ReleaseNotices;
 use App\Actions\Booking\Notices\ScheduleNotices;
 use App\Actions\Booking\Notices\ShipmentNotices;
+use App\Actions\Booking\Notices\StaleTrackingNotices;
 use App\Actions\Booking\UnreviewedExpensesNotice;
 use App\Actions\Cobranca\Generation\GenerateAllCharges;
 use App\Actions\Cobranca\Notices\HapagPendingNotice;
@@ -110,6 +112,12 @@ $notices = [
     ['importacao:relacao-armadores-sem-imo', ImoNotices::class, 'Armadores com reservas IMO e sem documentos de carga perigosa (verificaDocumentosArmadorImo)', 'carriersWithoutFiles'],
     ['importacao:aviso-lcl', ShipmentNotices::class, 'Embarques LCL sem chegada confirmada (avisoLcl)', 'lclPending'],
     ['importacao:aviso-pendencia-free-hand', ShipmentNotices::class, 'Pendências de free hand com ETA em até 14 dias (freeHandPendencia)', 'freeHandPending'],
+    ['importacao:aviso-liberacao-embarque', ReleaseNotices::class, 'Pendências de liberação de embarque (avisoLiberacaoEmbarque)', 'releasePending'],
+    ['importacao:aviso-embarques-nao-confirmados', ReleaseNotices::class, 'Importações com ETD vencido sem confirmação (avisoEmbarquesNaoConfirmados)', 'unconfirmedDepartures'],
+    ['importacao:aviso-envio-docs-origem', ReleaseNotices::class, 'Liberação do HBL original ao exportador pendente (avisoEnvioDocsOrigem)', 'originDocsPending'],
+    ['exportacao:aviso-confirmacao-armadores', ReleaseNotices::class, 'Exportações confirmadas CMA-CGM/MSC e ZIM, ao financeiro (avisoConfirmacaoEmbarqueArmadores)', 'carrierConfirmations'],
+    ['exportacao:aviso-atualizar-reserva', StaleTrackingNotices::class, 'Exportações sem tracking há 3 dias (avisoAtualizarReservaExpo)', 'staleExports'],
+    ['importacao:aviso-atualizar-reserva', StaleTrackingNotices::class, 'Importações marítimas sem tracking há 7 dias (avisoAtualizarReservaImpo)', 'staleImports'],
     ['demurrage:aviso-sem-devolucao', DemurrageNotices::class, 'Containers sem data de devolução com chegada há mais de 20 dias, ao financeiro e ao tracking (avisoDemurrage)', 'overdue'],
     ['demurrage:aviso-vendedores', DemurrageNotices::class, 'Containers sem devolução dos clientes de cada vendedor, a cada 5 dias (avisoDemurrageVendedores)', 'overdueBySeller'],
     ['demurrage:aviso-free-time-metade', DemurrageNotices::class, 'Embarques com 50% ou mais do free time utilizado (avisoFreeTimeProximo)', 'freeTimeHalfUsed'],

@@ -56,6 +56,12 @@ enum Notice: string
     case CarriersWithoutImoFiles = 'importacao:relacao-armadores-sem-imo';
     case LclPending = 'importacao:aviso-lcl';
     case FreeHandPending = 'importacao:aviso-pendencia-free-hand';
+    case ReleasePending = 'importacao:aviso-liberacao-embarque';
+    case UnconfirmedDepartures = 'importacao:aviso-embarques-nao-confirmados';
+    case OriginDocsPending = 'importacao:aviso-envio-docs-origem';
+    case CarrierConfirmations = 'exportacao:aviso-confirmacao-armadores';
+    case StaleExportBookings = 'exportacao:aviso-atualizar-reserva';
+    case StaleImportBookings = 'importacao:aviso-atualizar-reserva';
     case PendingArrival = 'importacao:aviso-eta';
     case DeparturesHsudMaersk = 'exportacao:aviso-etd-hsud-maersk';
     case DeparturesHapag = 'exportacao:aviso-etd-hapag';
@@ -140,6 +146,12 @@ enum Notice: string
             self::CarriersWithoutImoFiles => ['label' => 'Armadores com reservas IMO e sem documentos de carga perigosa', ...$daily, 'to' => ['docimportacao@dmflog.com.br'], 'cc' => []],
             self::LclPending => ['label' => 'Embarques LCL sem chegada confirmada', ...$daily, 'to' => [self::TRACKING, 'diego@dmflog.com.br'], 'cc' => []],
             self::FreeHandPending => ['label' => 'Pendências de free hand com ETA em até 14 dias', ...$daily, 'to' => ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp5@dmflog.com.br'], 'cc' => []],
+            self::ReleasePending => ['label' => 'Pendências de liberação de embarque, chegada em até 14 dias', ...$daily, 'to' => [self::IMPORT_TEAM], 'cc' => []],
+            self::UnconfirmedDepartures => ['label' => 'Importações marítimas com ETD vencido e sem confirmação de saída', ...$daily, 'to' => [self::IMPORT_TEAM, 'docimportacao@dmflog.com.br'], 'cc' => []],
+            self::OriginDocsPending => ['label' => 'Liberação do HBL original ao exportador pendente, chegada em até 14 dias', ...$daily, 'to' => [self::IMPORT_TEAM], 'cc' => []],
+            self::CarrierConfirmations => ['label' => 'Exportações CMA-CGM/MSC (saída há 10 dias) e ZIM (saída há 4 dias), ao financeiro', ...$daily, 'to' => [self::FINANCE], 'cc' => []],
+            self::StaleExportBookings => ['label' => 'Exportações em andamento há 3 dias ou mais sem atualização de rastreamento', ...$daily, 'to' => [self::EXPORT_TEAM, self::TRACKING_IMPORT, 'diego@dmflog.com.br', 'docimp3@dmflog.com.br'], 'cc' => []],
+            self::StaleImportBookings => ['label' => 'Importações marítimas em andamento há 7 dias ou mais sem atualização de rastreamento', ...$daily, 'to' => ['diego@dmflog.com.br', self::TRACKING_IMPORT, 'docimp3@dmflog.com.br'], 'cc' => []],
             self::PendingArrival => ['label' => 'Importações marítimas sem chegada confirmada, ETA em até 3 dias', ...$daily, 'to' => ['diego@dmflog.com.br', self::TRACKING], 'cc' => []],
             self::DeparturesHsudMaersk => ['label' => 'Exportações HSUD e Maersk com ETD em até 10 dias', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
             self::DeparturesHapag => ['label' => 'Exportações Hapag Lloyd com ETD em até 20 dias', ...$daily, 'to' => [self::EXPORT_TEAM], 'cc' => []],
