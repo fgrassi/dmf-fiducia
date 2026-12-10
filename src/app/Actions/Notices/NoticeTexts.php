@@ -172,6 +172,19 @@ class NoticeTexts
             Notice::DeparturesHsudMaersk => ['Relação de Reservas HSUD/MAERSK ETD+10 dias', '<p>Segue abaixo a relação de reservas com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::DeparturesHapag => ['Relação de Reservas Hapag Lloyd ETD + 20 dias', '<p>Segue abaixo a relação de reservas do armador Hapag Lloyd com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::CargoReady => ['[Aviso] Previsão Carga Pronta (IMPO)', self::LOGO_BAR.'<h3>Embarques com previsão de carga pronta</h3><p>Os seguintes embarques possuem previsão de carga pronta para os próximos dias.</p>{{lista}}', ['lista' => $list]],
+            Notice::MercanteMissing => [
+                'DMF Logistics: Relação de Reservas sem Mercante - {{despachante}}',
+                '<p>Bom dia!</p><p>Segue abaixo a relação de reservas previstas para chegar nos próximos dias e que ainda não tem CE Mercante informado.</p><p>Favor nos informar, assim que possível, o número do CE Mercante para adicionarmos ao sistema.</p><p>Att.,</p><p>DMF Logistics</p>{{lista}}',
+                ['despachante' => self::tag('Nome do despachante (ou "Despachante não definido")', 'Despachante Exemplo'), 'lista' => $list],
+            ],
+            Notice::MercanteValidity => ['[Aviso] Validade de registro expirando - MERCANTE', '{{lista}}', ['lista' => $list]],
+            Notice::DesiredEtaMismatch => ['Relação de Embarques com ETA Desejado discrepante (3 dias+)', '{{lista}}', ['lista' => $list]],
+            Notice::BrokerWithoutContact => ['Despachante sem Dados de Contato', '<h3>Despachantes sem Dados de Contato</h3><p>Os Despachantes abaixo estão sem dados de contato</p>{{lista}}', ['lista' => $list]],
+            Notice::MblApprovalPending => [
+                'Relação de MBL pendentes de aprovação',
+                '<img src="{{logo}}"/><p>Segue abaixo relação de reservas que possuem MBL pendentes de aprovação.</p>{{lista}}<hr/>',
+                ['lista' => $list],
+            ],
             Notice::DirectBlWithoutMbl => ['[Aviso] Embarques com BL Direto sem MBL Salvo', '<h3>Os seguintes embarques tem BL Direto e ainda não tem MBL salvo:</h3>{{lista}}', ['lista' => $list]],
             Notice::OriginalBlReminder => [
                 '[Lembrete] BL Original: {{reserva}}/{{invoice}}{{assunto_importador}}',
@@ -211,6 +224,9 @@ class NoticeTexts
 
     /** Faixa vermelha com o logo no topo do e-mail, como os avisos do legado (EmailImages 'logo-dmf'). */
     public const LOGO_BAR = '<table width="960" border="0"><tr bgcolor="#7e0001"><td><img src="{{logo}}"/></td></tr></table>';
+
+    /** Faixa vermelha com o telefone no fim do e-mail, como os avisos do legado. */
+    public const FOOTER_BAR = '<table width="960" border="0"><tr bgcolor="#7e0001"><td><center><font face="Arial" color="white">DMF Logistics do Brasil - www.dmflog.com.br - +55 51 3717-8200 </font></center></td></tr></table>';
 
     /** @return array<string, array{label: string, sample: string, html: bool}> a variável {{logo}}, quando o corpo usa */
     private static function logoTag(string $body): array

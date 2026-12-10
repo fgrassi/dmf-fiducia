@@ -37,6 +37,11 @@ class NoticeFields
             Notice::StaleExportBookings, Notice::StaleImportBookings => [['reserva', 'N° Reserva'], ['cliente', 'Nome Cliente'], ['armador', null], ['etd', null], ['eta', null], ['porto_origem', 'Origem'], ['porto_destino', 'Destino'], ['ultimo_tracking', null]],
             Notice::PendingArrival => [['reserva', null], ['cliente', null], ['eta', null], ['equipamento', null], ['armador', null], ['master_bl', 'BL Master'], ['navio_final', null], ['porto_destino', 'Destino']],
             Notice::DeparturesHsudMaersk, Notice::DeparturesHapag => [['reserva', 'Booking'], ['cliente', null], ['armador', null], ['etd', null], ['porto_destino', 'Destino'], ['confirmacao', null]],
+            Notice::MblApprovalPending => [['reserva', null], ['cliente', null]],
+            Notice::MercanteMissing => [['pod', null], ['reserva', null], ['eta', null], ['ultimo_tracking', null]],
+            Notice::MercanteValidity => [['agente', null], ['validade', null]],
+            Notice::DesiredEtaMismatch => [['cliente', null], ['reserva', null], ['invoice', null], ['armador', null], ['etd', null], ['eta', null], ['eta_desejado', null]],
+            Notice::BrokerWithoutContact => [['nome', null]],
             Notice::DirectBlWithoutMbl => [['reserva', null], ['cliente', null], ['saida_efetiva', null]],
             Notice::DraftReadiness => [['reserva', null], ['cliente', null], ['armador', null], ['deadline_draft', 'Deadline Draft Armador'], ['etd', null], ['eta', null]],
             Notice::DemurrageOverdue, Notice::DemurrageSellers, Notice::FreehandOverdue, Notice::FreehandSellers => [['container', null], ['reserva', null], ['cliente', null], ['chegada_efetiva', null], ['free_time', null], ['dias_demurrage', 'Demurrage']],
@@ -85,6 +90,10 @@ class NoticeFields
             Alert::InvoiceControlPending => ['armador' => 'Armador', 'reserva' => 'Reserva', 'cliente' => 'Cliente', 'mbl' => 'MBL', 'created_at' => 'Criado em', 'etd' => 'ETD', 'eta' => 'ETA', 'liberado_at' => 'Liberado em', 'situacao' => 'Situação'],
             Alert::ExpensesNotImported => ['despesa' => 'Despesa', 'matriz' => 'Matriz', 'moeda_br' => 'Moeda B/R', 'br' => 'B/R', 'moeda_sr' => 'Moeda S/R', 'sr' => 'S/R', 'equipamento' => 'Equipamento', 'billing' => 'Billing'],
             Notice::HapagPending => ['reserva' => 'Reserva', 'cliente' => 'Cliente'],
+            Notice::MercanteMissing => ['pod' => 'POD', 'reserva' => 'Reserva', 'eta' => 'ETA', 'ultimo_tracking' => 'Último Tracking'],
+            Notice::MercanteValidity => ['agente' => 'Agente', 'validade' => 'Data de Validade do Mercante'],
+            Notice::DesiredEtaMismatch => ['cliente' => 'Cliente', 'reserva' => 'Booking', 'invoice' => 'Referência', 'armador' => 'Armador', 'etd' => 'ETD', 'eta' => 'ETA', 'eta_desejado' => 'ETA Desejado'],
+            Notice::BrokerWithoutContact => ['nome' => 'Despachante'],
             Notice::PendingTakers => ['nome' => 'Nome', 'cnpj' => 'CNPJ', 'pendencias' => 'Pendências'],
             Notice::ExpenseDue => ['fornecedor' => 'Fornecedor', 'categoria' => 'Categoria', 'descricao' => 'Descrição', 'dia_vencimento' => 'Dia de Vencimento', 'data_vencimento' => 'Data do Vencimento'],
             Notice::DemurrageList => ['cliente' => 'Cliente', 'reserva' => 'Booking', 'invoice' => 'Invoice', 'house_bl' => 'House BL', 'equipamentos' => 'Detalhes do Equipamento'],
@@ -111,6 +120,7 @@ class NoticeFields
     {
         return match ($notice) {
             Notice::OpenCommissions => ['valor'],
+            Notice::MercanteValidity => ['validade'],
             default => [],
         };
     }
@@ -118,7 +128,7 @@ class NoticeFields
     /** Os avisos cuja lista é de itens `<li>` com os campos separados por " - ", em vez de tabela (os títulos não valem). */
     public static function isList(Notice|Alert $notice): bool
     {
-        return in_array($notice, [Notice::CargoReady, Notice::TemperatureLetterDeadline, Notice::CarrierWithoutImoFiles, Notice::HapagPending, Notice::ReleasePending], true);
+        return in_array($notice, [Notice::CargoReady, Notice::TemperatureLetterDeadline, Notice::CarrierWithoutImoFiles, Notice::HapagPending, Notice::ReleasePending, Notice::BrokerWithoutContact], true);
     }
 
     /**
@@ -130,6 +140,7 @@ class NoticeFields
     {
         return match ($notice) {
             Notice::ExpenseDue => ['dia_vencimento', 'data_vencimento'],
+            Notice::DesiredEtaMismatch => ['etd', 'eta', 'eta_desejado'],
             default => [],
         };
     }

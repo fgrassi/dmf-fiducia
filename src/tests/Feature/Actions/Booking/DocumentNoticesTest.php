@@ -44,6 +44,34 @@ class DocumentNoticesTest extends TestCase
         }
     }
 
+    public function test_mbl_approval_notice_lists_import_bookings_with_an_unapproved_mbl_not_added_by_the_instruction(): void
+    {
+        $this->booking(1, 'NEWER', ['impor_expor' => 'i'], departed: false);
+        $this->booking(2, 'OLDER', ['impor_expor' => 'i'], departed: false);
+        $this->booking(3, 'APPROVED', ['impor_expor' => 'i'], departed: false);
+        $this->booking(4, 'INSTRUCTION', ['impor_expor' => 'i'], departed: false);
+        $this->booking(5, 'OTHER-FILE-TYPE', ['impor_expor' => 'i'], departed: false);
+        $this->booking(6, 'EXPORT', departed: false);
+        $this->booking(7, 'TODAY', ['impor_expor' => 'i'], departed: false);
+        $this->mbl(1, 1, '2026-11-05');
+        $this->mbl(1, 2, '2026-11-06');
+        $this->mbl(2, 3, '2026-10-01');
+        $this->mbl(3, 4, '2026-10-02', status: 's');
+        $this->mbl(4, 5, '2026-10-03', instruction: '1');
+        $this->mbl(5, 6, '2026-10-04', type: 4);
+        $this->mbl(6, 7, '2026-10-05');
+        $this->mbl(7, 8, '2026-11-09 08:00:00');
+
+        $this->assertSame(2, app(DocumentNotices::class)->mblApprovalPending());
+        $this->assertSame(['Relação de MBL pendentes de aprovação'], $this->sentSubjects()->all());
+        $this->assertSame(['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br'], $this->sentRecipients());
+        $this->assertStringContainsString('/images/email/head_pront.png', $this->sentHtml());
+        $this->assertStringContainsString('<td>OLDER</td><td>Cliente &lt;A&gt;</td></tr><tr><td>NEWER</td>', $this->sentHtml());
+        foreach (['APPROVED', 'INSTRUCTION', 'OTHER-FILE-TYPE', 'EXPORT', 'TODAY'] as $excluded) {
+            $this->assertStringNotContainsString(">{$excluded}<", $this->sentHtml());
+        }
+    }
+
     public function test_original_bl_reminder_goes_to_the_tracking_contacts_of_imports_arriving_in_fifteen_days(): void
     {
         DB::table('pessoa')->insert(['pessoa_id' => 2, 'nome' => 'Importador']);
@@ -135,6 +163,12 @@ class DocumentNoticesTest extends TestCase
     }
 
     /** @param  array<string, mixed>  $attributes */
+    private function mbl(int $bookingId, int $fileId, string $createdAt, string $status = 'n', ?string $instruction = null, int $type = 3): void
+    {
+        DB::table('cmn_files')->insert(['id' => $fileId, 'created_at' => $createdAt, 'status' => $status]);
+        DB::table('emb_embarque_files')->insert(['ref_embarque' => $bookingId, 'ref_file' => $fileId, 'ref_file_type' => $type, 'ctr_instr' => $instruction]);
+    }
+
     private function booking(int $id, string $booking, array $attributes = [], bool $departed = true): void
     {
         DB::table('embarque')->insert([...[

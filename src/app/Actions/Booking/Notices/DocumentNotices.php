@@ -3,6 +3,7 @@
 namespace App\Actions\Booking\Notices;
 
 use App\Actions\Booking\Bls\ReeferTemperature;
+use App\Actions\Booking\ShipmentDocuments\MblNotice;
 use App\Actions\Booking\Tracking\TrackingRecipients;
 use App\Actions\Notices\BookingTags;
 use App\Actions\Notices\NoticeFields;
@@ -12,6 +13,7 @@ use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
 use App\Models\Container;
 use App\Models\Embarque;
+use App\Models\EmbEmbarqueFile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +57,32 @@ class DocumentNotices
             ->get();
 
         return $this->list(Notice::DirectBlWithoutMbl, $bookings);
+    }
+
+    /** @return int reservas listadas */
+    public function mblApprovalPending(): int
+    {
+        if (! Notice::MblApprovalPending->enabled()) {
+            return 0;
+        }
+
+        $bookings = EmbEmbarqueFile::query()
+            ->select('emb_embarque_files.*')
+            ->join('cmn_files', 'cmn_files.id', '=', 'emb_embarque_files.ref_file')
+            ->where('emb_embarque_files.ref_file_type', self::MASTER_BL_FILE)
+            ->where('cmn_files.status', 'n')
+            ->where('cmn_files.created_at', '<=', today()->toDateString())
+            ->where(fn (Builder $query) => $query->where('emb_embarque_files.ctr_instr', '<>', '1')->orWhereNull('emb_embarque_files.ctr_instr'))
+            ->whereHas('embarque', fn (Builder $query) => $query->where('impor_expor', 'i'))
+            ->with('embarque.cliente')
+            ->orderBy('cmn_files.created_at')
+            ->orderBy('emb_embarque_files.id')
+            ->get()
+            ->pluck('embarque')
+            ->unique('embarque_id')
+            ->values();
+
+        return $this->list(Notice::MblApprovalPending, $bookings, ['logo' => MblNotice::logo()]);
     }
 
     /** @return int lembretes enviados */
@@ -209,15 +237,16 @@ class DocumentNotices
 
     /**
      * @param  Collection<int, Embarque>  $bookings
+     * @param  array<string, string>  $values
      * @return int linhas listadas
      */
-    private function list(Notice $notice, Collection $bookings): int
+    private function list(Notice $notice, Collection $bookings, array $values = []): int
     {
         if ($bookings->isEmpty()) {
             return 0;
         }
 
-        [$subject, $html] = app(RenderNoticeEmail::class)($notice, ['lista' => NoticeTable::forNotice($notice, $bookings)]);
+        [$subject, $html] = app(RenderNoticeEmail::class)($notice, ['lista' => NoticeTable::forNotice($notice, $bookings), ...$values]);
         app(SendNoticeMail::class)($subject, $html, $notice->recipients());
 
         return $bookings->count();

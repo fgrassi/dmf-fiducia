@@ -154,6 +154,12 @@ class Embarque extends Model
         return $this->belongsTo(Escritorio::class, 'escritorio_id', 'escritorio_id');
     }
 
+    /** Despachante da DMF na importação (despachante_dmf_id), que recebe a relação de reservas sem CE Mercante. */
+    public function despachanteDmf(): BelongsTo
+    {
+        return $this->belongsTo(Despachante::class, 'despachante_dmf_id', 'despachante_id');
+    }
+
     public function ciaAerea(): BelongsTo
     {
         return $this->belongsTo(CiaAerea::class, 'ref_cia_aerea', 'id');

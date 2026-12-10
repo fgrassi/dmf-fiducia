@@ -8,6 +8,7 @@ use App\Actions\Booking\ExpenseReviewNotice;
 use App\Actions\Booking\FreightInvoice\RequestAgentInvoice;
 use App\Actions\Booking\Notices\DocumentNotices;
 use App\Actions\Booking\Notices\ImoNotices;
+use App\Actions\Booking\Notices\RegistrationNotices;
 use App\Actions\Booking\Notices\ReleaseNotices;
 use App\Actions\Booking\Notices\ScheduleNotices;
 use App\Actions\Booking\Notices\ShipmentNotices;
@@ -99,6 +100,11 @@ $notices = [
     ['exportacao:aviso-etd-hapag', ScheduleNotices::class, 'Exportações Hapag Lloyd com ETD em até 20 dias (avisoEtdHapag)', 'departuresHapag'],
     ['importacao:aviso-carga-pronta', ScheduleNotices::class, 'Importações marítimas com carga pronta daqui a 2 e 15 dias (avisoCargaPronta)', 'cargoReady'],
     ['exportacao:aviso-bl-direto-sem-mbl', DocumentNotices::class, 'Exportações com BL direto e saída confirmada sem MBL salvo (avisoBlDireto)', 'directBlWithoutMbl'],
+    ['importacao:relacao-aprovacao-mbl', DocumentNotices::class, 'Reservas com MBL pendente de aprovação (relacaoAprovacaoMbl)', 'mblApprovalPending'],
+    ['importacao:aviso-ce-mercante', RegistrationNotices::class, 'Reservas sem CE Mercante, um e-mail por despachante (ceMercanteImport)', 'mercanteMissing'],
+    ['importacao:aviso-validade-mercante', RegistrationNotices::class, 'Registro no Mercante dos agentes expirando em 60 dias (validadeCeMercanteAgente)', 'mercanteValidity'],
+    ['importacao:aviso-eta-desejado', RegistrationNotices::class, 'Embarques com ETA previsto 4 dias ou mais após o desejado (verificaEtaDesejado)', 'desiredEtaMismatch'],
+    ['importacao:aviso-despachante-sem-contato', RegistrationNotices::class, 'Despachantes sem dados de contato nas reservas de hoje (verificaDmfBroker)', 'brokerWithoutContact'],
     ['importacao:lembrete-bl-original', DocumentNotices::class, 'Lembra o cliente do BL original das importações que chegam em 15 dias (avisoBlOriginal)', 'originalBlReminder'],
     ['exportacao:aviso-deadline-draft', DocumentNotices::class, 'Reservas com deadline de draft do armador em até 5 dias (avisoDraftArmador)', 'draftDeadline'],
     ['exportacao:aviso-prontidao-draft', DocumentNotices::class, 'Prontidão de draft vencendo hoje sem HBL (avisoDeadlineDraftArmador)', 'draftReadiness'],
