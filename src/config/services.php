@@ -33,6 +33,15 @@ return [
         'url' => rtrim((string) env('TRACKING_URL'), '/'),
     ],
 
+    // Portal Integrador DMF (DCSA Track & Trace): consulta de eventos do armador e callback (webhook) assinado com o segredo.
+    'integrator' => [
+        'url' => env('INTEGRATOR_API_URL'),
+        'client_id' => env('INTEGRATOR_CLIENT_ID'),
+        'client_secret' => env('INTEGRATOR_CLIENT_SECRET'),
+        'webhook_url' => env('INTEGRATOR_WEBHOOK_URL'),
+        'webhook_secret' => env('INTEGRATOR_WEBHOOK_SECRET'),
+    ],
+
     // API de NFS-e: por padrão a do config_nfse (banco). Em dev/homologação, apontar aqui para não emitir em produção.
     'nfse' => [
         'url' => env('NFSE_API_URL'),

@@ -2,6 +2,7 @@
 
 namespace App\Actions\TrackingControl;
 
+use App\Actions\Portal\PortalEvents;
 use App\Models\Embarque;
 use Illuminate\Support\Facades\DB;
 
@@ -10,10 +11,12 @@ use Illuminate\Support\Facades\DB;
  * de embarque, cada uma com a data do último tracking lançado.
  * IMPO: abertas, ou chegadas/encerradas ainda sem confirmação de chegada (as prioritárias primeiro).
  * EXPO: sem chegada efetiva, cadastradas desde 2020 (reservas antigas não têm chegada efetiva).
- * Diferença do legado: o Portal Integrador (mensagens não lidas do armador) fica fora até esse módulo ser portado.
+ * Cada linha traz o estado do Portal Integrador: armador habilitado, reserva já consultada e eventos do armador não lidos.
  */
 class TrackingControlReport
 {
+    public function __construct(private PortalEvents $portal) {}
+
     private const EXPORT_SINCE = '2020-01-01';
 
     /** Respostas automáticas de cobrança/CE que não contam como tracking (Embarque::getUltimoTrackingExpo). */
@@ -43,7 +46,7 @@ class TrackingControlReport
             ->when($operation === 'e', fn ($q) => $q
                 ->whereNull('e.chegada_efetiva')
                 ->where('e.dteCadastro', '>=', self::EXPORT_SINCE))
-            ->get(['e.embarque_id', 'e.booking', 'e.master_bl', 'e.chegada_prevista', 'e.free_time', 'e.finalizado', 'e.flag_prioritario', 'p.nome as client', 'a.nome as carrier', 'pd.nome as port', 'pa.nome as country', 'n.nome as ship', 'nd.nome as destination_ship']);
+            ->get(['e.embarque_id', 'e.booking', 'e.master_bl', 'e.chegada_prevista', 'e.free_time', 'e.integracao_portal_enviado', 'a.integracao_portal', 'e.finalizado', 'e.flag_prioritario', 'p.nome as client', 'a.nome as carrier', 'pd.nome as port', 'pa.nome as country', 'n.nome as ship', 'nd.nome as destination_ship']);
 
         $ids = $bookings->pluck('embarque_id');
         $blRows = DB::table('bl')->whereIn('embarque_id', $ids)->get(['bl_id', 'embarque_id', 'mbl_number'])->groupBy('embarque_id');
@@ -57,6 +60,8 @@ class TrackingControlReport
             })
             ->groupBy('embarque_id')
             ->pluck(DB::raw('max(data_reg)'), 'embarque_id');
+
+        $unread = $this->portal->unreadCounts($ids->all());
 
         return $bookings->map(fn ($e) => [
             'id' => $e->embarque_id,
@@ -77,6 +82,7 @@ class TrackingControlReport
             'free_time' => $e->free_time,
             'status' => Embarque::STATUSES[$e->finalizado] ?? null,
             'last_tracking' => $lastTracking[$e->embarque_id] ?? null,
+            'portal' => ['enabled' => (int) $e->integracao_portal === 1, 'sent' => (int) $e->integracao_portal_enviado === 1, 'unread' => $unread[$e->embarque_id] ?? 0],
         ])->all();
     }
 }

@@ -4,9 +4,12 @@ namespace App\Filament\Support;
 
 use App\Actions\TrackingControl\TrackingControlReport;
 use App\Filament\Resources\Embarques\EmbarqueResource;
+use App\Filament\Resources\Embarques\RelationManagers\TrackingRelationManager;
 use Filament\Pages\Page;
+use Filament\Resources\RelationManagers\RelationGroup;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -85,10 +88,44 @@ abstract class TrackingControlPage extends Page implements HasTable
                     ->label('Navios')
                     ->wrap(),
                 static::extraColumn(),
+                TextColumn::make('portal')
+                    ->label('Portal Integrador')
+                    ->state(fn (array $record) => match (true) {
+                        ! $record['portal']['enabled'] => 'Sem integração',
+                        $record['portal']['unread'] > 0 => $record['portal']['unread'].' não lida(s)',
+                        $record['portal']['sent'] => 'Sem novidades',
+                        default => 'Consulta não enviada',
+                    })
+                    ->badge()
+                    ->color(fn (array $record) => match (true) {
+                        ! $record['portal']['enabled'] => 'gray',
+                        $record['portal']['unread'] > 0 => 'danger',
+                        $record['portal']['sent'] => 'success',
+                        default => 'warning',
+                    })
+                    ->icon(fn (array $record) => $record['portal']['enabled'] ? Heroicon::OutlinedChatBubbleLeftRight : Heroicon::OutlinedNoSymbol)
+                    ->tooltip(fn (array $record) => $record['portal']['enabled'] ? 'Abrir o rastreamento da reserva (botão Portal Integrador)' : 'Armador sem integração com o Portal Integrador')
+                    ->url(fn (array $record) => $record['portal']['enabled'] ? static::trackingTabUrl($record['id']) : null, shouldOpenInNewTab: true),
                 TextColumn::make('last_tracking')
                     ->label('Último Tracking')
                     ->sortable()
                     ->date('d/m/Y'),
             ]);
+    }
+
+    /** A aba Rastreamento da reserva, onde fica o botão do Portal Integrador. */
+    protected static function trackingTabUrl(int $bookingId): string
+    {
+        foreach (EmbarqueResource::getRelations() as $key => $relation) {
+            if ($relation === TrackingRelationManager::class) {
+                return EmbarqueResource::getUrl('view', ['record' => $bookingId, 'relation' => $key]);
+            }
+
+            if ($relation instanceof RelationGroup && ($inner = collect($relation->getManagers())->search(TrackingRelationManager::class)) !== false) {
+                return EmbarqueResource::getUrl('view', ['record' => $bookingId, 'relation' => "{$key}.{$inner}"]);
+            }
+        }
+
+        return EmbarqueResource::getUrl('view', ['record' => $bookingId]);
     }
 }

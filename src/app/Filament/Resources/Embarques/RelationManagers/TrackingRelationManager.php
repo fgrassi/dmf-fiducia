@@ -8,10 +8,16 @@ use App\Actions\Booking\Tracking\RemoveAgentContact;
 use App\Actions\Booking\Tracking\SaveTracking;
 use App\Actions\Booking\Tracking\TrackingRecipients;
 use App\Actions\Booking\Tracking\TrackingText;
+use App\Actions\Portal\ConsultPortal;
+use App\Actions\Portal\PortalEvents;
+use App\Actions\Portal\PortalReferences;
+use App\Actions\Portal\PortalTimeline;
 use App\Filament\Support\ReportFields;
 use App\Models\Embarque;
 use App\Models\FraseTransborda;
+use App\Models\IntegracaoPortalEvento;
 use App\Models\Transborda;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -19,10 +25,13 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,13 +41,21 @@ use Illuminate\Support\HtmlString;
 /**
  * Rastreamento da reserva (booking/listRastreamento do legado): as mensagens de tracking, com a frase pronta, o ETA e o
  * navio de destino; cada mensagem salva ou duplicada sai por e-mail aos contatos da reserva. Fica de fora o "Enviar histórico", o
- * cadastro de contatos extras da reserva e o Portal Integrador.
+ * cadastro de contatos extras da reserva. O Portal Integrador (eventos do armador) abre num modal, com a linha do tempo, a consulta e a cópia dos eventos para uma nova mensagem.
  */
 class TrackingRelationManager extends RelationManager
 {
     protected static string $relationship = 'trackings';
 
     protected static ?string $title = 'Rastreamento';
+
+    public bool $portalOnlyUnread = true;
+
+    /** @var list<string> eventos marcados no modal do Portal Integrador */
+    public array $portalSelected = [];
+
+    /** Texto dos eventos copiados, entregue ao formulário de nova mensagem. */
+    public ?string $portalCopy = null;
 
     public function isReadOnly(): bool
     {
@@ -103,9 +120,16 @@ class TrackingRelationManager extends RelationManager
                     ->label('Usuário'),
             ])
             ->headerActions([
+                $this->portalAction(),
                 $this->removeAgentContactAction(),
                 CreateAction::make()
                     ->label('Adicionar mensagem')
+                    ->fillForm(function (): array {
+                        $copied = $this->portalCopy;
+                        $this->portalCopy = null;
+
+                        return $copied ? ['descr' => $copied] : [];
+                    })
                     ->using(fn (array $data) => $this->save($data)),
             ])
             ->recordActions([
@@ -133,6 +157,96 @@ class TrackingRelationManager extends RelationManager
             ->where('tipo', 'Agente')
             ->mapWithKeys(fn (array $c) => [$c['agente_contato_id'] => "{$c['nome']} ({$c['email']})"])
             ->all();
+    }
+
+    private function portalAction(): Action
+    {
+        return Action::make('portal')
+            ->label('Portal Integrador')
+            ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+            ->color('gray')
+            ->badge(fn () => $this->portalUnread() ?: null)
+            ->badgeColor('danger')
+            ->visible(fn () => app(PortalReferences::class)->enabled($this->getOwnerRecord()))
+            ->modalHeading(fn () => 'Eventos do Portal Integrador — '.$this->getOwnerRecord()->booking)
+            ->modalWidth(Width::FiveExtraLarge)
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Fechar')
+            ->modalContent(function () {
+                $booking = $this->getOwnerRecord()->load(['portoOrigem', 'portoDestino']);
+
+                return view('filament.embarques.portal-events', [
+                    'booking' => $booking,
+                    'sent' => (bool) Embarque::whereKey($booking->getKey())->value('integracao_portal_enviado'),
+                    'onlyUnread' => $this->portalOnlyUnread,
+                    'timeline' => app(PortalTimeline::class)->build(app(PortalEvents::class)->forBooking($booking->getKey()), $booking),
+                ]);
+            })
+            ->extraModalFooterActions([
+                Action::make('portalConsultar')
+                    ->label(fn () => Embarque::whereKey($this->getOwnerRecord()->getKey())->value('integracao_portal_enviado') ? 'Consultar portal' : 'Integrar no portal')
+                    ->icon(Heroicon::OutlinedArrowPath)
+                    ->action(function (): void {
+                        try {
+                            $result = app(ConsultPortal::class)($this->getOwnerRecord());
+                        } catch (DomainException $e) {
+                            Notification::make()->title($e->getMessage())->danger()->send();
+
+                            return;
+                        }
+
+                        Notification::make()->title("Consulta concluída. {$result['count']} evento(s) novo(s).")->success()->send();
+                    }),
+                Action::make('portalMarcarLidos')
+                    ->label('Marcar como lidos')
+                    ->icon(Heroicon::OutlinedCheck)
+                    ->color('gray')
+                    ->action(function (): void {
+                        $updated = app(PortalEvents::class)->markRead($this->getOwnerRecord()->getKey(), $this->portalSelected);
+                        $this->portalSelected = [];
+
+                        Notification::make()->title("{$updated} evento(s) marcado(s) como lido(s).")->success()->send();
+                    }),
+                Action::make('portalCopiar')
+                    ->label('Copiar eventos selecionados')
+                    ->icon(Heroicon::OutlinedClipboardDocument)
+                    ->color('gray')
+                    ->modalHeading('Copiar para uma nova mensagem')
+                    ->schema([
+                        Toggle::make('mark_read')
+                            ->label('Marcar os eventos copiados como lidos')
+                            ->default(true),
+                    ])
+                    ->action(function (array $data): void {
+                        $events = IntegracaoPortalEvento::where('embarque_id', $this->getOwnerRecord()->getKey())
+                            ->whereIn('integracao_portal_evento_id', array_map('intval', $this->portalSelected))
+                            ->orderBy('event_datetime')
+                            ->orderBy('integracao_portal_evento_id')
+                            ->get();
+
+                        if ($events->isEmpty()) {
+                            Notification::make()->title('Selecione ao menos um evento.')->warning()->send();
+
+                            return;
+                        }
+
+                        $this->portalCopy = $events->pluck('descricao')->filter()->implode("\n\n");
+
+                        if ($data['mark_read']) {
+                            app(PortalEvents::class)->markRead($this->getOwnerRecord()->getKey(), $events->modelKeys());
+                        }
+
+                        $this->portalSelected = [];
+                        $this->replaceMountedAction('create', context: ['table' => true]);
+                    }),
+            ]);
+    }
+
+    private function portalUnread(): int
+    {
+        $id = $this->getOwnerRecord()->getKey();
+
+        return app(PortalEvents::class)->unreadCounts([$id])[$id] ?? 0;
     }
 
     private function removeAgentContactAction(): Action
