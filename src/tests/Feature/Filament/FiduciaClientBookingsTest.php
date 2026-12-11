@@ -17,6 +17,8 @@ class FiduciaClientBookingsTest extends TestCase
     public function test_only_director_or_manager_with_financial_open_the_page(): void
     {
         $this->actingAs($this->user('financial'))->get(FiduciaClientBookings::getUrl())->assertForbidden();
+        $this->actingAs($this->user('manager'))->get(FiduciaClientBookings::getUrl())->assertForbidden();
+        $this->actingAs($this->user('admin'))->get(FiduciaClientBookings::getUrl())->assertOk();
         $this->actingAs($this->user('manager', 'financial'))->get(FiduciaClientBookings::getUrl())->assertOk();
         $this->actingAs($this->user('director'))->get(FiduciaClientBookings::getUrl())->assertOk();
     }

@@ -8,6 +8,7 @@ use App\Models\User;
 use Filament\Actions\DeleteAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -38,11 +39,18 @@ class ExpenseDueToResourceTest extends TestCase
         Livewire::test(ManageExpenseDueTos::class)->assertSuccessful();
     }
 
-    public function test_denies_other_credentials(): void
+    #[DataProvider('otherCredentials')]
+    public function test_denies_other_credentials(string $credentials): void
     {
-        $this->actingAs($this->user('financial'));
+        $this->actingAs($this->user($credentials));
 
         Livewire::test(ManageExpenseDueTos::class)->assertForbidden();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function otherCredentials(): array
+    {
+        return ['financial' => ['financial'], 'manager' => ['manager'], 'director' => ['director'], 'booking' => ['booking']];
     }
 
     private function user(string $credentials): User
