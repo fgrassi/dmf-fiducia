@@ -37,6 +37,7 @@ use App\Actions\Financeiro\ProvisioningNotice;
 use App\Actions\PaymentOrders\Generation\GeneratePaymentOrders;
 use App\Actions\PaymentOrders\Other\GenerateOtherPaymentOrders;
 use App\Actions\Reports\ClientShipmentReport;
+use App\Actions\Reports\ClientVolumeReports;
 use App\Actions\Reports\CommercialFollowUpReport;
 use App\Actions\Reports\DailyBookingReport;
 use App\Actions\Reports\ExportBookingReports;
@@ -75,6 +76,13 @@ Schedule::command('cobranca:gerar')
 
 // rotinas do módulo cron do legado: [comando, Action, descrição, método]; o horário vem de App\Enums\Notice::time() (tela Avisos por e-mail)
 $notices = [
+    ['relatorios:cliente-agro', ClientVolumeReports::class, 'Reservas embarcadas da Agro International no mês anterior e o desconto por container (reservasAgro)', 'agro'],
+    ['relatorios:cliente-benoit', ClientVolumeReports::class, 'Reservas pagas pela Benoit no mês anterior (cobranças normais, marítimo) (reservasBenoit)', 'benoit'],
+    ['relatorios:cliente-centerlux', ClientVolumeReports::class, 'Importações marítimas embarcadas da Centerlux nos 3 meses anteriores e o desconto por container (reservasCenterlux)', 'centerlux'],
+    ['relatorios:cliente-fcc', ClientVolumeReports::class, 'Importações embarcadas da FCC no mês anterior e o desconto por container (reservasFcc)', 'fcc'],
+    ['relatorios:cliente-killing', ClientVolumeReports::class, 'Importações marítimas embarcadas da Killing (6 empresas) no mês anterior e o desconto por container (reservasKilling)', 'killing'],
+    ['relatorios:cliente-soprano', ClientVolumeReports::class, 'Cobranças da Soprano pagas no mês anterior, com PTAX (reservasSoprano)', 'soprano'],
+    ['relatorios:cliente-soprano-desconto', ClientVolumeReports::class, 'Importações marítimas embarcadas da Soprano nos 3 meses anteriores e o desconto por container (reservasSopranoDesconto)', 'sopranoDiscount'],
     ['relatorios:programacao-navios', ExportVesselReports::class, 'Exportações marítimas sem saída confirmada, por navio (relatorioSaidaNavio)', 'schedule'],
     ['relatorios:navios-por-porto', ExportVesselReports::class, 'Navios com deadline de draft do armador em 14 dias, por porto (relatorioNavios)', 'byPort'],
     ['relatorios:alteracoes-exportacao', ExportExpenseChangesReport::class, 'Despesas de exportação alteradas depois da confirmação de saída (controleAlteracoesExpo)'],

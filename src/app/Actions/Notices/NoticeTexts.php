@@ -202,6 +202,11 @@ class NoticeTexts
                 '<h1>Alterações em Exportações</h1>{{lista}}',
                 ['lista' => self::tag('Tabela das despesas, ou o aviso de que nenhuma foi encontrada', '<table border="1"><tr><th>Booking</th></tr><tr><td>ABC123</td></tr></table>', true)],
             ],
+            Notice::ClientReportAgro, Notice::ClientReportBenoit, Notice::ClientReportCenterlux, Notice::ClientReportFcc, Notice::ClientReportKilling, Notice::ClientReportSoprano, Notice::ClientReportSopranoDiscount => [
+                'Relação de Reservas {{cliente}}',
+                '<p>Bom dia. Segue abaixo as reservas {{situacao}} da empresa {{cliente}} {{periodo}}.</p>{{lista}}{{resumo}}',
+                ['cliente' => self::tag('Cliente', 'Soprano'), 'situacao' => self::tag('Embarcadas ou pagas', 'embarcadas'), 'periodo' => self::tag('Período', 'no mês anterior'), 'lista' => self::tag('Tabela das reservas', '<table border="1"><tr><th>FATURA/RESERVA</th></tr></table>', true), 'resumo' => self::tag('Total de containers e desconto', '<p>Houve um total de 10 containers embarcados.</p>', true)],
+            ],
             Notice::CommercialFollowUpExport => [
                 'Follow Up Comercial Exportacao - {{data}}',
                 '<p>Boa noite!</p><p>Segue abaixo histórico de contatos Comercial Exportação.</p>{{lista}}',

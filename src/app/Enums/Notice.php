@@ -78,6 +78,13 @@ enum Notice: string
     case VesselSchedule = 'relatorios:programacao-navios';
     case VesselsByPort = 'relatorios:navios-por-porto';
     case ExportExpenseChanges = 'relatorios:alteracoes-exportacao';
+    case ClientReportAgro = 'relatorios:cliente-agro';
+    case ClientReportBenoit = 'relatorios:cliente-benoit';
+    case ClientReportCenterlux = 'relatorios:cliente-centerlux';
+    case ClientReportFcc = 'relatorios:cliente-fcc';
+    case ClientReportKilling = 'relatorios:cliente-killing';
+    case ClientReportSoprano = 'relatorios:cliente-soprano';
+    case ClientReportSopranoDiscount = 'relatorios:cliente-soprano-desconto';
     case ClientShipmentReport = 'relatorios:envio-reservas-cliente';
     case ImportDocuments = 'importacao:envio-documentos';
     case CnpjReviews = 'cadastro:aviso-consulta-cnpj';
@@ -190,6 +197,13 @@ enum Notice: string
             self::VesselSchedule => ['label' => 'Programação de navios: exportações marítimas sem saída confirmada, ETD nos últimos 120 dias', ...$daily, 'to' => [self::EXPORT_TEAM, self::TRACKING, self::DRAFT], 'cc' => []],
             self::VesselsByPort => ['label' => 'Navios e bookings com deadline de draft do armador nos próximos 14 dias, um e-mail por porto de origem', ...$daily, 'to' => [self::DRAFT, self::IT_CALLS], 'cc' => []],
             self::ExportExpenseChanges => ['label' => 'Despesas de exportação lançadas ou alteradas depois da confirmação de saída', ...$daily, 'to' => [self::IT, 'douglas@dmflog.com.br'], 'cc' => []],
+            self::ClientReportAgro => ['label' => 'Reservas embarcadas da Agro International no mês anterior e o desconto por container', 'weekdays' => null, 'fixed_days' => 'Dia 1º', 'time' => '08:00', 'to' => [self::IT, self::MARCIA], 'cc' => []],
+            self::ClientReportBenoit => ['label' => 'Reservas pagas pela Benoit no mês anterior (cobranças normais, marítimo)', 'weekdays' => null, 'fixed_days' => 'Dia 1º', 'time' => '08:00', 'to' => [self::IT, self::MARCIA], 'cc' => []],
+            self::ClientReportCenterlux => ['label' => 'Importações marítimas embarcadas da Centerlux nos 3 meses anteriores e o desconto por container', 'weekdays' => null, 'fixed_days' => 'Dia 1º de mar, jun, set e dez', 'time' => '08:00', 'to' => [self::IT, self::MARCIA], 'cc' => []],
+            self::ClientReportFcc => ['label' => 'Importações embarcadas da FCC no mês anterior e o desconto por container', 'weekdays' => null, 'fixed_days' => 'Dia 1º', 'time' => '08:00', 'to' => [self::IT, self::MARCIA], 'cc' => []],
+            self::ClientReportKilling => ['label' => 'Importações marítimas embarcadas da Killing (6 empresas) no mês anterior e o desconto por container', 'weekdays' => null, 'fixed_days' => 'Dia 1º', 'time' => '08:00', 'to' => [self::IT, self::MARCIA], 'cc' => []],
+            self::ClientReportSoprano => ['label' => 'Cobranças da Soprano pagas no mês anterior, com PTAX', 'weekdays' => null, 'fixed_days' => 'Dia 1º', 'time' => '08:00', 'to' => [self::IT, self::MARCIA], 'cc' => []],
+            self::ClientReportSopranoDiscount => ['label' => 'Importações marítimas embarcadas da Soprano nos 3 meses anteriores e o desconto por container', 'weekdays' => null, 'fixed_days' => 'Dia 1º de jan, abr, jul e out', 'time' => '08:00', 'to' => [self::IT, self::MARCIA], 'cc' => []],
             self::ClientShipmentReport => ['label' => 'Relatório de reservas aos clientes, no dia e na hora da tela Envio de Relatórios', ...$daily, 'to' => [], 'cc' => []],
             self::ImportDocuments => ['label' => 'Documentos da importação (frete de compra, cotação e billing) à equipe, uma vez por reserva', ...$daily, 'to' => ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br'], 'cc' => []],
             self::CnpjReviews => ['label' => 'Consultas de CNPJ vencidas ou vencendo em até 15 dias', ...$daily, 'to' => [self::IT_CALLS], 'cc' => []],
