@@ -19,11 +19,14 @@ use Illuminate\Support\Facades\URL;
  *
  * Diferenças do legado: os totais de compra e venda de cada nota são só dos itens dela (o legado acumulava os totais de todas as notas
  * anteriores, inclusive de outras reservas); reserva sem a despesa de comissão sai com comissão 0 (o legado parava com erro); o
- * incoterm sai pelo nome (o legado serializava o objeto, que ficava vazio); os links de arquivo são assinados.
+ * incoterm sai pelo nome (o legado serializava o objeto, que ficava vazio); só entram as notas emitidas ao próprio representante; os
+ * links de arquivo são assinados, valem 7 dias e só servem ao representante que consultou.
  */
 class RepresentativeShipments
 {
     private const LIMIT = 100;
+
+    private const LINK_DAYS = 7;
 
     private const COMMISSION_EXPENSE = 239;
 
@@ -49,11 +52,11 @@ class RepresentativeShipments
             ->limit(self::LIMIT)
             ->get();
 
-        return $bookings->map(fn (Embarque $booking) => $this->booking($booking, $digitsOnlyRnc))->all();
+        return $bookings->map(fn (Embarque $booking) => $this->booking($booking, $representative, $digitsOnlyRnc))->all();
     }
 
     /** @return array<string, mixed> */
-    private function booking(Embarque $booking, bool $digitsOnlyRnc): array
+    private function booking(Embarque $booking, int $representative, bool $digitsOnlyRnc): array
     {
         $data = [
             'embarque' => ['booking' => $booking->booking],
@@ -78,18 +81,18 @@ class RepresentativeShipments
 
         foreach (['mbl' => self::MBL_FILE_TYPE, 'hbl' => self::HBL_FILE_TYPE] as $prefix => $type) {
             foreach ($this->files($booking, $type) as $file) {
-                $data['embarque']["{$prefix}_file_url"][] = URL::signedRoute('partners.booking-file', ['uid' => $file->uid]);
+                $data['embarque']["{$prefix}_file_url"][] = $this->link('partners.booking-file', $file->uid, $representative);
                 $data['embarque']["{$prefix}_file_name"][] = $file->name;
             }
         }
 
         $data['bl'] = $this->bls($booking)->map(fn (Bl $bl) => $this->bl($bl, $digitsOnlyRnc))->all();
 
-        foreach ($this->notes($booking, NoteType::Debit) as $i => $note) {
+        foreach ($this->notes($booking, NoteType::Debit, $representative) as $i => $note) {
             $data['bl'][$i] = [...($data['bl'][$i] ?? []), ...$this->debitNote($note)];
         }
 
-        foreach ($this->notes($booking, NoteType::Credit) as $i => $note) {
+        foreach ($this->notes($booking, NoteType::Credit, $representative) as $i => $note) {
             $data['bl'][$i] = [...($data['bl'][$i] ?? []), ...$this->creditNote($note)];
         }
 
@@ -161,20 +164,21 @@ class RepresentativeShipments
     }
 
     /** @return Collection<int, object> */
-    private function notes(Embarque $booking, NoteType $type): Collection
+    private function notes(Embarque $booking, NoteType $type, int $representative): Collection
     {
         return DB::table("{$type->table()} as n")
             ->leftJoin('cmn_currencies as c', 'c.id', '=', 'n.moeda_id')
             ->leftJoin('cmn_files as f', 'f.id', '=', 'n.ref_file')
             ->where('n.ref_embarque', $booking->getKey())
             ->where('n.status', 1)
+            ->where('n.ref_agente', $representative)
             ->orderBy('n.id')
             ->get(['n.*', 'c.symbol as currency', 'f.uid as file_uid'])
-            ->map(fn (object $note) => $this->withTotals($note, $type))
+            ->map(fn (object $note) => $this->withTotals($note, $type, $representative))
             ->values();
     }
 
-    private function withTotals(object $note, NoteType $type): object
+    private function withTotals(object $note, NoteType $type, int $representative): object
     {
         $items = DB::table("{$type->itemsTable()} as i")
             ->join('fin_expenses_values as v', 'v.id', '=', 'i.ref_expense')
@@ -182,6 +186,7 @@ class RepresentativeShipments
             ->where("i.{$type->itemColumn()}", $note->id)
             ->get(['v.*', 'e.ref_unity as unity']);
 
+        $note->file_url = fn (string $route) => $note->file_uid ? $this->link($route, $note->file_uid, $representative) : null;
         $note->total_debit = $items->sum(fn (object $v) => $v->buying_rate * $this->notes->factor($v));
         $note->total_credit = $items->sum(fn (object $v) => $v->selling_rate * $this->notes->factor($v));
 
@@ -211,7 +216,7 @@ class RepresentativeShipments
             'debit_note_due_to_mc_logistics' => $note->due_to_dmf_agent,
             'debit_note_due_to_cnee_agent' => $note->due_to_cnee_agent,
             'debit_note_due_to_shipper_agent' => $note->due_to_shipper_agent,
-            'debit_note_url' => $this->noteUrl('partners.debit-note', $note),
+            'debit_note_url' => ($note->file_url)('partners.debit-note'),
             'debit_note_comission' => $commission ? $commission->buying_rate * $this->notes->factor($commission) : 0,
             'debit_note_origin_comission' => $note->origin_comission,
             'debit_note_total_due_to_dmf' => $note->due_to_dmf + $note->handling + $note->origin_comission + $note->due_to_shipper_agent + $note->exw_expenses,
@@ -225,7 +230,7 @@ class RepresentativeShipments
             'credit_note_number' => $note->name,
             'credit_note_currency' => $note->currency,
             'credit_note_tax_currency' => $note->dolar_rate,
-            'credit_note_url' => $this->noteUrl('partners.credit-note', $note),
+            'credit_note_url' => ($note->file_url)('partners.credit-note'),
             'credit_note_total_debit' => $note->total_debit,
             'credit_note_total_credit' => $note->total_credit,
             'credit_note_handling_fee' => $note->gross_profit,
@@ -238,8 +243,9 @@ class RepresentativeShipments
         ];
     }
 
-    private function noteUrl(string $route, object $note): ?string
+    /** Link assinado, com validade, que só vale para o representante que consultou (o controller confere). */
+    private function link(string $route, string $uid, int $representative): string
     {
-        return $note->file_uid ? URL::signedRoute($route, ['uid' => $note->file_uid]) : null;
+        return URL::temporarySignedRoute($route, now()->addDays(self::LINK_DAYS), ['uid' => $uid, 'rep' => $representative]);
     }
 }

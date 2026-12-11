@@ -46,7 +46,7 @@ class PartnerWebServiceTest extends TestCase
         DB::table('fin_expenses')->insert(['id' => 10, 'name' => 'THC', 'ref_unity' => 2]);
         DB::table('fin_expenses_values')->insert(['id' => 1, 'ref_embarque' => 1, 'ref_expense' => 10, 'buying_rate' => 100, 'selling_rate' => 150]);
         DB::table('mercadoria')->insert(['embarque_id' => 1, 'quantidade' => 2, 'tipo_container_id' => 1]);
-        DB::table('fin_debit_notes')->insert(['id' => 1, 'ref_embarque' => 1, 'ref_file' => 2, 'name' => 'DN-1', 'status' => 1, 'ref_agente' => 1, 'moeda_id' => 1, 'dolar_rate' => 5.1, 'gross_profit' => 100, 'due_to_dmf' => 50, 'handling' => 10, 'origin_comission' => 5, 'due_to_shipper_agent' => 1, 'exw_expenses' => 2, 'created_at' => '2026-12-01', 'created_by' => 1]);
+        DB::table('fin_debit_notes')->insert(['id' => 1, 'ref_embarque' => 1, 'ref_file' => 2, 'name' => 'DN-1', 'status' => 1, 'ref_agente' => 43, 'moeda_id' => 1, 'dolar_rate' => 5.1, 'gross_profit' => 100, 'due_to_dmf' => 50, 'handling' => 10, 'origin_comission' => 5, 'due_to_shipper_agent' => 1, 'exw_expenses' => 2, 'created_at' => '2026-12-01', 'created_by' => 1]);
         DB::table('fin_debit_note_items')->insert(['ref_debit_note' => 1, 'ref_expense' => 1]);
 
         $response = $this->getJson('/api/cron/wsMcLogistics?token=mc-secret')->assertOk();
@@ -73,19 +73,26 @@ class PartnerWebServiceTest extends TestCase
         $this->assertSame('12.345-6', $this->shipmentRnc(1));
     }
 
-    public function test_signed_file_links_download_and_unsigned_ones_are_refused(): void
+    public function test_signed_file_links_only_serve_the_files_of_the_representative_that_asked(): void
     {
         Storage::fake('tracking_uploads');
         Storage::disk('tracking_uploads')->put('docs_emb/emb_mbl.pdf', 'PDF-MBL');
         Storage::disk('tracking_uploads')->put('debitNotes/DN-1.pdf', 'PDF-DN');
-        DB::table('cmn_files')->insert([['id' => 1, 'uid' => 'u1', 'name' => 'emb_mbl.pdf'], ['id' => 2, 'uid' => 'u2', 'name' => 'DN-1'], ['id' => 3, 'uid' => 'u3', 'name' => 'secret.pdf']]);
-        DB::table('emb_embarque_files')->insert(['id' => 1, 'ref_embarque' => 1, 'ref_file' => 1, 'ref_file_type' => 3]);
-        DB::table('fin_debit_notes')->insert(['id' => 1, 'ref_embarque' => 1, 'ref_file' => 2, 'name' => 'DN-1', 'status' => 1, 'ref_agente' => 1, 'created_at' => '2026-12-01', 'created_by' => 1]);
+        DB::table('paises')->insert(['paises_id' => 1, 'nome' => 'Brasil']);
+        DB::table('porto')->insert(['porto_id' => 1, 'nome' => 'Santos', 'uncode' => 'BRSSZ', 'ref_pais' => 1]);
+        $this->shipment(1, 43, ['bl' => 'HBL-1', 'status' => 'aprovado']);
+        $this->shipment(2, 43, ['bl' => 'HBL-2', 'status' => 'aprovado'], ['finalizado' => 'c']);
+        DB::table('cmn_files')->insert([['id' => 1, 'uid' => 'u1', 'name' => 'emb_mbl.pdf'], ['id' => 2, 'uid' => 'u2', 'name' => 'DN-1'], ['id' => 3, 'uid' => 'u3', 'name' => 'secret.pdf'], ['id' => 4, 'uid' => 'u4', 'name' => 'canceled.pdf']]);
+        DB::table('emb_embarque_files')->insert([['id' => 1, 'ref_embarque' => 1, 'ref_file' => 1, 'ref_file_type' => 3], ['id' => 2, 'ref_embarque' => 1, 'ref_file' => 3, 'ref_file_type' => 9], ['id' => 3, 'ref_embarque' => 2, 'ref_file' => 4, 'ref_file_type' => 3]]);
+        DB::table('fin_debit_notes')->insert(['id' => 1, 'ref_embarque' => 1, 'ref_file' => 2, 'name' => 'DN-1', 'status' => 1, 'ref_agente' => 43, 'created_at' => '2026-12-01', 'created_by' => 1]);
 
-        $this->get(URL::signedRoute('partners.booking-file', ['uid' => 'u1']))->assertOk()->assertDownload('emb_mbl.pdf');
-        $this->get(URL::signedRoute('partners.debit-note', ['uid' => 'u2']))->assertOk()->assertDownload('DN-1.pdf');
-        $this->get(route('partners.booking-file', ['uid' => 'u1']))->assertForbidden();
-        $this->get(URL::signedRoute('partners.booking-file', ['uid' => 'u3']))->assertNotFound();
+        $this->get(URL::temporarySignedRoute('partners.booking-file', now()->addDay(), ['uid' => 'u1', 'rep' => 43]))->assertOk()->assertDownload('emb_mbl.pdf');
+        $this->get(URL::temporarySignedRoute('partners.debit-note', now()->addDay(), ['uid' => 'u2', 'rep' => 43]))->assertOk()->assertDownload('DN-1.pdf');
+        $this->get(URL::temporarySignedRoute('partners.booking-file', now()->addDay(), ['uid' => 'u1', 'rep' => 12440]))->assertNotFound();
+        $this->get(URL::temporarySignedRoute('partners.booking-file', now()->addDay(), ['uid' => 'u3', 'rep' => 43]))->assertNotFound();
+        $this->get(URL::temporarySignedRoute('partners.booking-file', now()->addDay(), ['uid' => 'u4', 'rep' => 43]))->assertNotFound();
+        $this->get(URL::temporarySignedRoute('partners.booking-file', now()->subMinute(), ['uid' => 'u1', 'rep' => 43]))->assertForbidden();
+        $this->get(route('partners.booking-file', ['uid' => 'u1', 'rep' => 43]))->assertForbidden();
     }
 
     public function test_power_trade_lists_the_events_of_the_day_of_its_imports(): void
