@@ -227,6 +227,11 @@ class NoticeTexts
                 '<p>Bom dia.<br/>Você está recebendo este relatório para auxiliar no controle e acompanhamento de seus embarques.</p><p>Atenciosamente, DMF Logistics</p>',
                 ['cliente' => self::tag('Nome do cliente', 'Soprano'), 'data' => self::tag('Dia do envio', '03/12/2026')],
             ],
+            Notice::BeeShipmentReport => [
+                'DMF Logistics: Shipment Report - BEE LOGISTICS CORPORATION',
+                '<table width="960" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><h3>Shipment Report</h3></td></tr><tr><td><br/> Enclosed to this message you will find our  Shipment Report.<br/> This report is related to the company <strong>BEE LOGISTICS CORPORATION</strong>.<br/> <br/>Our company is proud to work with you. Thank you for choosing us.<br/> <br/><br/>Regards,<br/> DMF Logistics Team <br/> <br/></td></tr></table>',
+                [],
+            ],
             Notice::CommercialFollowUpExport => [
                 'Follow Up Comercial Exportacao - {{data}}',
                 '<p>Boa noite!</p><p>Segue abaixo histórico de contatos Comercial Exportação.</p>{{lista}}',
