@@ -33,6 +33,13 @@ return [
         'url' => rtrim((string) env('TRACKING_URL'), '/'),
     ],
 
+    // Tokens dos web services que os parceiros consultam (routes/api.php, cron/ws*); vazio = endpoint recusa (503).
+    'partners' => [
+        'bee_logistics_token' => env('WS_BEE_LOGISTICS_TOKEN'),
+        'mc_logistics_token' => env('WS_MC_LOGISTICS_TOKEN'),
+        'power_trade_token' => env('WS_POWER_TRADE_TOKEN'),
+    ],
+
     // Portal Integrador DMF (DCSA Track & Trace): consulta de eventos do armador e callback (webhook) assinado com o segredo.
     'integrator' => [
         'url' => env('INTEGRATOR_API_URL'),
