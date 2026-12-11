@@ -18,6 +18,11 @@ class ObservacaoEmbarque extends Model
 
     protected $casts = ['created_at' => 'datetime'];
 
+    public function booking(): BelongsTo
+    {
+        return $this->belongsTo(Embarque::class, 'embarque_id', 'embarque_id');
+    }
+
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by', 'usuario_id');

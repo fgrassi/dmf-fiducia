@@ -172,6 +172,21 @@ class NoticeTexts
             Notice::DeparturesHsudMaersk => ['Relação de Reservas HSUD/MAERSK ETD+10 dias', '<p>Segue abaixo a relação de reservas com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::DeparturesHapag => ['Relação de Reservas Hapag Lloyd ETD + 20 dias', '<p>Segue abaixo a relação de reservas do armador Hapag Lloyd com ETD nos próximos dias</p>{{lista}}', ['lista' => $list]],
             Notice::CargoReady => ['[Aviso] Previsão Carga Pronta (IMPO)', self::LOGO_BAR.'<h3>Embarques com previsão de carga pronta</h3><p>Os seguintes embarques possuem previsão de carga pronta para os próximos dias.</p>{{lista}}', ['lista' => $list]],
+            Notice::SpecialInstructionsReport => [
+                'Reservas de Exportação com Instrução Especial',
+                '<table width="960" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><h3>As seguintes reservas possuem Instrução Especial</h3></td></tr><tr><td>{{lista}}</td></tr></table>',
+                ['lista' => self::tag('Tabela das reservas, ou o aviso de que nenhuma tem instrução especial', '<table border="1"><tr><th>Reserva</th></tr><tr><td>ABC123</td></tr></table>', true)],
+            ],
+            Notice::BookingRemarksReport => [
+                'Relatório de Observações de Embarque - {{data}}',
+                '{{lista}}',
+                ['data' => self::tag('Dia do relatório', '03/12/2026'), 'lista' => self::tag('Tabela das observações lançadas hoje', '<table><tr><th>Embarque</th></tr><tr><td>ABC123</td></tr></table>', true)],
+            ],
+            Notice::WithoutPreAdviseReport => [
+                '[AVISO] Embarques de Exportação sem Pré-Aviso',
+                '<table width="100%" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><h4>Segue abaixo relação dos embarques de exportação que NÃO tiveram envio de pré-alerta:</h4></td></tr><tr><td>{{lista}}</td></tr></table>',
+                ['lista' => self::tag('Tabela das reservas, ou o aviso de que nenhuma foi encontrada', '<table border="1"><tr><th>Booking</th></tr><tr><td>ABC123</td></tr></table>', true)],
+            ],
             Notice::CommercialFollowUpExport => [
                 'Follow Up Comercial Exportacao - {{data}}',
                 '<p>Boa noite!</p><p>Segue abaixo histórico de contatos Comercial Exportação.</p>{{lista}}',

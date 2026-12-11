@@ -39,6 +39,7 @@ use App\Actions\PaymentOrders\Other\GenerateOtherPaymentOrders;
 use App\Actions\Reports\ClientShipmentReport;
 use App\Actions\Reports\CommercialFollowUpReport;
 use App\Actions\Reports\DailyBookingReport;
+use App\Actions\Reports\ExportBookingReports;
 use App\Enums\Notice;
 use App\Enums\Routine;
 use Illuminate\Foundation\Inspiring;
@@ -72,6 +73,9 @@ Schedule::command('cobranca:gerar')
 
 // rotinas do módulo cron do legado: [comando, Action, descrição, método]; o horário vem de App\Enums\Notice::time() (tela Avisos por e-mail)
 $notices = [
+    ['relatorios:instrucao-especial', ExportBookingReports::class, 'Exportações com instrução especial e sem saída confirmada (relatorioInstrucaoEspecialEmbarque)', 'specialInstructions'],
+    ['relatorios:observacoes-embarque', ExportBookingReports::class, 'Observações de embarque lançadas hoje (relatorioObservacoesEmbarque)', 'remarks'],
+    ['relatorios:sem-pre-aviso', ExportBookingReports::class, 'Exportações marítimas sem pré-aviso (relatorioPreAviso)', 'withoutPreAdvise'],
     ['relatorios:follow-up-comercial-exportacao', CommercialFollowUpReport::class, 'Follow ups comerciais de exportação ainda não relatados (enviaRelatorioFupComercialExportacao)', 'export'],
     ['relatorios:follow-up-comercial-importacao', CommercialFollowUpReport::class, 'Follow ups comerciais de importação ainda não relatados (enviaRelatorioFupComercialImportacao)', 'import'],
     ['cobranca:aviso-aberta', OpenChargeReminders::class, 'Avisa os clientes das cobranças em aberto há 7 dias ou mais (avisoCobrancaAberta)'],
