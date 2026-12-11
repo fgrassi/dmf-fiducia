@@ -46,7 +46,8 @@ class ChargeDueDate
         return $due && $due->greaterThan(CarbonImmutable::today()) ? $due->format('d/m/Y') : self::ON_PRESENTATION;
     }
 
-    private function clientTermDays(FinCharges $charge): ?int
+    /** Prazo negociado do cliente no cadastro atual (resolverPrazoDiasCliente). */
+    public function clientTermDays(FinCharges $charge): ?int
     {
         $term = FinClientsBoleto::where('ref_client', $charge->embarque->cliente_id)->first();
 

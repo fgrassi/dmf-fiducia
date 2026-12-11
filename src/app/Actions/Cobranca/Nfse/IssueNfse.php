@@ -2,6 +2,7 @@
 
 namespace App\Actions\Cobranca\Nfse;
 
+use App\Actions\Cobranca\Listing\ChargeDueDate;
 use App\Actions\Cobranca\Recalculation\ChargeRates;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\FinCharges;
@@ -57,13 +58,20 @@ class IssueNfse
         return collect($groups)->contains(fn ($g) => ! isset($active[$g['operation_id']]));
     }
 
-    /** podeEmitirNfseSemBaixa: em aberto, só com armador que não recalcula, cliente em exceção ou boleto Sicredi já emitido (prazo emite na baixa). */
+    /** podeEmitirNfseSemBaixa: em aberto, só com armador que não recalcula, cliente em exceção, cliente com prazo negociado (cadastro atual, mesmo se negociado depois da NFS-e) ou boleto Sicredi já emitido. */
     public static function canIssueBeforeSettlement(FinCharges $charge): bool
     {
         return $charge->status !== ChargeStatus::Open
             || EmissionGroups::issuedWithInstruction($charge->embarque)
             || self::clientInException($charge)
+            || self::clientHasNegotiatedTerm($charge)
             || FinChargesBoletoSicredi::hasIssued($charge->id);
+    }
+
+    /** clienteTemPrazoNegociado: prazo (IMPO/EXPO) maior que zero no cadastro atual; não olha a data da NFS-e. */
+    public static function clientHasNegotiatedTerm(FinCharges $charge): bool
+    {
+        return $charge->embarque && (app(ChargeDueDate::class)->clientTermDays($charge) ?? 0) > 0;
     }
 
     /** clienteEmExcecaoPorEmbarque: FinClientsException, salvo armador que não recalcula. */
