@@ -36,6 +36,7 @@ use App\Actions\Financeiro\PriorityArrivalsNotice;
 use App\Actions\Financeiro\ProvisioningNotice;
 use App\Actions\PaymentOrders\Generation\GeneratePaymentOrders;
 use App\Actions\PaymentOrders\Other\GenerateOtherPaymentOrders;
+use App\Actions\Reports\ClientBookingReports;
 use App\Actions\Reports\ClientShipmentReport;
 use App\Actions\Reports\ClientVolumeReports;
 use App\Actions\Reports\CommercialFollowUpReport;
@@ -76,6 +77,9 @@ Schedule::command('cobranca:gerar')
 
 // rotinas do módulo cron do legado: [comando, Action, descrição, método]; o horário vem de App\Enums\Notice::time() (tela Avisos por e-mail)
 $notices = [
+    ['relatorios:benoit-embarques-confirmados', ClientBookingReports::class, 'Benoit: embarques confirmados no mês anterior, no dia 1º (relatorioEmbarquesBenoit)', 'benoitMonthly'],
+    ['relatorios:benoit-embarques-previstos', ClientBookingReports::class, 'Benoit: embarques previstos para sair entre 6 e 13 dias (relatorioSemanalEmbarquesBenoit)', 'benoitWeekly'],
+    ['relatorios:oderich-chegadas', ClientBookingReports::class, 'Oderich: importações com chegada prevista em até 10 dias (embarquesSemChegadaOderich)', 'oderichArrivals'],
     ['relatorios:cliente-agro', ClientVolumeReports::class, 'Reservas embarcadas da Agro International no mês anterior e o desconto por container (reservasAgro)', 'agro'],
     ['relatorios:cliente-benoit', ClientVolumeReports::class, 'Reservas pagas pela Benoit no mês anterior (cobranças normais, marítimo) (reservasBenoit)', 'benoit'],
     ['relatorios:cliente-centerlux', ClientVolumeReports::class, 'Importações marítimas embarcadas da Centerlux nos 3 meses anteriores e o desconto por container (reservasCenterlux)', 'centerlux'],

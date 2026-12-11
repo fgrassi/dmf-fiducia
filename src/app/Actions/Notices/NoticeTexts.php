@@ -207,6 +207,21 @@ class NoticeTexts
                 '<p>Bom dia. Segue abaixo as reservas {{situacao}} da empresa {{cliente}} {{periodo}}.</p>{{lista}}{{resumo}}',
                 ['cliente' => self::tag('Cliente', 'Soprano'), 'situacao' => self::tag('Embarcadas ou pagas', 'embarcadas'), 'periodo' => self::tag('Período', 'no mês anterior'), 'lista' => self::tag('Tabela das reservas', '<table border="1"><tr><th>FATURA/RESERVA</th></tr></table>', true), 'resumo' => self::tag('Total de containers e desconto', '<p>Houve um total de 10 containers embarcados.</p>', true)],
             ],
+            Notice::BenoitMonthlyReport => [
+                'BENOIT - EMBARQUES CONFIRMADOS {{mes}}',
+                '<p>Prezado cliente,</p><p>Segue abaixo relatório de embarques confirmados no período de {{inicio}} a {{fim}}.</p>{{lista}}',
+                ['mes' => self::tag('Mês anterior', 'NOVEMBRO/2026'), 'inicio' => self::tag('Primeiro dia', '01/11/2026'), 'fim' => self::tag('Último dia', '30/11/2026'), 'lista' => self::tag('Tabela das reservas', '<table border="1"><tr><th>Reserva</th></tr></table>', true)],
+            ],
+            Notice::BenoitWeeklyReport => [
+                'BENOIT - EMBARQUES PREVISTOS: {{inicio}} - {{fim}}',
+                '<p>Prezado cliente,</p><p>Segue abaixo relatório de embarques previstos para sair no período de {{inicio}} a {{fim}}.</p>{{lista}}',
+                ['inicio' => self::tag('Primeiro dia', '09/12/2026'), 'fim' => self::tag('Último dia', '16/12/2026'), 'lista' => self::tag('Tabela das reservas', '<table border="1"><tr><th>Reserva</th></tr></table>', true)],
+            ],
+            Notice::OderichArrivalsReport => [
+                'Embarques da Oderich Previstos para Chegar',
+                '<table width="1024" border="0"><tr><td>{{lista}}</td></tr></table>',
+                ['lista' => self::tag('Tabela das reservas', '<table border="1"><tr><th>Cliente</th></tr></table>', true)],
+            ],
             Notice::CommercialFollowUpExport => [
                 'Follow Up Comercial Exportacao - {{data}}',
                 '<p>Boa noite!</p><p>Segue abaixo histórico de contatos Comercial Exportação.</p>{{lista}}',
