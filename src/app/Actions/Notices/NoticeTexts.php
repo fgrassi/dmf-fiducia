@@ -187,6 +187,21 @@ class NoticeTexts
                 '<table width="100%" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><h4>Segue abaixo relação dos embarques de exportação que NÃO tiveram envio de pré-alerta:</h4></td></tr><tr><td>{{lista}}</td></tr></table>',
                 ['lista' => self::tag('Tabela das reservas, ou o aviso de que nenhuma foi encontrada', '<table border="1"><tr><th>Booking</th></tr><tr><td>ABC123</td></tr></table>', true)],
             ],
+            Notice::VesselSchedule => [
+                'Programação de Navios: {{data}}',
+                '<table width="100%" border="0"><tr bgcolor="#7e0001"><td></td></tr><tr><td><h4>Segue abaixo relação dos navios com saída prevista até o dia {{data}}:</h4></td></tr><tr><td>{{lista}}</td></tr></table>',
+                ['data' => self::tag('Dia do relatório', '03/12/2026'), 'lista' => self::tag('Tabela das reservas, ou o aviso de que nenhuma foi encontrada', '<table border="1"><tr><th>Booking</th></tr><tr><td>ABC123</td></tr></table>', true)],
+            ],
+            Notice::VesselsByPort => [
+                'Relação de Navios x Porto {{porto}}',
+                '<p>Segue abaixo a relação de Navios que irão embarcar nos próximos 14 dias para o porto de {{porto}}</p>{{lista}}',
+                ['porto' => self::tag('Porto de origem', 'Santos'), 'lista' => self::tag('Tabela dos navios e bookings do porto', '<table border="1"><tr><th>Santos</th></tr></table>', true)],
+            ],
+            Notice::ExportExpenseChanges => [
+                'Alterações em Exportações',
+                '<h1>Alterações em Exportações</h1>{{lista}}',
+                ['lista' => self::tag('Tabela das despesas, ou o aviso de que nenhuma foi encontrada', '<table border="1"><tr><th>Booking</th></tr><tr><td>ABC123</td></tr></table>', true)],
+            ],
             Notice::CommercialFollowUpExport => [
                 'Follow Up Comercial Exportacao - {{data}}',
                 '<p>Boa noite!</p><p>Segue abaixo histórico de contatos Comercial Exportação.</p>{{lista}}',

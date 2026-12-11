@@ -75,6 +75,9 @@ enum Notice: string
     case SpecialInstructionsReport = 'relatorios:instrucao-especial';
     case BookingRemarksReport = 'relatorios:observacoes-embarque';
     case WithoutPreAdviseReport = 'relatorios:sem-pre-aviso';
+    case VesselSchedule = 'relatorios:programacao-navios';
+    case VesselsByPort = 'relatorios:navios-por-porto';
+    case ExportExpenseChanges = 'relatorios:alteracoes-exportacao';
     case ClientShipmentReport = 'relatorios:envio-reservas-cliente';
     case ImportDocuments = 'importacao:envio-documentos';
     case CnpjReviews = 'cadastro:aviso-consulta-cnpj';
@@ -184,6 +187,9 @@ enum Notice: string
             self::SpecialInstructionsReport => ['label' => 'Exportações com instrução especial e sem saída confirmada', ...$daily, 'to' => [self::EXPORT_TEAM, 'trackingexp@dmflog.com.br', self::TRACKING_IMPORT], 'cc' => []],
             self::BookingRemarksReport => ['label' => 'Observações de embarque lançadas hoje (só sai se houve alguma)', 'weekdays' => self::EVERY_DAY, 'time' => '18:00', 'to' => [self::MARCIA], 'cc' => []],
             self::WithoutPreAdviseReport => ['label' => 'Exportações marítimas sem pré-aviso, saída há 5 dias ou mais (mesma lista da tela Exceções Pré-Alerta)', ...$daily, 'to' => [self::DRAFT], 'cc' => []],
+            self::VesselSchedule => ['label' => 'Programação de navios: exportações marítimas sem saída confirmada, ETD nos últimos 120 dias', ...$daily, 'to' => [self::EXPORT_TEAM, self::TRACKING, self::DRAFT], 'cc' => []],
+            self::VesselsByPort => ['label' => 'Navios e bookings com deadline de draft do armador nos próximos 14 dias, um e-mail por porto de origem', ...$daily, 'to' => [self::DRAFT, self::IT_CALLS], 'cc' => []],
+            self::ExportExpenseChanges => ['label' => 'Despesas de exportação lançadas ou alteradas depois da confirmação de saída', ...$daily, 'to' => [self::IT, 'douglas@dmflog.com.br'], 'cc' => []],
             self::ClientShipmentReport => ['label' => 'Relatório de reservas aos clientes, no dia e na hora da tela Envio de Relatórios', ...$daily, 'to' => [], 'cc' => []],
             self::ImportDocuments => ['label' => 'Documentos da importação (frete de compra, cotação e billing) à equipe, uma vez por reserva', ...$daily, 'to' => ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br'], 'cc' => []],
             self::CnpjReviews => ['label' => 'Consultas de CNPJ vencidas ou vencendo em até 15 dias', ...$daily, 'to' => [self::IT_CALLS], 'cc' => []],

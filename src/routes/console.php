@@ -40,6 +40,8 @@ use App\Actions\Reports\ClientShipmentReport;
 use App\Actions\Reports\CommercialFollowUpReport;
 use App\Actions\Reports\DailyBookingReport;
 use App\Actions\Reports\ExportBookingReports;
+use App\Actions\Reports\ExportExpenseChangesReport;
+use App\Actions\Reports\ExportVesselReports;
 use App\Enums\Notice;
 use App\Enums\Routine;
 use Illuminate\Foundation\Inspiring;
@@ -73,6 +75,9 @@ Schedule::command('cobranca:gerar')
 
 // rotinas do módulo cron do legado: [comando, Action, descrição, método]; o horário vem de App\Enums\Notice::time() (tela Avisos por e-mail)
 $notices = [
+    ['relatorios:programacao-navios', ExportVesselReports::class, 'Exportações marítimas sem saída confirmada, por navio (relatorioSaidaNavio)', 'schedule'],
+    ['relatorios:navios-por-porto', ExportVesselReports::class, 'Navios com deadline de draft do armador em 14 dias, por porto (relatorioNavios)', 'byPort'],
+    ['relatorios:alteracoes-exportacao', ExportExpenseChangesReport::class, 'Despesas de exportação alteradas depois da confirmação de saída (controleAlteracoesExpo)'],
     ['relatorios:instrucao-especial', ExportBookingReports::class, 'Exportações com instrução especial e sem saída confirmada (relatorioInstrucaoEspecialEmbarque)', 'specialInstructions'],
     ['relatorios:observacoes-embarque', ExportBookingReports::class, 'Observações de embarque lançadas hoje (relatorioObservacoesEmbarque)', 'remarks'],
     ['relatorios:sem-pre-aviso', ExportBookingReports::class, 'Exportações marítimas sem pré-aviso (relatorioPreAviso)', 'withoutPreAdvise'],
