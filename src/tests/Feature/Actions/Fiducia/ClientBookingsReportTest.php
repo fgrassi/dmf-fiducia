@@ -5,6 +5,7 @@ namespace Tests\Feature\Actions\Fiducia;
 use App\Actions\Fiducia\ClientBookingsReport;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -112,6 +113,31 @@ class ClientBookingsReportTest extends TestCase
 
         $this->assertSame([3, 6], [$row['emb_nao_confirmados'], $row['eq_nao_confirmados']]);
         $this->assertSame(['B-1', 'B-2', 'B-3'], array_column($row['detalhes'], 'booking'));
+    }
+
+    /** `campo_data` entra como nome de coluna no SQL: o que não está em DATE_FIELDS tem de cair em saida_efetiva. */
+    #[DataProvider('dateFieldsOutsideTheWhitelist')]
+    public function test_falls_back_to_departure_date_when_date_field_is_not_whitelisted(string $field): void
+    {
+        $this->booking(7, 'B-1', actual: '2026-10-05', planned: null, containers: 1);
+        $this->booking(7, 'B-2', actual: '2026-12-01', planned: null, containers: 1);
+
+        $report = app(ClientBookingsReport::class)($this->filters(['campo_data' => $field]));
+
+        $this->assertSame('saida_efetiva', $report['campo_data']);
+        $this->assertSame(1, collect($report['rows'])->firstWhere('cliente_nome', 'Cliente Sete')['emb_confirmados']);
+        $this->assertSame(2, DB::table('embarque')->count());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function dateFieldsOutsideTheWhitelist(): array
+    {
+        return [
+            'injection' => ['saida_efetiva) OR 1=1 --'],
+            'subquery' => ['(SELECT 1)'],
+            'column outside the list' => ['booking'],
+            'empty' => [''],
+        ];
     }
 
     public function test_rejects_invalid_period(): void
