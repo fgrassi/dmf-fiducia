@@ -222,6 +222,11 @@ class NoticeTexts
                 '<table width="1024" border="0"><tr><td>{{lista}}</td></tr></table>',
                 ['lista' => self::tag('Tabela das reservas', '<table border="1"><tr><th>Cliente</th></tr></table>', true)],
             ],
+            Notice::ClientShipmentMap => [
+                '[MAPA DE RESERVAS]  {{cliente}} {{data}}',
+                '<p>Bom dia.<br/>Você está recebendo este relatório para auxiliar no controle e acompanhamento de seus embarques.</p><p>Atenciosamente, DMF Logistics</p>',
+                ['cliente' => self::tag('Nome do cliente', 'Soprano'), 'data' => self::tag('Dia do envio', '03/12/2026')],
+            ],
             Notice::CommercialFollowUpExport => [
                 'Follow Up Comercial Exportacao - {{data}}',
                 '<p>Boa noite!</p><p>Segue abaixo histórico de contatos Comercial Exportação.</p>{{lista}}',

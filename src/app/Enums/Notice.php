@@ -88,6 +88,7 @@ enum Notice: string
     case BenoitMonthlyReport = 'relatorios:benoit-embarques-confirmados';
     case BenoitWeeklyReport = 'relatorios:benoit-embarques-previstos';
     case OderichArrivalsReport = 'relatorios:oderich-chegadas';
+    case ClientShipmentMap = 'relatorios:mapa-reservas-clientes';
     case ClientShipmentReport = 'relatorios:envio-reservas-cliente';
     case ImportDocuments = 'importacao:envio-documentos';
     case CnpjReviews = 'cadastro:aviso-consulta-cnpj';
@@ -210,6 +211,7 @@ enum Notice: string
             self::BenoitMonthlyReport => ['label' => 'Benoit: embarques confirmados no mês anterior (ao cliente, Impo e Financeiro)', 'weekdays' => null, 'fixed_days' => 'Dia 1º', 'time' => '08:00', 'to' => ['jaqueline.almeida@benoit.com.br', self::IMPORT_TEAM, self::FINANCE], 'cc' => []],
             self::BenoitWeeklyReport => ['label' => 'Benoit: embarques previstos para sair entre 6 e 13 dias', 'weekdays' => [1], 'time' => '08:00', 'to' => [self::IMPORT_TEAM], 'cc' => []],
             self::OderichArrivalsReport => ['label' => 'Oderich: importações com chegada prevista em até 10 dias e sem chegada efetiva', ...$daily, 'to' => ['diego@dmflog.com.br', self::TRACKING], 'cc' => []],
+            self::ClientShipmentMap => ['label' => 'Mapa de Reservas (PDF) aos contatos de importação dos clientes com embarque a caminho ou em terra sujeito a demurrage', ...$daily, 'to' => [], 'cc' => []],
             self::ClientShipmentReport => ['label' => 'Relatório de reservas aos clientes, no dia e na hora da tela Envio de Relatórios', ...$daily, 'to' => [], 'cc' => []],
             self::ImportDocuments => ['label' => 'Documentos da importação (frete de compra, cotação e billing) à equipe, uma vez por reserva', ...$daily, 'to' => ['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br'], 'cc' => []],
             self::CnpjReviews => ['label' => 'Consultas de CNPJ vencidas ou vencendo em até 15 dias', ...$daily, 'to' => [self::IT_CALLS], 'cc' => []],
