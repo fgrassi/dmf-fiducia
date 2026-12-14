@@ -257,6 +257,11 @@ class CreateBooking
             $attributes['despachante_dmf_id'] = DB::table('porto')->where('porto_id', $columns['porto_destino_id'])->value('despachante_id');
         }
 
+        // Os padrões do formulário do legado. O cron de redestinação, que segue lá, ignora a reserva com nulo.
+        if ($operation === 'i' && $mode === 'm') {
+            $attributes += ['ctr_redestinacao' => 0, 'garantee' => 'n'];
+        }
+
         if ($mode === 'm') {
             $attributes['etd_inicial'] = $columns['saida_prevista'] ?? null;
             $attributes['eta_inicial'] = $columns['chegada_prevista'] ?? null;

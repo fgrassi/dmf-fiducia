@@ -43,6 +43,8 @@ class CreateBookingTest extends TestCase
         $this->assertSame(['i', 'm', 'n'], [$booking->impor_expor, $booking->tipo_embarque, $booking->finalizado]);
         $this->assertSame(['2026-12-01', '2027-01-10', -1], [$booking->etd_inicial, $booking->eta_inicial, (int) $booking->ctr_seguro]);
         $this->assertNotNull($booking->data_ce_mercante);
+        // O cron de redestinação do legado só vê quem tem 0 ou 1: nulo ficaria de fora.
+        $this->assertSame(['0', 'n'], [(string) $booking->ctr_redestinacao, $booking->garantee]);
         $this->assertSame([$this->contact], DB::table('embarque_contato_cliente')->pluck('usuario_id')->all());
         $this->assertDatabaseHas('mercadoria', ['embarque_id' => $booking->getKey(), 'nome' => 'Peças']);
         $this->assertDatabaseHas('bl', ['embarque_id' => $booking->getKey(), 'status' => 'aberto', 'vessel' => 'MSC ANNA - 12N']);

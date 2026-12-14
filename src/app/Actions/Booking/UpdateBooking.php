@@ -229,7 +229,11 @@ class UpdateBooking
                     $changes[$column] = $value;
                 }
             } elseif (! self::isEmpty($column, $record->getAttribute($column))) {
-                $changes[$column] = in_array($column, CreateBooking::BLANK_AS_EMPTY, true) ? '' : null;
+                $changes[$column] = match (true) {
+                    in_array($column, CreateBooking::BLANK_AS_EMPTY, true) => '',
+                    in_array($column, self::ZERO_IS_BLANK, true) => 0,
+                    default => null,
+                };
             }
         }
 

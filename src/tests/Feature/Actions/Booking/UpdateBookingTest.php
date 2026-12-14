@@ -416,6 +416,16 @@ class UpdateBookingTest extends TestCase
 
     private ?int $exportContact = null;
 
+    public function test_clearing_the_redirection_writes_the_legacy_blank_and_not_null(): void
+    {
+        $booking = $this->booking();
+        DB::table('embarque')->where('embarque_id', $booking->getKey())->update(['ctr_redestinacao' => 1]);
+
+        $updated = $this->update($booking, ['ctr_redestinacao' => null]);
+
+        $this->assertSame('0', (string) $updated->ctr_redestinacao);
+    }
+
     private function booking(array $overrides = []): Embarque
     {
         return app(CreateBooking::class)($this->bookingData($overrides), 'i', 'm', $this->author);
