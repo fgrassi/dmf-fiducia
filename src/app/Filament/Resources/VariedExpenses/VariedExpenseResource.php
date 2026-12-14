@@ -172,9 +172,11 @@ class VariedExpenseResource extends Resource
                 TextColumn::make('booking')
                     ->label('Booking'),
                 TextColumn::make('mbl')
-                    ->label('MBL'),
+                    ->label('MBL')
+                    ->wrap(),
                 TextColumn::make('hbl')
-                    ->label('HBL'),
+                    ->label('HBL')
+                    ->wrap(),
                 TextColumn::make('invoice')
                     ->label('Invoice'),
                 TextColumn::make('valor')
