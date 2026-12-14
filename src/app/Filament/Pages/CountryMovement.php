@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Reports\CountryMovementPdf;
 use App\Actions\Reports\CountryMovementReport;
 use App\Actions\Reports\ExportSpreadsheet;
 use App\Filament\Support\ReportFields;
@@ -63,6 +64,16 @@ class CountryMovement extends Page implements HasTable
                     ['País', 'Embarques', '% Embarques', 'Containers', '% Containers'],
                     array_map(fn (array $row) => [$row['country'], $row['shipments'], round($row['shipmentsPercent'], 2), $row['containers'], round($row['containersPercent'], 2)], $this->report()['rows']),
                 )),
+            Action::make('pdf')
+                ->label('Exportar PDF')
+                ->icon(Heroicon::OutlinedDocumentArrowDown)
+                ->color('gray')
+                ->visible(fn () => $this->report()['rows'] !== [])
+                ->action(function () {
+                    $pdf = app(CountryMovementPdf::class)->render($this->report(), $this->tableFilters['params']['data_ini'], $this->tableFilters['params']['data_fim']);
+
+                    return response()->streamDownload(fn () => print ($pdf->Output('', 'S')), 'movimento-por-pais.pdf', ['Content-Type' => 'application/pdf']);
+                }),
         ];
     }
 

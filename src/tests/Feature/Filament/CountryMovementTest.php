@@ -27,6 +27,8 @@ class CountryMovementTest extends TestCase
             ->assertSee('A Data Inicial não pode ser maior que a Data Final.')
             ->filterTable('params', ['data_ini' => '2026-11-01', 'data_fim' => '2026-11-30'])
             ->assertSee(['China (CN)', '100,00%', 'Total: 1 embarques e 3 containers'])
+            ->callAction('pdf')
+            ->assertFileDownloaded('movimento-por-pais.pdf')
             ->filterTable('params', ['data_ini' => '2026-11-01', 'data_fim' => '2026-11-30', 'impor_expor' => 'e'])
             ->assertSee('Nenhum embarque encontrado para os filtros informados.');
     }
