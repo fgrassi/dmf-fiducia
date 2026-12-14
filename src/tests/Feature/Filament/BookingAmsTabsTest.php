@@ -63,7 +63,7 @@ class BookingAmsTabsTest extends TestCase
             ->assertHasNoActionErrors();
 
         $registration = DB::table('ams_africa')->first();
-        $this->assertMatchesRegularExpression('/^\d{10,11}_[A-Za-z0-9]{12}\.pdf$/', $registration->arquivo);
+        $this->assertMatchesRegularExpression('/^\d{9,10}_[A-Za-z0-9]{12}\.pdf$/', $registration->arquivo);
         Storage::disk('tracking_uploads')->assertExists("ams_africa/{$registration->arquivo}");
         $this->assertNotNull($registration->data_confirmacao);
         $this->assertSame(3, (int) $booking->fresh()->status_ams_africa);
