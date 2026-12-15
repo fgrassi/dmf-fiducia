@@ -10,7 +10,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
-/** Membros do grupo (showSuccess do legado): adicionar empresa e remover. */
+/** Membros do grupo (showSuccess do legado): adicionar empresa e remover; a lista mostra nome e CNPJ. */
 class MembersRelationManager extends RelationManager
 {
     protected static string $relationship = 'membros';
@@ -25,7 +25,9 @@ class MembersRelationManager extends RelationManager
             ->emptyStateHeading('Nenhum registro adicionado')
             ->columns([
                 TextColumn::make('pessoa.nome')
-                    ->label('Empresa'),
+                    ->label('Nome'),
+                TextColumn::make('pessoa.cnpj')
+                    ->label('CNPJ'),
             ])
             ->headerActions([
                 CreateAction::make()

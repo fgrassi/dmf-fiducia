@@ -36,7 +36,7 @@ class CompanyGroupResourceTest extends TestCase
         $user = $this->user('admin');
         $this->actingAs($user);
         $group = GrupoEmpresa::create(['nome' => 'Grupo FASA']);
-        $companyId = DB::table('pessoa')->insertGetId(['nome' => 'Cliente A']);
+        $companyId = DB::table('pessoa')->insertGetId(['nome' => 'Cliente A', 'cnpj' => '12345678000199']);
 
         $manager = Livewire::test(MembersRelationManager::class, ['ownerRecord' => $group, 'pageClass' => EditCompanyGroup::class]);
 
@@ -48,6 +48,8 @@ class CompanyGroupResourceTest extends TestCase
         $this->assertSame($companyId, (int) $member->pessoa_id);
         $this->assertSame($user->getKey(), (int) $member->created_by);
         $this->assertNotNull($member->created_at);
+
+        $manager->assertCanSeeTableRecords([$member])->assertSee(['Cliente A', '12345678000199']);
 
         $manager->callTableAction(DeleteAction::class, $member);
 
