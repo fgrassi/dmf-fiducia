@@ -49,6 +49,13 @@ return [
         'webhook_secret' => env('INTEGRATOR_WEBHOOK_SECRET'),
     ],
 
+    // API do draft online (intranet): gera o link público do cliente. O e-mail só identifica o usuário na intranet (a API exige um).
+    'draft_token' => [
+        'url' => env('DRAFT_TOKEN_API_URL'),
+        'email' => env('DRAFT_TOKEN_EMAIL', 'suporte1@dmflog.com.br'),
+        'name' => env('DRAFT_TOKEN_NAME', 'DMF'),
+    ],
+
     // API de NFS-e: por padrão a do config_nfse (banco). Em dev/homologação, apontar aqui para não emitir em produção.
     'nfse' => [
         'url' => env('NFSE_API_URL'),

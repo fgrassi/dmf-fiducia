@@ -9,6 +9,7 @@ use App\Actions\Booking\Bls\ImportOnlineDrafts;
 use App\Actions\Booking\Bls\OnlineDraftDetails;
 use App\Actions\Booking\Bls\PendingDrafts;
 use App\Actions\Booking\Bls\ProtestLetterPdf;
+use App\Actions\Booking\Bls\RequestDraftToken;
 use App\Actions\Booking\Bls\SaveContainerDamages;
 use App\Actions\Booking\Bls\ToggleOnlineBl;
 use App\Models\Bl;
@@ -16,6 +17,7 @@ use App\Models\Container;
 use App\Models\Embarque;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\Concerns\LegacySchema;
@@ -99,6 +101,34 @@ class BlDraftsTest extends TestCase
         $this->assertSame(['f', 'aberto', 'ACME', 'ORIGIN', 3000.5, 901.0, 40.25], [$bl->status_bl_online, $bl->status, $bl->shipper, $bl->freight_at, (float) $bl->gross_weight, (float) $bl->net_weight, (float) $bl->volume]);
         $this->assertSame(['AAAA1', 'BBBB2'], Container::where('bl_id', $bl->getKey())->orderBy('container_id')->pluck('numero')->all());
         $this->assertSame(['OLD-STYLE'], Container::where('bl_id', Bl::where('bl_online_id', $legacy)->value('bl_id'))->pluck('numero')->all());
+    }
+
+    public function test_requesting_the_draft_token_saves_the_link_and_renews_it_on_the_next_request(): void
+    {
+        config(['services.draft_token.url' => 'https://api.test/drafts/generate-token']);
+        $booking = $this->booking(['pessoa_id_cliente' => 7]);
+        Http::fake(['api.test/*' => Http::sequence()
+            ->push(['data' => ['public_url' => 'https://c.test/draft/abc', 'token' => 'abc', 'expires_at' => '2026-02-01 00:00:00']])
+            ->push(['data' => ['public_url' => 'https://c.test/draft/abc', 'token' => 'abc']])
+            ->push(['message' => 'Boom'], 422)]);
+
+        $result = app(RequestDraftToken::class)($booking);
+        DB::table('bl_online_tokens')->update(['email_enviado_para' => 'x@y.z']);
+        app(RequestDraftToken::class)($booking);
+
+        $this->assertSame(['https://c.test/draft/abc', '01/02/2026 00:00'], [$result['url'], $result['expires_at']]);
+        $this->assertSame([['abc', 7, null]], DB::table('bl_online_tokens')->get()->map(fn ($t) => [$t->token, (int) $t->company_id, $t->email_enviado_para])->all());
+        Http::assertSent(fn ($request) => $request['booking_id'] === $booking->getKey() && $request['company_id'] === 7 && $request['emails'][0]['email'] !== '');
+
+        $this->expectExceptionMessage('Boom');
+        app(RequestDraftToken::class)($booking);
+    }
+
+    public function test_requesting_the_draft_token_needs_the_api_and_an_exporter(): void
+    {
+        config(['services.draft_token.url' => '']);
+        $this->expectException(DomainException::class);
+        app(RequestDraftToken::class)($this->booking(['pessoa_id_cliente' => 7]));
     }
 
     public function test_importing_nothing_or_what_was_already_imported_is_refused(): void
