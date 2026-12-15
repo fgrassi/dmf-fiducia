@@ -27,6 +27,7 @@ use App\Actions\Seguro\AllowInsuranceCharge;
 use App\Actions\Seguro\LinkInsuranceQuotation;
 use App\Filament\Resources\Embarques\EmbarqueResource;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueForm;
+use App\Filament\Support\DraftLinkAction;
 use App\Models\Embarque;
 use Carbon\Carbon;
 use Closure;
@@ -115,6 +116,8 @@ class ViewEmbarque extends ViewRecord
                     ->visible(fn (Embarque $record) => BookingCoverPdf::allows($record))
                     ->action(fn (Embarque $record) => app(BookingCoverPdf::class)($record)),
                 $this->shippingInstructionAction(),
+                DraftLinkAction::make('linkBlOnline')
+                    ->visible(fn (Embarque $record) => $record->impor_expor === 'e' && $record->tipo_embarque !== 'a'),
                 Action::make('instrucaoCobranca')
                     ->label('Instrução de cobrança')
                     ->icon(Heroicon::OutlinedArrowDownTray)

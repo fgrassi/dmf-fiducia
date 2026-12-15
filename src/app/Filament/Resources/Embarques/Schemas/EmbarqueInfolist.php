@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Embarques\Schemas;
 
 use App\Actions\Booking\QuickEditBooking;
+use App\Filament\Support\DraftLinkAction;
 use App\Filament\Support\OperationBadge;
 use App\Models\Cidade;
 use App\Models\Container;
@@ -171,6 +172,20 @@ class EmbarqueInfolist
                                         ->boolean())
                                     ->values()
                                     ->all()),
+                            Section::make('Link BL Online')
+                                ->key('link_bl_online_section')
+                                ->headerActions([DraftLinkAction::make('solicitarLinkBlOnline')->size('xs')])
+                                ->columns(1)
+                                ->compact()
+                                ->schema([
+                                    TextEntry::make('link_bl_online')
+                                        ->hiddenLabel()
+                                        ->state(fn (Embarque $record) => DraftLinkAction::currentUrl($record))
+                                        ->url(fn (?string $state) => $state, shouldOpenInNewTab: true)
+                                        ->copyable()
+                                        ->extraAttributes(['class' => 'break-all'])
+                                        ->placeholder('Não solicitado'),
+                                ]),
                             Section::make('Consignar MBL para')
                                 ->columns(1)
                                 ->compact()

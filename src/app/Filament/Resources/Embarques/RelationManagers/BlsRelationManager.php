@@ -7,12 +7,12 @@ use App\Actions\Booking\Bls\ImportOnlineDrafts;
 use App\Actions\Booking\Bls\OnlineDraftDetails;
 use App\Actions\Booking\Bls\PendingDrafts;
 use App\Actions\Booking\Bls\ProtestLetterPdf;
-use App\Actions\Booking\Bls\RequestDraftToken;
 use App\Actions\Booking\Bls\SaveBl;
 use App\Actions\Booking\Bls\SaveContainerDamages;
 use App\Actions\Booking\Bls\ToggleOnlineBl;
 use App\Filament\Resources\Bls\BlResource;
 use App\Filament\Support\BlPrintActions;
+use App\Filament\Support\DraftLinkAction;
 use App\Models\Bl;
 use App\Models\Embarque;
 use DomainException;
@@ -87,7 +87,7 @@ class BlsRelationManager extends RelationManager
                     ->url(fn (): string => BlResource::getUrl('create', ['embarque' => $this->booking()]))
                     ->openUrlInNewTab(),
                 $this->onlineDraftsAction(),
-                $this->draftLinkAction(),
+                DraftLinkAction::make('draftLink', fn (): Embarque => $this->booking()),
                 $this->damagesAction(),
             ])
             ->recordActions([
@@ -172,36 +172,6 @@ class BlsRelationManager extends RelationManager
                     ->title("{$result['imported']} draft(s) importado(s)")
                     ->body($result['skipped'] || $result['errors'] ? "{$result['skipped']} ignorado(s), {$result['errors']} com erro." : null)
                     ->color($result['errors'] ? 'warning' : 'success')
-                    ->send();
-            });
-    }
-
-    /** "Solicitar link": gera (ou renova) o link do BL online que o cliente usa para mandar o draft. */
-    private function draftLinkAction(): Action
-    {
-        return Action::make('draftLink')
-            ->label('Solicitar link do Draft Online')
-            ->icon(Heroicon::OutlinedLink)
-            ->color('gray')
-            ->requiresConfirmation()
-            ->modalDescription(fn (): ?string => ($url = $this->pendingDrafts()['token']['url'] ?? null) ? "Já existe um link ({$url}). Solicitar de novo renova a validade." : null)
-            ->action(function (): void {
-                try {
-                    $token = app(RequestDraftToken::class)($this->booking());
-                } catch (DomainException $e) {
-                    Notification::make()
-                        ->title($e->getMessage())
-                        ->danger()
-                        ->send();
-
-                    return;
-                }
-
-                Notification::make()
-                    ->title('Link gerado')
-                    ->body("{$token['url']} (expira em {$token['expires_at']})")
-                    ->success()
-                    ->persistent()
                     ->send();
             });
     }

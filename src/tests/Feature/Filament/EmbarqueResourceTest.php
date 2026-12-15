@@ -21,6 +21,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Resources\RelationManagers\RelationGroup;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -88,6 +89,24 @@ class EmbarqueResourceTest extends TestCase
         Livewire::test(ViewEmbarque::class, ['record' => $booking->getKey()])
             ->assertOk()
             ->assertSee(['IMP1', 'Importação', 'Marítimo', 'ACME', 'Aberto']);
+    }
+
+    public function test_view_page_requests_the_online_bl_link_from_the_summary_and_shows_it(): void
+    {
+        $this->actingAs($this->user('booking'));
+        config(['services.draft_token.url' => 'https://api.test/generate-token']);
+        Http::fake(['api.test/*' => Http::response(['data' => ['public_url' => 'https://c.test/draft/xyz', 'token' => 'xyz']])]);
+        $export = $this->booking(['impor_expor' => 'e', 'tipo_embarque' => 'm', 'cliente_id' => 1, 'pessoa_id_cliente' => 5]);
+        $import = $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 'm', 'cliente_id' => 1]);
+
+        Livewire::test(ViewEmbarque::class, ['record' => $export->getKey()])
+            ->assertSee(['Link BL Online', 'Não solicitado'])
+            ->callAction(TestAction::make('solicitarLinkBlOnline')->schemaComponent('link_bl_online_section'))
+            ->assertNotified('Link gerado');
+
+        $this->assertSame('https://c.test/draft/xyz', DB::table('bl_online_tokens')->where('booking_id', $export->getKey())->value('url'));
+        Livewire::test(ViewEmbarque::class, ['record' => $export->getKey()])->assertSee('https://c.test/draft/xyz');
+        Livewire::test(ViewEmbarque::class, ['record' => $import->getKey()])->assertDontSee('Link BL Online');
     }
 
     public function test_view_page_lists_the_goods_with_the_columns_of_each_operation(): void
