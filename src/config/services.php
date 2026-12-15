@@ -54,6 +54,8 @@ return [
         'url' => env('DRAFT_TOKEN_API_URL'),
         'email' => env('DRAFT_TOKEN_EMAIL', 'suporte1@dmflog.com.br'),
         'name' => env('DRAFT_TOKEN_NAME', 'DMF'),
+        // token Bearer do POST /api/drafts/create (a intranet manda o draft enviado); vazio = endpoint recusa (503)
+        'receive_token' => env('DRAFT_RECEIVE_TOKEN'),
     ],
 
     // API de NFS-e: por padrão a do config_nfse (banco). Em dev/homologação, apontar aqui para não emitir em produção.
