@@ -6,6 +6,7 @@ use App\Actions\Expenses\MergeExpenseCategories;
 use App\Filament\Clusters\ExpenseSettings;
 use App\Filament\Resources\ExpenseCategories\Pages\ManageExpenseCategories;
 use App\Models\CategoriaDespesa;
+use App\Models\PlanoContaDespesa;
 use BackedEnum;
 use DomainException;
 use Filament\Actions\BulkAction;
@@ -18,11 +19,12 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 
-/** despesa/categoriaDespesa (legado): categorias das despesas da empresa, com "Unir selecionadas". */
+/** despesa/categoriaDespesa (legado): categorias das despesas da empresa, com a conta contábil de cada uma, "Unir selecionadas" e Exportar XLS. */
 class ExpenseCategoryResource extends Resource
 {
     protected static ?string $model = CategoriaDespesa::class;
@@ -66,6 +68,13 @@ class ExpenseCategoryResource extends Resource
                     ->label('Nome')
                     ->searchable()
                     ->sortable(),
+                // editContaCategoriaDespesa (legado): a conta contábil da categoria, editada direto na lista; vazio tira a conta
+                SelectColumn::make('plano_conta_despesa_id')
+                    ->label('Conta contábil')
+                    ->options(fn () => PlanoContaDespesa::query()->orderByRaw('CAST(classificacao AS UNSIGNED)')->orderBy('nome')->get()->mapWithKeys(fn (PlanoContaDespesa $account) => [$account->getKey() => $account->label()]))
+                    ->searchable()
+                    ->placeholder('Não definido')
+                    ->rules(['nullable', 'exists:plano_conta_despesa,id']),
             ])
             ->recordActions([
                 EditAction::make(),

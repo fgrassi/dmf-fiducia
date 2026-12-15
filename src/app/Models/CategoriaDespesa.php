@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasReferences;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CategoriaDespesa extends Model
 {
@@ -22,4 +23,9 @@ class CategoriaDespesa extends Model
         'despesa' => 'categoria_despesa_id',
         'despesa_vencimento' => 'categoria_despesa_id',
     ];
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(PlanoContaDespesa::class, 'plano_conta_despesa_id');
+    }
 }

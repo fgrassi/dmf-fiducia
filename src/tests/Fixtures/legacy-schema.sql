@@ -43,7 +43,7 @@ CREATE TABLE "capa_processo_despesa_item" ("capa_processo_despesa_item_id" INTEG
 CREATE TABLE "capa_processo_manual" ("capa_processo_manual_id" INTEGER PRIMARY KEY AUTOINCREMENT, "moeda_id" INTEGER NOT NULL, "valor_cotacao" REAL, "numero" INTEGER, "created_by" INTEGER, "created_at" TEXT, "payment_date" TEXT, "capa_processo_arquivo_id" INTEGER, "cliente_id" INTEGER, "ref_expense" INTEGER, "ref_currency_br" INTEGER NOT NULL, "ref_currency_sr" INTEGER NOT NULL, "buying_rate" REAL, "selling_rate" REAL, "moeda_usd_eur" INTEGER, "valor_usd_eur" REAL, "nome_cliente" TEXT);
 CREATE TABLE "capa_processo_receita_item" ("capa_processo_receita_item_id" INTEGER PRIMARY KEY AUTOINCREMENT, "capa_processo_id" INTEGER NOT NULL, "fin_expenses_values_id" INTEGER NOT NULL, "nome" TEXT NOT NULL, "valor" REAL NOT NULL);
 CREATE TABLE "cargos" ("cargos_id" INTEGER PRIMARY KEY AUTOINCREMENT, "nome" TEXT);
-CREATE TABLE "categoria_despesa" ("categoria_despesa_id" INTEGER PRIMARY KEY AUTOINCREMENT, "nome" TEXT NOT NULL);
+CREATE TABLE "categoria_despesa" ("categoria_despesa_id" INTEGER PRIMARY KEY AUTOINCREMENT, "nome" TEXT NOT NULL, "plano_conta_despesa_id" INTEGER);
 CREATE TABLE "centro_custo" ("centro_custo_id" INTEGER PRIMARY KEY AUTOINCREMENT, "nome" TEXT NOT NULL);
 CREATE TABLE "cia_aerea" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "name" TEXT, "acronym" TEXT, "cnpj" TEXT, "dados_bancarios" TEXT);
 CREATE TABLE "cia_seguro" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "name" TEXT, "cnpj" TEXT, "dados_bancarios" TEXT);
@@ -354,6 +354,7 @@ CREATE TABLE "pessoa_tipo_pessoa" ("tipo_pessoa_id" INTEGER, "pessoa_id" INTEGER
 CREATE TABLE "pessoa_trading" ("pessoa_trading_id" INTEGER PRIMARY KEY AUTOINCREMENT, "pessoa_id" INTEGER NOT NULL, "trading_id" INTEGER NOT NULL);
 CREATE TABLE "pessoa_usuario" ("pessoa_usuario_id" INTEGER PRIMARY KEY AUTOINCREMENT, "usuario_id" INTEGER, "pessoa_id" INTEGER, "cargos_id" INTEGER);
 CREATE TABLE "pessoa_usuario_tipo_usuario" ("pessoa_usuario_id" INTEGER, "tipo_usuario_id" INTEGER);
+CREATE TABLE "plano_conta_despesa" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "codigo" TEXT NOT NULL, "classificacao" TEXT, "nome" TEXT NOT NULL);
 CREATE TABLE "pop" ("pop_id" INTEGER PRIMARY KEY AUTOINCREMENT, "titulo" TEXT NOT NULL, "observacao" TEXT, "created_at" TEXT, "created_by" INTEGER NOT NULL, "updated_at" TEXT, "updated_by" INTEGER);
 CREATE TABLE "porte" ("porte_id" INTEGER PRIMARY KEY AUTOINCREMENT, "nome" TEXT);
 CREATE TABLE "porto" ("porto_id" INTEGER PRIMARY KEY AUTOINCREMENT, "cidades_id" INTEGER, "nome" TEXT, "ref_pais" INTEGER, "ref_estado" INTEGER, "uncode" TEXT, "us_code" INTEGER, "tipo" TEXT, "despachante_id" INTEGER);
@@ -448,6 +449,7 @@ CREATE UNIQUE INDEX "fin_email_texto_uk_fin_email_texto_mnemonico" ON "fin_email
 CREATE UNIQUE INDEX "fin_sicredi_webhook_evento_uq_fin_sicredi_webhook_evento_id" ON "fin_sicredi_webhook_evento" ("id_evento_webhook");
 CREATE UNIQUE INDEX "integracao_portal_evento_uq_embarque_dedup" ON "integracao_portal_evento" ("embarque_id", "deduplication_key");
 CREATE UNIQUE INDEX "notice_settings_notice_settings_notice_unique" ON "notice_settings" ("notice");
+CREATE UNIQUE INDEX "plano_conta_despesa_uk_plano_conta_despesa_codigo" ON "plano_conta_despesa" ("codigo");
 CREATE UNIQUE INDEX "sf_guard_group_name" ON "sf_guard_group" ("name");
 CREATE UNIQUE INDEX "sf_guard_permission_name" ON "sf_guard_permission" ("name");
 CREATE UNIQUE INDEX "sf_guard_user_email_address" ON "sf_guard_user" ("email_address");
