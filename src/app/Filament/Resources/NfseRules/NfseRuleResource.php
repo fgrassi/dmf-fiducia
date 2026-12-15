@@ -6,6 +6,7 @@ use App\Actions\Cobranca\Nfse\ServiceTaker;
 use App\Actions\NfseRules\SaveNfseRule;
 use App\Filament\Resources\NfseRules\Pages\ManageNfseRules;
 use App\Models\FinClientsNfseRegra;
+use App\Models\GrupoEmpresa;
 use App\Models\Pessoa;
 use App\Models\RegraDespesaCobranca;
 use BackedEnum;
@@ -24,18 +25,20 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
 use UnitEnum;
 
-/** nfseRegraCliente (legado): regras de NFS-e por cliente e operação, lidas na emissão (tomador padrão e bloqueio) pela operação do embarque. */
+/** nfseRegraCliente (legado): regras de NFS-e por cliente ou grupo de empresas e operação, lidas na emissão (tomador padrão e bloqueio) pela operação do embarque; a regra do cliente prevalece sobre a do grupo. */
 class NfseRuleResource extends Resource
 {
     public const TAKERS = [ServiceTaker::CLIENT => 'Cliente da Reserva', ServiceTaker::BL => 'Dados do BL'];
 
     public const OPERATIONS = ['i' => 'Importação', 'e' => 'Exportação'];
 
+    public const SCOPES = ['cliente' => 'Cliente', 'grupo' => 'Grupo de empresas'];
+
     protected static ?string $model = FinClientsNfseRegra::class;
 
     protected static ?string $modelLabel = 'Regra de NFS-e';
 
-    protected static ?string $pluralModelLabel = 'Regras de NFS-e por Cliente';
+    protected static ?string $pluralModelLabel = 'Regras de NFS-e';
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-check';
 
@@ -53,9 +56,25 @@ class NfseRuleResource extends Resource
     {
         return $schema
             ->components([
+                Select::make('scope')
+                    ->label('Aplicar a')
+                    ->options(self::SCOPES)
+                    ->default('cliente')
+                    ->required()
+                    ->live()
+                    ->dehydrated(false),
+                Select::make('grupo_empresa_id')
+                    ->label('Grupo de empresas')
+                    ->options(fn () => GrupoEmpresa::query()->orderBy('nome')->pluck('nome', 'grupo_empresa_id'))
+                    ->searchable()
+                    ->required(fn (Get $get) => $get('scope') === 'grupo')
+                    ->visible(fn (Get $get) => $get('scope') === 'grupo')
+                    ->helperText('Grupos cadastrados em Grupo de Empresas.')
+                    ->columnSpanFull(),
                 Select::make('ref_client')
                     ->label('Cliente')
-                    ->required()
+                    ->required(fn (Get $get) => $get('scope') !== 'grupo')
+                    ->visible(fn (Get $get) => $get('scope') !== 'grupo')
                     ->searchable()
                     ->getSearchResultsUsing(fn (string $search) => Pessoa::query()
                         ->where('nome', 'like', "%{$search}%")
@@ -70,12 +89,14 @@ class NfseRuleResource extends Resource
                     ->options(self::OPERATIONS)
                     ->default('i')
                     ->required()
-                    ->helperText('Cada cliente pode ter uma regra de importação e outra de exportação.')
-                    // incluir para um cliente e operação que já têm regra atualiza a regra (legado); só a edição pode colidir
+                    ->helperText('Cada cliente ou grupo pode ter uma regra de importação e outra de exportação. A regra do cliente prevalece sobre a do grupo. Se o cliente estiver em mais de um grupo com regra nesta operação, vale a alterada por último.')
+                    // incluir para um cliente (ou grupo) e operação que já têm regra atualiza a regra (legado); só a edição pode colidir
                     ->rule(fn (?FinClientsNfseRegra $record, Get $get) => Rule::unique('fin_clients_nfse_regra', 'impor_expor')
-                        ->where('ref_client', $get('ref_client'))
+                        ->where(fn ($query) => $get('scope') === 'grupo'
+                            ? $query->where('grupo_empresa_id', $get('grupo_empresa_id'))->whereNull('ref_client')
+                            : $query->where('ref_client', $get('ref_client')))
                         ->ignore($record?->getKey()), fn (?FinClientsNfseRegra $record) => $record !== null)
-                    ->validationMessages(['unique' => 'Já existe regra deste cliente para esta operação.']),
+                    ->validationMessages(['unique' => 'Já existe regra deste cliente ou grupo para esta operação.']),
                 Select::make('tomador')
                     ->label('Tomador')
                     ->options(self::TAKERS)
@@ -107,19 +128,28 @@ class NfseRuleResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with(['client', 'updatedBy', 'expenseRules']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['client', 'group', 'updatedBy', 'expenseRules']))
             ->defaultSort(fn (Builder $query) => $query
+                ->orderBy(GrupoEmpresa::select('nome')->whereColumn('grupo_empresa.grupo_empresa_id', 'fin_clients_nfse_regra.grupo_empresa_id'))
                 ->orderBy(Pessoa::select('nome')->whereColumn('pessoa.pessoa_id', 'fin_clients_nfse_regra.ref_client'))
                 ->orderByDesc('impor_expor'))
             ->columns([
-                TextColumn::make('client.nome')
-                    ->label('Cliente')
-                    ->searchable(),
+                TextColumn::make('scope')
+                    ->label('Aplica a')
+                    ->state(fn (FinClientsNfseRegra $r) => $r->isGroupRule() ? 'Grupo' : 'Cliente'),
+                TextColumn::make('target')
+                    ->label('Cliente / Grupo')
+                    ->wrap()
+                    ->state(fn (FinClientsNfseRegra $r) => $r->isGroupRule() ? $r->group?->nome : $r->client?->nome)
+                    ->searchable(query: fn (Builder $query, string $search) => $query
+                        ->whereHas('client', fn ($c) => $c->where('nome', 'like', "%{$search}%"))
+                        ->orWhereHas('group', fn ($g) => $g->where('nome', 'like', "%{$search}%"))),
                 TextColumn::make('impor_expor')
                     ->label('Operação')
                     ->formatStateUsing(fn ($state) => self::OPERATIONS[$state] ?? $state),
                 TextColumn::make('tomador')
                     ->label('Tomador')
+                    ->wrap()
                     ->formatStateUsing(fn ($state) => self::TAKERS[$state] ?? $state),
                 IconColumn::make('bloquear_emissao')
                     ->label('Bloqueia emissão')
@@ -140,6 +170,7 @@ class NfseRuleResource extends Resource
                 EditAction::make()
                     ->mutateRecordDataUsing(fn (array $data, FinClientsNfseRegra $record) => [
                         ...$data,
+                        'scope' => $record->isGroupRule() ? 'grupo' : 'cliente',
                         'expense_rules' => $record->expenseRules()->pluck('regra_despesa_cobranca.regra_despesa_cobranca_id')->all(),
                     ])
                     ->using(fn (FinClientsNfseRegra $record, array $data) => app(SaveNfseRule::class)($data, auth()->id(), $record)),

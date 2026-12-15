@@ -6,6 +6,7 @@ use App\Actions\Cobranca\Recalculation\ChargeRates;
 use App\Models\Embarque;
 use App\Models\FinCharges;
 use App\Models\FinChargesNfse;
+use App\Models\FinClientsNfseRegra;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -41,23 +42,16 @@ class ServiceTaker
         'RORAIMA' => 'RR', 'SANTA CATARINA' => 'SC', 'SAO PAULO' => 'SP', 'SERGIPE' => 'SE', 'TOCANTINS' => 'TO',
     ];
 
-    /** fin_clients_nfse_regra do cliente da reserva na operação do embarque (importação ou exportação). */
-    public static function rule(Embarque $embarque): ?stdClass
+    /** Regra de NFS-e do cliente da reserva (ou do grupo dele, a do cliente prevalece) na operação do embarque (importação ou exportação). */
+    public static function rule(Embarque $embarque): ?FinClientsNfseRegra
     {
-        $client = ChargeRates::clientId($embarque);
-
-        return $client > 0
-            ? DB::table('fin_clients_nfse_regra')
-                ->where('ref_client', $client)
-                ->where('impor_expor', $embarque->impor_expor)
-                ->first()
-            : null;
+        return FinClientsNfseRegra::applicableTo(ChargeRates::clientId($embarque), $embarque->impor_expor);
     }
 
     /** clienteBloqueiaEmissaoPorEmbarque: flag "bloquear emissão" da regra. */
     public static function blockedByRule(Embarque $embarque): bool
     {
-        return (int) self::rule($embarque)?->bloquear_emissao === 1;
+        return (bool) self::rule($embarque)?->bloquear_emissao;
     }
 
     /** resolveBlDaCobranca: o BL da IC ou o único BL da reserva. */

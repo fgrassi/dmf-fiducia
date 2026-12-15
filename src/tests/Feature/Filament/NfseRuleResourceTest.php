@@ -5,6 +5,7 @@ namespace Tests\Feature\Filament;
 use App\Filament\Resources\NfseRules\Pages\ManageNfseRules;
 use App\Models\FinClientsNfseRegra;
 use App\Models\User;
+use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -34,5 +35,24 @@ class NfseRuleResourceTest extends TestCase
             ->assertHasFormErrors(['impor_expor' => 'unique']);
 
         $this->assertSame('e', FinClientsNfseRegra::find(2)->impor_expor);
+    }
+
+    public function test_a_rule_can_be_created_for_a_group_of_companies(): void
+    {
+        DB::table('grupo_empresa')->insert(['grupo_empresa_id' => 9, 'nome' => 'Grupo Sul']);
+
+        Livewire::test(ManageNfseRules::class)
+            ->callAction(CreateAction::class, ['scope' => 'grupo', 'grupo_empresa_id' => 9, 'impor_expor' => 'e', 'tomador' => 'bl', 'justificativa' => 'regra do grupo'])
+            ->assertHasNoActionErrors();
+
+        $rule = FinClientsNfseRegra::sole();
+        $this->assertSame([null, 9, 'e'], [$rule->ref_client, $rule->grupo_empresa_id, $rule->impor_expor]);
+    }
+
+    public function test_a_group_rule_needs_the_group(): void
+    {
+        Livewire::test(ManageNfseRules::class)
+            ->callAction(CreateAction::class, ['scope' => 'grupo', 'impor_expor' => 'e', 'tomador' => 'bl', 'justificativa' => 'regra do grupo'])
+            ->assertHasActionErrors(['grupo_empresa_id' => 'required']);
     }
 }

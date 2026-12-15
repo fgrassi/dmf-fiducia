@@ -20,6 +20,7 @@ use App\Models\Embarque;
 use App\Models\FinCharges;
 use App\Models\FinChargesLog;
 use App\Models\FinChargesNfse;
+use App\Models\FinClientsNfseRegra;
 use App\Models\FinExpensesValues;
 use App\Services\Cobranca\ChargeDetails;
 use Closure;
@@ -221,7 +222,7 @@ class GenerateCharges
     }
 
     /**
-     * montarGruposIcPorRegraDespesa: cliente com "separar NF por grupo de despesas" na operação do embarque tem uma IC por regra do modal;
+     * montarGruposIcPorRegraDespesa: cliente (ou o grupo dele) com "separar NF por grupo de despesas" na operação do embarque tem uma IC por regra do modal;
      * o que sobra vai para "Demais despesas". Sem fatiar (lista vazia) quando só um grupo teria itens.
      *
      * @param  Collection<int, FinExpensesValues>  $expenses
@@ -229,10 +230,7 @@ class GenerateCharges
      */
     private function ruleGroups(Embarque $b, Collection $expenses, int $clientId): array
     {
-        $rule = DB::table('fin_clients_nfse_regra')
-            ->where('ref_client', $clientId)
-            ->where('impor_expor', $b->impor_expor)
-            ->first();
+        $rule = FinClientsNfseRegra::applicableTo($clientId, $b->impor_expor);
 
         if (! $rule || ! $rule->separar_nf_grupo_despesas) {
             return [];
