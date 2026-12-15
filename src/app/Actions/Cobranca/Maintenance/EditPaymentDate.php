@@ -11,8 +11,8 @@ use DomainException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * editDataPagamento (legado): o gerente ou o supervisor financeiro altera a data de pagamento (baixa bancária ou por
- * boleto) ou o vencimento do boleto (baixa por boleto) e a mudança fica no histórico da cobrança.
+ * editDataPagamento (legado): o gerente ou o supervisor financeiro altera a data de pagamento (baixa bancária, por
+ * boleto ou manual) ou o vencimento do boleto (baixa por boleto) e a mudança fica no histórico da cobrança.
  */
 class EditPaymentDate
 {
@@ -31,11 +31,11 @@ class EditPaymentDate
         return (bool) $user?->hasLegacyCredential(['manager', 'supervisor']);
     }
 
-    /** O campo só existe na baixa que o grava: a data de pagamento em baixa bancária ou por boleto, o vencimento só no boleto. */
+    /** O campo só existe na baixa que o grava: a data de pagamento em qualquer baixa, o vencimento só no boleto. */
     public static function appliesTo(FinCharges $charge, string $field): bool
     {
         return match ($field) {
-            self::PAYMENT_DATE => in_array($charge->status, [ChargeStatus::Paid, ChargeStatus::Boleto], true),
+            self::PAYMENT_DATE => $charge->status->isSettled(),
             self::BOLETO_DUE_DATE => $charge->status === ChargeStatus::Boleto,
             default => false,
         };
@@ -53,7 +53,7 @@ class EditPaymentDate
 
         if (! self::appliesTo($charge, $field)) {
             throw new DomainException($field === self::PAYMENT_DATE
-                ? 'A data de pagamento só pode ser alterada em IC com baixa bancária ou por boleto.'
+                ? 'A data de pagamento só pode ser alterada em IC já baixada.'
                 : 'O vencimento do boleto só pode ser alterado em IC com baixa por boleto.');
         }
 

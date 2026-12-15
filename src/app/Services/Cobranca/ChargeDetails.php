@@ -20,7 +20,7 @@ class ChargeDetails
         'criacao' => 'Criação da IC', 'recalculo' => 'Recálculo', 'baixa_bancaria' => 'Baixa bancária', 'baixa_boleto' => 'Baixa por boleto',
         'baixa_manual' => 'Baixa manual', 'remocao_baixa' => 'Remoção de baixa', 'desconto' => 'Desconto', 'edit_iof' => 'Alteração de IOF',
         'edit_due_date' => 'Alteração de vencimento', 'edit_payment_date' => 'Alteração da data de pagamento',
-        'edit_payment_confirmation' => 'Alteração do vencimento do boleto', 'recria_pdf' => 'Recriação de PDF', 'associacao_nf' => 'Associação de NF', 'exclusao' => 'Exclusão da IC',
+        'edit_payment_confirmation' => 'Alteração do vencimento do boleto', 'edit_ref_bank' => 'Alteração do banco do recebimento', 'recria_pdf' => 'Recriação de PDF', 'associacao_nf' => 'Associação de NF', 'exclusao' => 'Exclusão da IC',
         'alteracao' => 'Alteração', 'substituicao_nfse' => 'Substituição de NFS-e', 'exclusao_despesa' => 'Exclusão de despesa(s)',
     ];
 

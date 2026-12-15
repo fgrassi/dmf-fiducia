@@ -12,6 +12,7 @@ use App\Actions\Cobranca\Listing\ChargeDueDate;
 use App\Actions\Cobranca\Maintenance\EditDueDate;
 use App\Actions\Cobranca\Maintenance\EditPartyData;
 use App\Actions\Cobranca\Maintenance\EditPaymentDate;
+use App\Actions\Cobranca\Maintenance\EditReceivingBank;
 use App\Actions\Cobranca\Nfse\IssueNfse;
 use App\Actions\Cobranca\Rates\SaveCustomRate;
 use App\Actions\Cobranca\Receipts\CalculateReceiptValues;
@@ -42,8 +43,10 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\IconPosition;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /** Página da cobrança (showSuccess do legado): coluna esquerda com os dados financeiros, direita com baixa/recibos/NFS-e. */
@@ -184,6 +187,57 @@ class ChargeInfolist
                         ? Carbon::parse($r->getRawOriginal($field))->format('d/m/Y')
                         : null)
                     ->suffixAction(self::editPaymentDate($field, $label)),
+            ]);
+    }
+
+    /** Banco do recebimento da baixa manual, informado direto na página (x-editable select do legado): gerente ou supervisor. */
+    private static function editReceivingBank(): Action
+    {
+        return Action::make('editar_ref_bank')
+            ->icon(Heroicon::PencilSquare)
+            ->tooltip('Alterar banco do recebimento')
+            ->modalHeading('Banco do recebimento')
+            ->modalWidth('sm')
+            ->visible(fn (FinCharges $record) => EditPaymentDate::allowed(auth()->user()))
+            ->fillForm(fn (FinCharges $record) => ['ref_bank' => $record->ref_bank])
+            ->schema([
+                Select::make('ref_bank')
+                    ->label('Banco')
+                    ->options(fn () => DB::table('cmn_banks')->orderBy('name')->get()->mapWithKeys(fn ($b) => [$b->id => EditReceivingBank::name($b)]))
+                    ->searchable()
+                    ->required(),
+            ])
+            ->action(function (array $data, FinCharges $record, Action $action) {
+                try {
+                    app(EditReceivingBank::class)($record, (int) $data['ref_bank'], auth()->user());
+                } catch (DomainException $e) {
+                    Notification::make()->title($e->getMessage())->danger()->send();
+                    $action->halt();
+                }
+
+                Notification::make()->title('Banco do recebimento atualizado.')->success()->send();
+            });
+    }
+
+    /** Linha Banco da baixa manual: o ícone de aviso sinaliza o que falta para o arquivo de integração contábil. */
+    private static function receivingBank(): Grid
+    {
+        return Grid::make(['default' => 2])
+            ->schema([
+                TextEntry::make('ref_bank_label')
+                    ->hiddenLabel()
+                    ->state('Banco')
+                    ->weight('bold'),
+                TextEntry::make('ref_bank')
+                    ->hiddenLabel()
+                    ->alignEnd()
+                    ->placeholder('—')
+                    ->state(fn (FinCharges $r) => $r->ref_bank ? EditReceivingBank::name(DB::table('cmn_banks')->where('id', $r->ref_bank)->first()) : null)
+                    ->icon(fn (FinCharges $r) => $r->ref_bank ? null : Heroicon::ExclamationCircle)
+                    ->iconColor('danger')
+                    ->iconPosition(IconPosition::After)
+                    ->tooltip(fn (FinCharges $r) => $r->ref_bank ? null : 'Falta o banco do recebimento')
+                    ->suffixAction(self::editReceivingBank()),
             ]);
     }
 
@@ -679,6 +733,13 @@ class ChargeInfolist
                                 ->visible($status(3))
                                 ->headerActions([self::printJustification()])
                                 ->schema([
+                                    self::settlementDate('payment_date', 'Data de pagamento'),
+                                    TextEntry::make('payment_date_hint')
+                                        ->hiddenLabel()
+                                        ->state(fn (FinCharges $r) => 'Sem data de pagamento, a integração usa o vencimento '.Carbon::parse($r->getRawOriginal('due_date'))->format('d/m/Y').'.')
+                                        ->visible(fn (FinCharges $r) => (blank($r->getRawOriginal('payment_date')) || str_starts_with($r->getRawOriginal('payment_date'), '0000'))
+                                            && filled($r->getRawOriginal('due_date')) && ! str_starts_with($r->getRawOriginal('due_date'), '0000')),
+                                    self::receivingBank(),
                                     TextEntry::make('obs')
                                         ->label('Justificativa')
                                         ->extraAttributes(['id' => 'justificativa'])

@@ -7,6 +7,7 @@ use App\Actions\Cobranca\Items\EditIof;
 use App\Actions\Cobranca\Maintenance\DeleteCharge;
 use App\Actions\Cobranca\Maintenance\EditDueDate;
 use App\Actions\Cobranca\Maintenance\EditPaymentDate;
+use App\Actions\Cobranca\Maintenance\EditReceivingBank;
 use App\Models\Embarque;
 use App\Models\FinCharges;
 use DomainException;
@@ -135,10 +136,51 @@ class MaintenanceTest extends TestCase
 
         $refused(fn () => app(EditPaymentDate::class)($paid, 'payment_date', '2026-10-22', $this->user()), 'Sem permissão para alterar a data de pagamento.');
         $refused(fn () => app(EditPaymentDate::class)($paid, 'payment_confirmation', '2026-10-22', $manager), 'O vencimento do boleto só pode ser alterado em IC com baixa por boleto.');
-        $refused(fn () => app(EditPaymentDate::class)($open, 'payment_date', '2026-10-22', $manager), 'A data de pagamento só pode ser alterada em IC com baixa bancária ou por boleto.');
+        $refused(fn () => app(EditPaymentDate::class)($open, 'payment_date', '2026-10-22', $manager), 'A data de pagamento só pode ser alterada em IC já baixada.');
         $refused(fn () => app(EditPaymentDate::class)($paid, 'payment_date', '2026-02-30', $manager), 'Informe uma data válida.');
         $refused(fn () => app(EditPaymentDate::class)($paid, 'status', '2026-10-22', $manager), 'Campo inválido.');
         $this->assertSame(0, DB::table('fin_charges_log')->count());
+    }
+
+    public function test_the_payment_date_of_a_manual_settlement_is_editable(): void
+    {
+        $charge = $this->charge(['status' => 3]);
+
+        app(EditPaymentDate::class)($charge, 'payment_date', '2026-10-22', $this->user('manager'));
+
+        $this->assertSame('2026-10-22', substr((string) DB::table('fin_charges')->value('payment_date'), 0, 10));
+        $this->assertSame('Data de pagamento alterado de — para 22/10/2026.', DB::table('fin_charges_log')->value('historico'));
+    }
+
+    public function test_the_receiving_bank_is_set_only_on_a_manual_settlement_and_logged(): void
+    {
+        DB::table('cmn_banks')->insert([['id' => 1, 'name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1], ['id' => 2, 'name' => 'Sicredi', 'bank_number' => '748', 'created_by' => 1]]);
+        $manual = $this->charge(['status' => 3]);
+        $manager = $this->user('manager');
+
+        app(EditReceivingBank::class)($manual, 1, $manager);
+        app(EditReceivingBank::class)($manual, 1, $manager);
+        app(EditReceivingBank::class)($manual, 2, $manager);
+
+        $this->assertSame(2, (int) DB::table('fin_charges')->value('ref_bank'));
+        $this->assertSame([
+            'Banco do recebimento alterado de — para Itaú (341).',
+            'Banco do recebimento alterado de Itaú (341) para Sicredi (748).',
+        ], DB::table('fin_charges_log')->orderBy('id')->pluck('historico')->all());
+
+        $refused = function (callable $call, string $message) {
+            try {
+                $call();
+                $this->fail("Esperava: {$message}");
+            } catch (DomainException $e) {
+                $this->assertSame($message, $e->getMessage());
+            }
+        };
+        $paid = $this->charge(['status' => 1], ['embarque_id' => 11]);
+
+        $refused(fn () => app(EditReceivingBank::class)($paid, 1, $manager), 'O banco do recebimento só pode ser informado em IC com baixa manual.');
+        $refused(fn () => app(EditReceivingBank::class)($manual, 99, $manager), 'Informe um banco válido.');
+        $refused(fn () => app(EditReceivingBank::class)($manual, 1, $this->user()), 'Sem permissão para alterar o banco do recebimento.');
     }
 
     public function test_edit_iof_sets_the_total_to_items_plus_the_typed_iof(): void
