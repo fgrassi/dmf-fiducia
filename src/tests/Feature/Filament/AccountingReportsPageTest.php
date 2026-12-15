@@ -63,6 +63,23 @@ class AccountingReportsPageTest extends TestCase
             ->assertFileDownloaded();
     }
 
+    public function test_the_integration_file_lists_the_issues_and_downloads_the_file(): void
+    {
+        $this->actingAs($this->user('financial'));
+        DB::table('pessoa')->insert(['pessoa_id' => 1, 'nome' => 'Cliente A']);
+        DB::table('embarque')->insert(['embarque_id' => 1, 'booking' => 'BKG-1', 'cliente_id' => 1, 'impor_expor' => 'i']);
+        DB::table('fin_charges')->insert(['id' => 1, 'ref_type' => 1, 'ref_booking' => 1, 'status' => 0, 'total_value' => 500, 'num_nota_fiscal' => 'NF-1', 'created_at' => '2026-10-01']);
+        DB::table('fin_charges_nfse')->insert(['ref_charge' => 1, 'id_externo' => 'x', 'status' => 'autorizada', 'payload_json' => json_encode(['data_emissao' => '2026-10-10']), 'created_at' => '2026-10-10 10:00:00']);
+
+        Livewire::test(AccountingReports::class)
+            ->set('tableDeferredFilters.periodo', ['relatorio' => 'integracao', 'data_ini' => '2026-10-01', 'data_fim' => '2026-10-31'])
+            ->call('applyTableFilters')
+            ->assertSee(['Reserva sem despesas em R$ para apropriar.', 'BKG-1', 'Abrir', '4 linhas no arquivo. Emissão: 1.'])
+            ->assertActionVisible('downloadFile')
+            ->callAction('downloadFile')
+            ->assertFileDownloaded('lancamentos_20261001_20261031.txt');
+    }
+
     private function user(string ...$credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana'.uniqid(), 'senha' => 'x', 'status' => 1, 'credentials' => implode(',', $credentials)]));

@@ -2,11 +2,16 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Contabilidade\AccountingIntegrationFile;
 use App\Actions\Contabilidade\CostsToAccrueReport;
 use App\Actions\Contabilidade\ExportAccountingReport;
 use App\Actions\Contabilidade\IssuedInvoiceCostsReport;
 use App\Actions\Contabilidade\ReceivableClientsReport;
 use App\Actions\Contabilidade\ReportPeriod;
+use App\Filament\Resources\Charges\ChargeResource;
+use App\Filament\Resources\Embarques\EmbarqueResource;
+use App\Filament\Resources\OtherPaymentOrders\OtherPaymentOrderResource;
+use App\Filament\Resources\PaymentOrders\PaymentOrderResource;
 use App\Filament\Support\ReportRecords;
 use BackedEnum;
 use Carbon\Carbon;
@@ -29,8 +34,9 @@ use Filament\Tables\Table;
 use UnitEnum;
 
 /**
- * contabilidade/index (legado), "Relatórios Contabilidade": Clientes a Receber, Pagos e não recebidos e Custos das Notas Emitidas no
- * mês, sempre num período (as duas datas são obrigatórias), com Excel. Fica no menu Relatórios.
+ * contabilidade/index (legado), "Relatórios Contabilidade": Clientes a Receber, Pagos e não recebidos, Custos das Notas Emitidas no
+ * mês e o Arquivo de integração (lançamentos da Propar, com as pendências para ajuste), sempre num período (as duas datas são
+ * obrigatórias), com Excel. Fica no menu Relatórios.
  */
 class AccountingReports extends Page implements HasTable
 {
@@ -69,6 +75,26 @@ class AccountingReports extends Page implements HasTable
                 'brl' => ['R$', 'money'],
             ],
         ],
+        'integracao' => [
+            'Arquivo de integração', AccountingIntegrationFile::class, 'Pendências integração', [
+                'data' => ['Data', 'date'],
+                'tipo' => ['Tipo', 'text'],
+                'cliente' => ['Parte', 'text'],
+                'reserva' => ['Reserva', 'text'],
+                'documento' => ['Documento', 'text'],
+                'valor' => ['Valor', 'money'],
+                'motivo' => ['Pendência', 'text'],
+                'ajuste' => ['Ajuste', 'text'],
+            ],
+        ],
+    ];
+
+    /** Tela que abre o registro de cada pendência do arquivo de integração. */
+    private const INTEGRATION_LINKS = [
+        'charge' => ChargeResource::class,
+        'booking' => EmbarqueResource::class,
+        'payment_order' => PaymentOrderResource::class,
+        'other_payment_order' => OtherPaymentOrderResource::class,
     ];
 
     protected static ?string $title = 'Relatórios Contabilidade';
@@ -108,6 +134,11 @@ class AccountingReports extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('downloadFile')
+                ->label(fn () => 'Baixar '.($this->report()['file_name'] ?? 'arquivo'))
+                ->icon(Heroicon::ArrowDownTray)
+                ->visible(fn () => $this->kind() === 'integracao' && ! $this->error() && ($this->report()['line_count'] ?? 0) > 0)
+                ->action(fn () => response()->streamDownload(fn () => print ($this->report()['file']), $this->report()['file_name'], ['Content-Type' => 'text/plain; charset=UTF-8'])),
             Action::make('export')
                 ->label('Exportar XLS')
                 ->color('gray')
@@ -131,7 +162,7 @@ class AccountingReports extends Page implements HasTable
     {
         return $table
             ->records(fn (int $page, int|string $recordsPerPage, ?string $sortColumn, ?string $sortDirection) => ReportRecords::paginate($this->report()['rows'], $page, $recordsPerPage, $sortColumn, $sortDirection))
-            ->description(fn () => $this->error() ?? 'Período: '.$this->report()['period'].' — '.$this->totalsLabel())
+            ->description(fn () => $this->error() ?? 'Período: '.$this->report()['period'].' — '.$this->totalsLabel().$this->integrationSummary())
             ->paginated([25, 50, 100])
             ->defaultPaginationPageOption(50)
             ->emptyStateHeading(fn () => $this->error() ?? 'Nenhum registro encontrado para o período.')
@@ -160,17 +191,23 @@ class AccountingReports extends Page implements HasTable
                             ]),
                     ]),
             ])
-            ->columns(array_map(fn (string $key, string $type) => TextColumn::make($key)
+            ->columns([...array_map(fn (string $key, string $type) => TextColumn::make($key)
                 // A tabela é montada antes de o filtro ser aplicado: rótulo e visibilidade saem do relatório escolhido na hora de desenhar.
                 ->label(fn () => self::REPORTS[$this->kind()][3][$key][0] ?? $key)
                 ->visible(fn () => isset(self::REPORTS[$this->kind()][3][$key]))
                 ->sortable()
+                ->wrap($key === 'cliente')
                 ->alignment($type === 'money' ? 'end' : null)
                 ->formatStateUsing(fn ($state) => match ($type) {
                     'money' => number_format((float) $state, 2, ',', '.'),
                     'date' => filled($state) ? Carbon::parse($state)->format('d/m/Y') : '',
                     default => $state,
-                }), array_keys(self::columnTypes()), self::columnTypes()));
+                }), array_keys(self::columnTypes()), self::columnTypes()), TextColumn::make('link')
+                ->label('')
+                ->state('Abrir')
+                ->visible(fn () => $this->kind() === 'integracao')
+                ->url(fn (array $record) => $record['link'] ? self::INTEGRATION_LINKS[$record['link'][0]]::getUrl('view', ['record' => $record['link'][1]]) : null)
+                ->openUrlInNewTab()]);
     }
 
     /** @return array<string, string> coluna => tipo, de todos os relatórios (o tipo é o mesmo onde a coluna se repete) */
@@ -211,6 +248,18 @@ class AccountingReports extends Page implements HasTable
         }
 
         return $this->report = $result + ['period' => $this->error ? '' : ReportPeriod::label(...ReportPeriod::parse($input))];
+    }
+
+    /** Linhas do arquivo e lotes por tipo, depois do total das pendências. */
+    private function integrationSummary(): string
+    {
+        if ($this->kind() !== 'integracao') {
+            return '';
+        }
+
+        ['line_count' => $lines, 'counts' => $counts] = $this->report();
+
+        return " | {$lines} linhas no arquivo. Emissão: {$counts['emissao']}. Recebimento: {$counts['recebimento']}. Pagamento: {$counts['pagamento']}. Aquisição: {$counts['apropriacao']}.";
     }
 
     private function totalsLabel(): string
