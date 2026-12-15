@@ -4,6 +4,7 @@ use App\Actions\AccountingCovers\GenerateCoverSummaries;
 use App\Actions\AccountingCovers\RefreshCoverSummaries;
 use App\Actions\AgentNotes\OverdueNotesNotice;
 use App\Actions\Booking\Ams\AmsNotices;
+use App\Actions\Booking\BookingsWithoutNoteNotice;
 use App\Actions\Booking\ExpenseReviewNotice;
 use App\Actions\Booking\FreightInvoice\RequestAgentInvoice;
 use App\Actions\Booking\Notices\DocumentNotices;
@@ -109,6 +110,7 @@ $notices = [
     ['despesas:aviso-revisao-importacao', ExpenseReviewNotice::class, 'Despesas de importação lançadas hoje com venda abaixo da compra ou sem cotação (verificaDespesas)', 'imports'],
     ['despesas:aviso-revisao-exportacao', ExpenseReviewNotice::class, 'Despesas de exportação lançadas hoje com venda abaixo da compra ou sem cotação (verificaDespesas)', 'exports'],
     ['despesas:aviso-sem-revisao', UnreviewedExpensesNotice::class, 'Importações marítimas sem revisão de despesas, chegada em até 3 dias (relacaoReservasSemRevisao)'],
+    ['despesas:aviso-sem-nota-anexada', BookingsWithoutNoteNotice::class, 'Importações marítimas com despesas revisadas e sem Credit/Debit Note anexada (relacaoReservasSemNota)'],
     ['cobranca:aviso-liberacao-mbl', MblReleaseNotice::class, 'Avisa os agentes das exportações com frete a receber e chegada em até 5 dias (avisoAgenteFaltaPagamento)'],
     ['financeiro:aviso-limite-cambio', ExchangeDeadlineNotice::class, 'Agentes com prazo de envio de câmbio nos próximos 5 dias (avisoFinanceiroVencimentoEnvioCambio)'],
     ['financeiro:aviso-embarques-prioritarios', PriorityArrivalsNotice::class, 'Embarques prioritários que chegam em 5 e 2 dias (avisoFinanceiroEmbarquesPrioritarios)'],

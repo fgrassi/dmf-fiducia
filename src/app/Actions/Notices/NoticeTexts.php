@@ -72,6 +72,11 @@ class NoticeTexts
                 self::LOGO_BAR.'<p>Segue abaixo reservas que não tiveram suas despesas revisadas.</p><p>Por favor, revise as despesas para que a cobrança possa ser gerada.</p>{{lista}}',
                 ['lista' => $list],
             ],
+            Notice::BookingsWithoutNote => [
+                '[Aviso] Embarques revisados sem nota anexada',
+                '<img src="{{logo}}"/><p>Segue abaixo reservas com despesas revisadas que ainda não têm nota anexada.</p>{{lista}}',
+                ['lista' => $list],
+            ],
             Notice::MblRelease => [
                 '[IMPORTANT] MBL Release Information: {{reserva}} - MBL: {{mbl}} - Cnee: {{importador}}',
                 '<p>Dear all</p><p>We would like to inform that DMF didn’t receive local charges payment for booking {{reserva}} . Please note that MBL release will be made by SS Line once payment is confirmed.</p>'
