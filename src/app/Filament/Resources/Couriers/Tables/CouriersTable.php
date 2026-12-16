@@ -33,9 +33,14 @@ class CouriersTable
     public static function configure(Table $table): Table
     {
         $linked = fn (ControleCourier $record) => $record->isLinked();
+        // as opções do tipo são pedidas em cada linha: uma leitura por tela
+        $types = null;
+        $typeOptions = function () use (&$types): array {
+            return $types ??= CourierForm::types();
+        };
 
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('type'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('type')->withExists('bookings'))
             ->defaultSort(fn (Builder $query) => $query->orderByDesc('data_recebimento')->orderByDesc('controle_courier_id'))
             ->paginationPageOptions([50, 100])
             ->defaultPaginationPageOption(50)
@@ -59,7 +64,7 @@ class CouriersTable
                     ->sortable(),
                 SelectColumn::make('tipo_courier_id')
                     ->label('Tipo do Courrier')
-                    ->options(fn () => CourierForm::types())
+                    ->options($typeOptions)
                     ->selectablePlaceholder(false)
                     ->rules(['required'])
                     ->disabled($linked),
@@ -110,7 +115,7 @@ class CouriersTable
                     }),
                 SelectFilter::make('tipo_courier_id')
                     ->label('Tipo Courrier')
-                    ->options(fn () => CourierForm::types()),
+                    ->options($typeOptions),
                 SelectFilter::make('conta_utilizada')
                     ->label('Conta')
                     ->options(ControleCourier::ACCOUNTS),

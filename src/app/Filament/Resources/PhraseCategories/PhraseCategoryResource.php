@@ -63,7 +63,7 @@ class PhraseCategoryResource extends Resource
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make()
-                    ->hidden(fn (FraseCategoria $record) => $record->inUse()),
+                    ->hidden(fn (FraseCategoria $record) => $record->isReferenced()),
             ]);
     }
 

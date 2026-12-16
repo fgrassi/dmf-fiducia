@@ -13,7 +13,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use UnitEnum;
 
 /** common/listPrioritarios (legado), "Embarques Prioritários - IMPO": as importações prioritárias ainda abertas. */
@@ -53,7 +53,10 @@ class PriorityBookings extends Page implements HasTable
                 ->where('flag_prioritario', 1)
                 ->where('impor_expor', 'i')
                 ->where('finalizado', 'n')
-                ->with(['cliente', 'armador', 'portoDestino', 'navio', 'navioDestino']))
+                ->with([
+                    'cliente', 'armador', 'portoDestino', 'navio', 'navioDestino',
+                    'containers' => fn (HasManyThrough $containers) => $containers->whereNotNull('container.numero')->orderBy('container.container_id'),
+                ]))
             ->defaultSort('chegada_prevista')
             ->paginated([25, 50, 100])
             ->emptyStateHeading('Nenhum embarque prioritário em aberto')
@@ -78,13 +81,7 @@ class PriorityBookings extends Page implements HasTable
                     ->searchable(),
                 TextColumn::make('containers')
                     ->label('Container')
-                    ->state(fn (Embarque $record) => DB::table('bl')
-                        ->join('container', 'container.bl_id', '=', 'bl.bl_id')
-                        ->where('bl.embarque_id', $record->getKey())
-                        ->whereNotNull('container.numero')
-                        ->orderBy('container.container_id')
-                        ->pluck('container.numero')
-                        ->all())
+                    ->state(fn (Embarque $record) => $record->containers->pluck('numero')->all())
                     ->listWithLineBreaks(),
                 TextColumn::make('navios')
                     ->label('Navios')

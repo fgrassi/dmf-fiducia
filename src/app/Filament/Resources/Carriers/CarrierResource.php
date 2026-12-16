@@ -218,7 +218,7 @@ class CarrierResource extends Resource
                 ViewAction::make(),
                 DeleteAction::make()
                     ->modalDescription('Confirmar exclusão?')
-                    ->hidden(fn (Armador $record) => $record->embarques()->exists() || $record->invoiceControls()->exists()),
+                    ->hidden(fn (Armador $record) => $record->isReferenced()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

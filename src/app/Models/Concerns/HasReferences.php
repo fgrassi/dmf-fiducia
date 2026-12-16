@@ -11,8 +11,11 @@ use Illuminate\Support\Facades\DB;
  */
 trait HasReferences
 {
+    /** Uma consulta só para todas as tabelas: as listagens chamam isto em cada linha, para esconder o "Excluir". */
     public function isReferenced(): bool
     {
+        $checks = $bindings = [];
+
         foreach ($this->references as $table => $columns) {
             $query = DB::table($table)->where(function ($query) use ($columns) {
                 foreach ((array) $columns as $column) {
@@ -20,11 +23,10 @@ trait HasReferences
                 }
             });
 
-            if ($query->exists()) {
-                return true;
-            }
+            $checks[] = "exists ({$query->toSql()})";
+            array_push($bindings, ...$query->getBindings());
         }
 
-        return false;
+        return $checks !== [] && (bool) DB::selectOne('select '.implode(' or ', $checks).' as referenced', $bindings)->referenced;
     }
 }

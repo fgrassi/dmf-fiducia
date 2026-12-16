@@ -2,12 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasReferences;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
 
 class Assessoria extends Model
 {
+    use HasReferences;
+
+    /** Em uso: reserva ou empresa vinculada (não pode excluir). */
+    protected array $references = [
+        'embarque' => 'assessoria_id',
+        'pessoa_assessoria' => 'assessoria_id',
+    ];
+
     protected $table = 'assessoria';
 
     protected $primaryKey = 'assessoria_id';
@@ -19,12 +27,5 @@ class Assessoria extends Model
     public function contacts(): HasMany
     {
         return $this->hasMany(AssessoriaContato::class, 'assessoria_id', 'assessoria_id');
-    }
-
-    /** Em uso: reserva ou empresa vinculada (não pode excluir). */
-    public function inUse(): bool
-    {
-        return Embarque::where('assessoria_id', $this->getKey())->exists()
-            || DB::table('pessoa_assessoria')->where('assessoria_id', $this->getKey())->exists();
     }
 }

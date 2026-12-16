@@ -109,7 +109,7 @@ class AssessoriaResource extends Resource
                 ViewAction::make(),
                 DeleteAction::make()
                     ->modalDescription('Confirmar exclusão?')
-                    ->hidden(fn (Assessoria $record) => $record->inUse())
+                    ->hidden(fn (Assessoria $record) => $record->isReferenced())
                     ->using(function (Assessoria $record) {
                         $record->contacts()->delete();
                         $record->delete();

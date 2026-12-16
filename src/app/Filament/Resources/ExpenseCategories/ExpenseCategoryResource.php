@@ -61,6 +61,14 @@ class ExpenseCategoryResource extends Resource
 
     public static function table(Table $table): Table
     {
+        // as opções da conta são pedidas em cada linha: uma leitura por tela
+        $accounts = null;
+        $accountOptions = function () use (&$accounts): array {
+            return $accounts ??= PlanoContaDespesa::query()->orderByRaw('CAST(classificacao AS UNSIGNED)')->orderBy('nome')->get()
+                ->mapWithKeys(fn (PlanoContaDespesa $account) => [$account->getKey() => $account->label()])
+                ->all();
+        };
+
         return $table
             ->defaultSort('nome')
             ->columns([
@@ -71,7 +79,7 @@ class ExpenseCategoryResource extends Resource
                 // editContaCategoriaDespesa (legado): a conta contábil da categoria, editada direto na lista; vazio tira a conta
                 SelectColumn::make('plano_conta_despesa_id')
                     ->label('Conta contábil')
-                    ->options(fn () => PlanoContaDespesa::query()->orderByRaw('CAST(classificacao AS UNSIGNED)')->orderBy('nome')->get()->mapWithKeys(fn (PlanoContaDespesa $account) => [$account->getKey() => $account->label()]))
+                    ->options($accountOptions)
                     ->searchable()
                     ->placeholder('Não definido')
                     ->rules(['nullable', 'exists:plano_conta_despesa,id']),

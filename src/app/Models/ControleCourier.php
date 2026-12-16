@@ -37,6 +37,12 @@ class ControleCourier extends Model
         return $this->hasMany(CtrCourierSemEmbarque::class, 'controle_courier_id', 'controle_courier_id');
     }
 
+    /** A listagem já traz bookings_exists (withExists); fora dela, consulta. */
+    public function hasBookings(): bool
+    {
+        return (bool) ($this->bookings_exists ?? $this->bookings()->exists());
+    }
+
     public function isLinked(): bool
     {
         return $this->status_vinculo_nota === self::LINKED;

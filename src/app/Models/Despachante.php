@@ -2,12 +2,22 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasReferences;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
 
 class Despachante extends Model
 {
+    use HasReferences;
+
+    /** Em uso: reserva, porto ou empresa/trading vinculada (não pode excluir). */
+    protected array $references = [
+        'embarque' => ['despachante_id', 'despachante_dmf_id'],
+        'porto' => 'despachante_id',
+        'pessoa_despachante' => 'despachante_id',
+        'trading_despachante' => 'despachante_id',
+    ];
+
     protected $table = 'despachante';
 
     protected $primaryKey = 'despachante_id';
@@ -24,16 +34,5 @@ class Despachante extends Model
     public function ports(): HasMany
     {
         return $this->hasMany(DespachantePorto::class, 'id_despachante', 'despachante_id');
-    }
-
-    /** Em uso: reserva, porto ou empresa/trading vinculada (não pode excluir). */
-    public function inUse(): bool
-    {
-        $id = $this->getKey();
-
-        return DB::table('embarque')->where('despachante_id', $id)->orWhere('despachante_dmf_id', $id)->exists()
-            || DB::table('porto')->where('despachante_id', $id)->exists()
-            || DB::table('pessoa_despachante')->where('despachante_id', $id)->exists()
-            || DB::table('trading_despachante')->where('despachante_id', $id)->exists();
     }
 }

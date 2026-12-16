@@ -128,7 +128,7 @@ class BrokerResource extends Resource
                 ViewAction::make(),
                 DeleteAction::make()
                     ->modalDescription('Confirmar exclusão?')
-                    ->hidden(fn (Despachante $record) => $record->inUse())
+                    ->hidden(fn (Despachante $record) => $record->isReferenced())
                     ->using(function (Despachante $record) {
                         $ports = $record->ports()->pluck('id');
                         DB::table('matriz_despesa_despachante')->whereIn('ref_despachante_porto', $ports)->delete();

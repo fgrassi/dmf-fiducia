@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -209,6 +210,11 @@ class Embarque extends Model
     public function bls(): HasMany
     {
         return $this->hasMany(Bl::class, 'embarque_id', 'embarque_id');
+    }
+
+    public function containers(): HasManyThrough
+    {
+        return $this->hasManyThrough(Container::class, Bl::class, 'embarque_id', 'bl_id', 'embarque_id', 'bl_id');
     }
 
     /** Todos os arquivos anexados; a aba Documentos de Embarque filtra o que mostra. */

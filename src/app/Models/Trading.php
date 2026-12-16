@@ -2,12 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasReferences;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
 
 class Trading extends Model
 {
+    use HasReferences;
+
+    /** Em uso: reserva ou empresa vinculada (não pode excluir). */
+    protected array $references = [
+        'embarque' => 'trading_id',
+        'pessoa_trading' => 'trading_id',
+    ];
+
     protected $table = 'trading';
 
     protected $primaryKey = 'trading_id';
@@ -24,12 +32,5 @@ class Trading extends Model
     public function brokers(): HasMany
     {
         return $this->hasMany(TradingDespachante::class, 'trading_id', 'trading_id');
-    }
-
-    /** Em uso: reserva ou empresa vinculada (não pode excluir). */
-    public function inUse(): bool
-    {
-        return Embarque::where('trading_id', $this->getKey())->exists()
-            || DB::table('pessoa_trading')->where('trading_id', $this->getKey())->exists();
     }
 }

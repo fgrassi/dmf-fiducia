@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasReferences;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
@@ -9,6 +10,14 @@ use Illuminate\Support\Facades\DB;
 /** invoice_impo / invoice_expo: o armador exige invoice do MBL para liberar a cobrança (InvoiceGate). */
 class Armador extends Model
 {
+    use HasReferences;
+
+    /** Em uso: reserva ou controle de invoice (não pode excluir). */
+    protected array $references = [
+        'embarque' => 'armador_id',
+        'controle_invoice_master' => 'armador_id',
+    ];
+
     protected $table = 'armador';
 
     protected $primaryKey = 'armador_id';

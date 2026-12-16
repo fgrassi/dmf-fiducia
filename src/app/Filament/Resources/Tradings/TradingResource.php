@@ -110,7 +110,7 @@ class TradingResource extends Resource
                 ViewAction::make(),
                 DeleteAction::make()
                     ->modalDescription('Confirmar exclusão?')
-                    ->hidden(fn (Trading $record) => $record->inUse())
+                    ->hidden(fn (Trading $record) => $record->isReferenced())
                     ->using(function (Trading $record) {
                         $record->contacts()->delete();
                         $record->brokers()->delete();

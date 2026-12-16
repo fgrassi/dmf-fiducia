@@ -17,7 +17,7 @@ class CourierAgentExpenseAction
         return Action::make('despesaAgente')
             ->label('Lançar despesa do agente')
             ->icon(Heroicon::OutlinedBanknotes)
-            ->visible(fn (ControleCourier $record) => ! $record->isLinked() && $record->bookings()->exists())
+            ->visible(fn (ControleCourier $record) => ! $record->isLinked() && $record->hasBookings())
             ->requiresConfirmation()
             ->modalHeading('Habilitar despesa de agente?')
             ->modalDescription('Lança a nota de débito de metade do valor para o agente e trava o courier.')
