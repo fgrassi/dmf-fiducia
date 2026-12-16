@@ -40,7 +40,7 @@ class LoginTest extends TestCase
     {
         $this->user(['status' => $status]);
 
-        $this->attempt($password)->assertSee('Login incorreto.');
+        $this->attempt($password)->assertSee('Login incorreto ou usuário bloqueado.');
 
         $this->assertGuest();
     }
@@ -51,9 +51,14 @@ class LoginTest extends TestCase
     {
         $this->user(application: $application);
 
-        $this->attempt('segredo')->assertSee('Login incorreto.');
+        $this->attempt('segredo')->assertSee('Login incorreto ou usuário bloqueado.');
 
         $this->assertGuest();
+    }
+
+    public function test_unknown_login_gets_the_same_message_as_a_blocked_user(): void
+    {
+        $this->attempt('segredo')->assertSee('Login incorreto ou usuário bloqueado.');
     }
 
     #[TestWith([0, 1])]
@@ -72,8 +77,8 @@ class LoginTest extends TestCase
     {
         $this->user(['ctr_bloqueio' => 2]);
 
-        $this->attempt('errada')->assertSee('Usuário bloqueado.');
-        $this->attempt('segredo')->assertSee('Usuário bloqueado.');
+        $this->attempt('errada')->assertSee('Login incorreto ou usuário bloqueado.');
+        $this->attempt('segredo')->assertSee('Login incorreto ou usuário bloqueado.');
 
         $this->assertGuest();
     }
