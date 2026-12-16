@@ -3,17 +3,28 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\ArrivalConfirmations;
+use App\Filament\Pages\DailyRates;
 use App\Filament\Pages\DepartureConfirmations;
 use App\Filament\Pages\ExportTrackingControl;
+use App\Filament\Pages\FavoriteBookings;
 use App\Filament\Pages\ImportTrackingControl;
+use App\Filament\Pages\PriorityBookings;
+use App\Filament\Pages\TakerCheck;
 use App\Filament\Pages\TransitTimeByCarrier;
 use App\Filament\Pages\TransitTimeByPort;
 use App\Filament\Resources\AccountingCovers\AccountingCoverResource;
+use App\Filament\Resources\CarrierPaymentRates\CarrierPaymentRateResource;
+use App\Filament\Resources\CarrierRates\CarrierRateResource;
+use App\Filament\Resources\CurrencyRates\CurrencyRateResource;
 use App\Filament\Resources\Demurrages\DemurrageResource;
 use App\Filament\Resources\Detentions\DetentionResource;
+use App\Filament\Resources\Embarques\EmbarqueResource;
+use App\Filament\Resources\Embarques\Pages\ListSeguros;
 use App\Filament\Resources\ExportFollowUps\ExportFollowUpResource;
 use App\Filament\Resources\ImportFollowUps\ImportFollowUpResource;
 use App\Filament\Resources\ManualAccountingCovers\ManualAccountingCoverResource;
+use App\Filament\Resources\OtherPaymentOrders\OtherPaymentOrderResource;
+use App\Filament\Resources\PaymentOrders\PaymentOrderResource;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
@@ -44,6 +55,9 @@ class ScreenTabsTest extends TestCase
             'confirmações' => ['Confirmações de Embarque e Chegada', ['Embarque' => DepartureConfirmations::class, 'Chegada' => ArrivalConfirmations::class]],
             'follow up' => ['Follow Up', ['Importação' => ImportFollowUpResource::class, 'Exportação' => ExportFollowUpResource::class]],
             'transit time' => ['Transit Time', ['Por armador' => TransitTimeByCarrier::class, 'Por destino' => TransitTimeByPort::class]],
+            'câmbio' => ['Câmbio', ['Cotações' => CurrencyRateResource::class, 'Taxa Armador' => CarrierRateResource::class, 'Taxa Pgto Armador' => CarrierPaymentRateResource::class, 'Consulta diária' => DailyRates::class]],
+            'ordens de pagamento' => ['Ordens de Pagamento', ['Armadores' => PaymentOrderResource::class, 'Outros' => OtherPaymentOrderResource::class]],
+            'bookings' => ['Lista de Bookings', ['Bookings' => EmbarqueResource::class, 'Seguros' => ListSeguros::class, 'Prioritários' => PriorityBookings::class, 'Favoritos' => FavoriteBookings::class]],
         ];
     }
 
@@ -67,6 +81,19 @@ class ScreenTabsTest extends TestCase
 
             $this->assertSame([$menuItem], $active->all(), $screen);
         }
+    }
+
+    public function test_auxiliary_tables_and_settings_are_together_in_the_menu(): void
+    {
+        $this->get(TakerCheck::getUrl())->assertOk();
+
+        $auxiliary = $this->menuItems()->firstWhere(fn (NavigationItem $item) => $item->getLabel() === 'Tabelas auxiliares');
+
+        $this->assertSame(
+            ['Cargos', 'Due To', 'Moedas', 'Tipos de Cobrança', 'Tipos de Container', 'Unidades de Despesa'],
+            collect($auxiliary->getChildItems())->map(fn (NavigationItem $item) => $item->getLabel())->values()->all(),
+        );
+        $this->assertNotContains('Config IT', collect(Filament::getNavigation())->map->getLabel()->all());
     }
 
     /** @return Collection<int, NavigationItem> todos os itens do menu, filhos inclusive */

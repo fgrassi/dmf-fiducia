@@ -24,6 +24,8 @@ class FavoriteBookings extends Page implements HasTable
 {
     use InteractsWithTable;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $title = 'Embarques Favoritos';
 
     protected static ?string $navigationLabel = 'Favoritos';
@@ -33,8 +35,6 @@ class FavoriteBookings extends Page implements HasTable
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedStar;
 
     protected static string|UnitEnum|null $navigationGroup = 'Reserva';
-
-    protected static ?string $navigationParentItem = 'Booking';
 
     protected static ?int $navigationSort = 12;
 

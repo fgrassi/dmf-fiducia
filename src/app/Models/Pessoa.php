@@ -50,6 +50,42 @@ class Pessoa extends Model
         return $this->hasMany(Escritorio::class, 'pessoa_id', 'pessoa_id');
     }
 
+    /** Prazo e boleto negociados. */
+    public function boletoTerms(): HasMany
+    {
+        return $this->hasMany(FinClientsBoleto::class, 'ref_client', 'pessoa_id');
+    }
+
+    /** Cliente fora da cobrança automática. */
+    public function chargeExceptions(): HasMany
+    {
+        return $this->hasMany(FinClientsException::class, 'ref_client', 'pessoa_id');
+    }
+
+    /** Contatos que sempre recebem cobranças e recibos. */
+    public function billingContacts(): HasMany
+    {
+        return $this->hasMany(FinContatoCobranca::class, 'ref_pessoa', 'pessoa_id');
+    }
+
+    /** Desconto dos clientes Fiducia. */
+    public function fiduciaDiscounts(): HasMany
+    {
+        return $this->hasMany(FiduciaDesconto::class, 'pessoa_id', 'pessoa_id');
+    }
+
+    /** Taxas negociadas, no lugar das padrão. */
+    public function negotiatedRates(): HasMany
+    {
+        return $this->hasMany(FinCompaniesRates::class, 'ref_pessoa', 'pessoa_id');
+    }
+
+    /** Regras de NFS-e do próprio cliente (as de grupo ficam no grupo). */
+    public function nfseRules(): HasMany
+    {
+        return $this->hasMany(FinClientsNfseRegra::class, 'ref_client', 'pessoa_id');
+    }
+
     public function expenseMatrix(): HasMany
     {
         return $this->hasMany(MatrizDespesaPessoa::class, 'pessoa_id', 'pessoa_id');

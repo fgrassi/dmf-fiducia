@@ -3,17 +3,27 @@
 namespace App\Filament\Support;
 
 use App\Filament\Pages\ArrivalConfirmations;
+use App\Filament\Pages\DailyRates;
 use App\Filament\Pages\DepartureConfirmations;
 use App\Filament\Pages\ExportTrackingControl;
+use App\Filament\Pages\FavoriteBookings;
 use App\Filament\Pages\ImportTrackingControl;
+use App\Filament\Pages\PriorityBookings;
 use App\Filament\Pages\TransitTimeByCarrier;
 use App\Filament\Pages\TransitTimeByPort;
 use App\Filament\Resources\AccountingCovers\Pages\ListAccountingCovers;
+use App\Filament\Resources\CarrierPaymentRates\Pages\ManageCarrierPaymentRates;
+use App\Filament\Resources\CarrierRates\Pages\ManageCarrierRates;
+use App\Filament\Resources\CurrencyRates\Pages\ManageCurrencyRates;
 use App\Filament\Resources\Demurrages\Pages\ListDemurrages;
 use App\Filament\Resources\Detentions\Pages\ListDetentions;
+use App\Filament\Resources\Embarques\Pages\ListEmbarques;
+use App\Filament\Resources\Embarques\Pages\ListSeguros;
 use App\Filament\Resources\ExportFollowUps\Pages\ManageExportFollowUps;
 use App\Filament\Resources\ImportFollowUps\Pages\ManageImportFollowUps;
 use App\Filament\Resources\ManualAccountingCovers\Pages\ListManualAccountingCovers;
+use App\Filament\Resources\OtherPaymentOrders\Pages\ListOtherPaymentOrders;
+use App\Filament\Resources\PaymentOrders\Pages\ListPaymentOrders;
 
 /**
  * Telas que são abas umas das outras. No menu há um item só, o da primeira de cada grupo (com o nome do conjunto e marcado também nas outras);
@@ -29,5 +39,8 @@ class ScreenTabs
         ['Embarque' => DepartureConfirmations::class, 'Chegada' => ArrivalConfirmations::class],
         ['Importação' => ManageImportFollowUps::class, 'Exportação' => ManageExportFollowUps::class],
         ['Por armador' => TransitTimeByCarrier::class, 'Por destino' => TransitTimeByPort::class],
+        ['Cotações' => ManageCurrencyRates::class, 'Taxa Armador' => ManageCarrierRates::class, 'Taxa Pgto Armador' => ManageCarrierPaymentRates::class, 'Consulta diária' => DailyRates::class],
+        ['Armadores' => ListPaymentOrders::class, 'Outros' => ListOtherPaymentOrders::class],
+        ['Bookings' => ListEmbarques::class, 'Seguros' => ListSeguros::class, 'Prioritários' => PriorityBookings::class, 'Favoritos' => FavoriteBookings::class],
     ];
 }

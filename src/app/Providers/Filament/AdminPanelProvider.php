@@ -51,7 +51,6 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 'Reserva',
                 'Cadastros',
-                'Config IT',
                 'Configurações',
                 'Financeiro',
                 'Relatórios',
@@ -96,11 +95,12 @@ class AdminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-cog-6-tooth')
                     ->sort(30)
                     ->visible(fn () => (bool) auth()->user()?->hasLegacyCredential(['usuario', 'auxiliares'])),
-                NavigationItem::make('Ordem de Pagamento')
-                    ->group('Financeiro')
-                    ->icon('heroicon-o-credit-card')
-                    ->sort(90)
-                    ->visible(fn () => (bool) auth()->user()?->hasLegacyCredential('financial')),
+                NavigationItem::make('Tabelas auxiliares')
+                    ->group('Configurações')
+                    ->icon('heroicon-o-table-cells')
+                    ->sort(40)
+                    // as credenciais das tabelas que ficam dentro
+                    ->visible(fn () => (bool) auth()->user()?->hasLegacyCredential(['financial', 'auxiliares', 'usuario', 'admin', 'it'])),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\Filament\Clusters')

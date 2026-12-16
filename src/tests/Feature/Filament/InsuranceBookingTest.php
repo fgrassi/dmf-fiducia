@@ -18,13 +18,13 @@ class InsuranceBookingTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_menu_links_the_insurance_list_for_the_booking_credential(): void
+    public function test_booking_list_has_the_insurance_tab_for_the_booking_credential(): void
     {
         $this->actingAs($this->user('booking'))
             ->get(EmbarqueResource::getUrl())
             ->assertOk()
-            ->assertSee('Lista de Seguros')
-            ->assertSee(EmbarqueResource::getUrl('seguros'), false);
+            ->assertSee('Seguros')
+            ->assertSee('href="'.EmbarqueResource::getUrl('seguros').'"', false);
 
         $this->actingAs($this->user('financial'))->get(EmbarqueResource::getUrl('seguros'))->assertForbidden();
     }

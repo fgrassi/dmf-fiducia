@@ -20,6 +20,8 @@ use UnitEnum;
 /** Módulo ordemPagamentoOutros do legado: ordens de pagamento a despachante, cia aérea e seguro. */
 class OtherPaymentOrderResource extends Resource
 {
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $model = OrdemPagamento::class;
 
     protected static ?string $modelLabel = 'Ordem de Pagamento (Outros)';
@@ -33,8 +35,6 @@ class OtherPaymentOrderResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
     protected static string|UnitEnum|null $navigationGroup = 'Financeiro';
-
-    protected static ?string $navigationParentItem = 'Ordem de Pagamento';
 
     protected static ?int $navigationSort = 2;
 

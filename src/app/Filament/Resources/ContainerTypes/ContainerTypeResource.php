@@ -31,7 +31,9 @@ class ContainerTypeResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cube';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Cadastros';
+    protected static string|UnitEnum|null $navigationGroup = 'Configurações';
+
+    protected static ?string $navigationParentItem = 'Tabelas auxiliares';
 
     protected static ?int $navigationSort = 110;
 

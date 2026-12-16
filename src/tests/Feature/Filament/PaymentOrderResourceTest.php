@@ -38,15 +38,14 @@ class PaymentOrderResourceTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_menu_groups_both_payment_orders_under_one_parent_item(): void
+    public function test_menu_has_a_single_item_for_both_payment_orders(): void
     {
         $this->actingAs($this->user('financial'));
         Filament::setCurrentPanel('admin');
 
-        $parent = collect(collect(Filament::getNavigation())->first(fn ($group) => $group->getLabel() === 'Financeiro')->getItems())
-            ->first(fn ($item) => $item->getLabel() === 'Ordem de Pagamento');
+        $labels = collect(collect(Filament::getNavigation())->first(fn ($group) => $group->getLabel() === 'Financeiro')->getItems())->map->getLabel();
 
-        $this->assertSame(['Ordem de pagamento (armadores)', 'Ordem de pagamento (outros)'], collect($parent->getChildItems())->map->getLabel()->all());
+        $this->assertSame(['Ordens de Pagamento'], $labels->filter(fn (string $label) => str_contains($label, 'Pagamento') && str_contains($label, 'Ord'))->values()->all());
     }
 
     public function test_lists_orders_newest_first_with_the_computed_total_and_filters_by_status(): void

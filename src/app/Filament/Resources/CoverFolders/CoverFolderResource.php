@@ -16,7 +16,7 @@ use UnitEnum;
 
 /**
  * listPasta (legado): pastas mensais das capas de contabilidade. No legado não há menu para ela (só a URL
- * `/capasContabilidade/listPasta`); fica em Config IT até a chefia decidir se mantém.
+ * `/capasContabilidade/listPasta`); fica em Configurações até a chefia decidir se mantém.
  */
 class CoverFolderResource extends Resource
 {
@@ -32,7 +32,7 @@ class CoverFolderResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedFolder;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Config IT';
+    protected static string|UnitEnum|null $navigationGroup = 'Configurações';
 
     protected static ?int $navigationSort = 26;
 

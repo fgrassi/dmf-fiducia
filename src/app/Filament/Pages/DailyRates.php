@@ -27,6 +27,8 @@ class DailyRates extends Page implements HasTable
 {
     use InteractsWithTable;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $title = 'Consulta Cotação Diária';
 
     protected static ?string $navigationLabel = 'Consulta Cotação Diária';

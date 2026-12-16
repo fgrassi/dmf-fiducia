@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\Embarques;
 
 use App\Actions\Booking\UpdateBooking;
+use App\Filament\Pages\FavoriteBookings;
+use App\Filament\Pages\PriorityBookings;
 use App\Filament\Resources\Embarques\Pages\CreateEmbarque;
 use App\Filament\Resources\Embarques\Pages\EditEmbarque;
 use App\Filament\Resources\Embarques\Pages\ListEmbarques;
@@ -34,7 +36,6 @@ use App\Filament\Resources\Embarques\Schemas\EmbarqueInfolist;
 use App\Filament\Resources\Embarques\Tables\EmbarquesTable;
 use App\Models\Embarque;
 use BackedEnum;
-use Filament\Navigation\NavigationItem;
 use Filament\Resources\RelationManagers\RelationGroup;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -80,20 +81,10 @@ class EmbarqueResource extends Resource
         return parent::getEloquentQuery()->openableInLegacy();
     }
 
-    /** "Lista de Seguros" (seguro/list do legado): lista própria das reservas de seguro, no menu Booking. */
-    public static function getNavigationItems(): array
+    /** Seguros, prioritários e favoritos são abas da lista: o item dela fica marcado neles. */
+    public static function getNavigationItemActiveRoutePattern(): string|array
     {
-        return [
-            ...parent::getNavigationItems(),
-            NavigationItem::make('Lista de Seguros')
-                ->group('Reserva')
-                ->parentItem('Booking')
-                ->icon(Heroicon::OutlinedShieldCheck)
-                ->sort(11)
-                ->url(static::getUrl('seguros'))
-                ->isActiveWhen(fn () => request()->routeIs(static::getRouteBaseName().'.seguros'))
-                ->visible(static::canAccess()),
-        ];
+        return [static::getRouteBaseName().'.*', PriorityBookings::getRouteName(), FavoriteBookings::getRouteName()];
     }
 
     /** Mesma regra no botão "Editar", na página e na busca global. */

@@ -21,6 +21,8 @@ class PriorityBookings extends Page implements HasTable
 {
     use InteractsWithTable;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $title = 'Embarques Prioritários - Importação';
 
     protected static ?string $navigationLabel = 'Prioritários';
@@ -30,8 +32,6 @@ class PriorityBookings extends Page implements HasTable
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedFlag;
 
     protected static string|UnitEnum|null $navigationGroup = 'Reserva';
-
-    protected static ?string $navigationParentItem = 'Booking';
 
     protected static ?int $navigationSort = 13;
 

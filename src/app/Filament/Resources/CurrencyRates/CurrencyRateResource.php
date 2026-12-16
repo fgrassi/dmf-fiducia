@@ -4,6 +4,9 @@ namespace App\Filament\Resources\CurrencyRates;
 
 use App\Actions\CurrencyRates\SaveRateValue;
 use App\Filament\Actions\RateValueAction;
+use App\Filament\Pages\DailyRates;
+use App\Filament\Resources\CarrierPaymentRates\CarrierPaymentRateResource;
+use App\Filament\Resources\CarrierRates\CarrierRateResource;
 use App\Filament\Resources\CurrencyRates\Pages\ManageCurrencyRates;
 use App\Models\CmnCurrency;
 use App\Models\FinCurrenciesRates;
@@ -30,7 +33,7 @@ class CurrencyRateResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Cotações';
 
-    protected static ?string $navigationLabel = 'Cotações';
+    protected static ?string $navigationLabel = 'Câmbio';
 
     protected static ?string $slug = 'financeiro/cotacoes';
 
@@ -43,6 +46,11 @@ class CurrencyRateResource extends Resource
     protected static ?int $navigationSort = 10;
 
     /** security.yml dos módulos (legado): credencial financial. */
+    public static function getNavigationItemActiveRoutePattern(): string|array
+    {
+        return [static::getRouteBaseName().'.*', CarrierRateResource::getRouteBaseName().'.*', CarrierPaymentRateResource::getRouteBaseName().'.*', DailyRates::getRouteName()];
+    }
+
     public static function canAccess(): bool
     {
         return (bool) auth()->user()?->hasLegacyCredential('financial');

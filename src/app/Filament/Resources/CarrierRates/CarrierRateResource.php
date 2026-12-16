@@ -23,6 +23,8 @@ use UnitEnum;
 /** currencyRateArmador e currencyRateArmadorValues (legado): cotação por armador e moeda e o lançamento diário do valor. */
 class CarrierRateResource extends Resource
 {
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $model = FinCurrenciesRatesArmador::class;
 
     protected static ?string $modelLabel = 'Taxa Armador';

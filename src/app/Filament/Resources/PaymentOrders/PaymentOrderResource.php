@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PaymentOrders;
 
+use App\Filament\Resources\OtherPaymentOrders\OtherPaymentOrderResource;
 use App\Filament\Resources\PaymentOrders\Pages\ListPaymentOrders;
 use App\Filament\Resources\PaymentOrders\Pages\ViewPaymentOrder;
 use App\Filament\Resources\PaymentOrders\RelationManagers\CustomRatesRelationManager;
@@ -30,17 +31,20 @@ class PaymentOrderResource extends Resource
 
     protected static ?string $slug = 'financeiro/ordens-de-pagamento';
 
-    protected static ?string $navigationLabel = 'Ordem de pagamento (armadores)';
+    protected static ?string $navigationLabel = 'Ordens de Pagamento';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCreditCard;
 
     protected static string|UnitEnum|null $navigationGroup = 'Financeiro';
 
-    protected static ?string $navigationParentItem = 'Ordem de Pagamento';
-
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 90;
 
     /** security.yml do módulo ordemPagamento (legado): credencial financial. */
+    public static function getNavigationItemActiveRoutePattern(): string|array
+    {
+        return [static::getRouteBaseName().'.*', OtherPaymentOrderResource::getRouteBaseName().'.*'];
+    }
+
     public static function canAccess(): bool
     {
         return (bool) auth()->user()?->hasLegacyCredential('financial');

@@ -28,6 +28,8 @@ use UnitEnum;
  */
 class CarrierPaymentRateResource extends Resource
 {
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $model = FinCurrenciesRatesArmadorPayment::class;
 
     protected static ?string $modelLabel = 'Taxa Pgto Armador';

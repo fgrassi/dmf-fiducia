@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Companies;
 
 use App\Filament\Resources\Companies\Pages\CompanyBookings;
+use App\Filament\Resources\Companies\Pages\CompanyFinance;
 use App\Filament\Resources\Companies\Pages\CreateCompany;
 use App\Filament\Resources\Companies\Pages\EditCompany;
 use App\Filament\Resources\Companies\Pages\FollowUps;
@@ -63,6 +64,7 @@ class CompanyResource extends Resource
             FollowUps::class,
             ManageCompanyContacts::class,
             CompanyBookings::class,
+            CompanyFinance::class,
         ]);
     }
 
@@ -75,6 +77,7 @@ class CompanyResource extends Resource
             'follow-ups' => FollowUps::route('/{record}/follow-ups'),
             'contacts' => ManageCompanyContacts::route('/{record}/contacts'),
             'bookings' => CompanyBookings::route('/{record}/bookings'),
+            'finance' => CompanyFinance::route('/{record}/financeiro'),
         ];
     }
 }
