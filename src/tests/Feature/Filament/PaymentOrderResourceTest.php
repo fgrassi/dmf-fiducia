@@ -216,10 +216,11 @@ class PaymentOrderResourceTest extends TestCase
     {
         Storage::fake('tracking_uploads');
         $this->actingAs($this->user('financial'));
-        DB::table('embarque')->insert(['embarque_id' => 10, 'booking' => 'BKG10']);
+        DB::table('embarque')->insert([['embarque_id' => 10, 'booking' => 'BKG10'], ['embarque_id' => 11, 'booking' => 'BKG11']]);
+        DB::table('cmn_banks')->insert(['id' => 3, 'name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1]);
         $first = $this->order(['mbl' => 'MBL-A']);
         $second = $this->order(['mbl' => 'MBL-B']);
-        $untouched = $this->order(['mbl' => 'MBL-C']);
+        $untouched = $this->order(['mbl' => 'MBL-C', 'ref_embarque' => 11]);
         DB::table('fin_payment_order_items')->insert(['ref_payment_order' => $first->getKey(), 'ref_expense' => 1, 'unitary_value' => 10, 'ref_currency' => 1, 'item_value' => 100.5, 'created_at' => '2026-10-01', 'ref_bl' => 1]);
         DB::table('fin_payment_order_items')->insert(['ref_payment_order' => $second->getKey(), 'ref_expense' => 1, 'unitary_value' => 10, 'ref_currency' => 1, 'item_value' => 200, 'created_at' => '2026-10-01', 'ref_bl' => 1]);
 
@@ -232,11 +233,11 @@ class PaymentOrderResourceTest extends TestCase
         Livewire::test(ListPaymentOrders::class)
             ->selectTableRecords([$first->getKey(), $second->getKey()])
             ->callAction(TestAction::make('comprovante')->table()->bulk(), ['payment_date' => '2026-10-27'])
-            ->assertHasFormErrors(['receipt' => 'required']);
+            ->assertHasFormErrors(['payer_bank' => 'required', 'receipt' => 'required']);
 
         Livewire::test(ListPaymentOrders::class)
             ->selectTableRecords([$first->getKey(), $second->getKey()])
-            ->callAction(TestAction::make('comprovante')->table()->bulk(), ['payment_date' => '2026-10-27', 'receipt' => UploadedFile::fake()->create('comp.pdf', 10, 'application/pdf')])
+            ->callAction(TestAction::make('comprovante')->table()->bulk(), ['payment_date' => '2026-10-27', 'payer_bank' => 3, 'receipt' => UploadedFile::fake()->create('comp.pdf', 10, 'application/pdf')])
             ->assertNotified('Comprovante anexado e baixa realizada.');
 
         $this->assertSame([[1, 1, 0]], [[(int) $first->fresh()->status, (int) $second->fresh()->status, (int) $untouched->fresh()->status]]);
@@ -322,6 +323,22 @@ class PaymentOrderResourceTest extends TestCase
 
         $order->forceFill(['fin_armador_bank_id' => $bank])->save();
         $this->assertSame([$bank, 'ABC-1', 9.9, 0], [(int) $order->fresh()->fin_armador_bank_id, $order->fresh()->codigo_identificacao, (float) $order->fresh()->valor_iof, $order->instructions()->count()]);
+    }
+
+    public function test_order_page_sets_the_payer_bank(): void
+    {
+        $this->actingAs($this->user('financial'));
+        DB::table('embarque')->insert(['embarque_id' => 10, 'booking' => 'BKG10']);
+        DB::table('cmn_banks')->insert(['id' => 3, 'name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1]);
+        $order = $this->order();
+
+        Livewire::test(ViewPaymentOrder::class, ['record' => $order->getKey()])
+            ->assertSee(['Banco pagador', 'N/D'])
+            ->callAction(TestAction::make('alterarBancoPagador')->schemaComponent('payerBank.name', 'infolist'), ['payer_bank' => 3])
+            ->assertNotified('Banco pagador atualizado.')
+            ->assertSee('Itaú');
+
+        $this->assertSame(3, (int) $order->fresh()->ref_banco);
     }
 
     public function test_list_generates_the_orders_of_every_pending_booking_or_of_one_booking(): void

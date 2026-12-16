@@ -47,6 +47,31 @@ class BookingShipmentDocumentsTabTest extends TestCase
         $this->assertSame('s', $document->file->fresh()->status);
     }
 
+    public function test_payment_receipt_asks_for_the_payer_bank_and_pays_the_carrier_order(): void
+    {
+        $this->actingAs($this->user('booking'));
+        DB::table('emb_embarque_files_types')->insert(['id' => 54, 'name' => 'Comprovante de Pagamento Armador']);
+        DB::table('cmn_banks')->insert(['id' => 3, 'name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1]);
+        $booking = $this->booking();
+        $order = DB::table('fin_payment_orders')->insertGetId(['ref_armador' => 7, 'created_at' => '2026-10-01', 'status' => 0, 'ref_type' => 1, 'ref_embarque' => $booking->getKey()]);
+        $data = ['type' => 54, 'file' => UploadedFile::fake()->create('comp.pdf', 1)];
+
+        $tab = fn () => Livewire::test(ShipmentDocumentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class]);
+
+        $tab()
+            ->callTableAction('adicionar', data: $data)
+            ->assertHasTableActionErrors(['payer_bank' => 'required']);
+
+        $this->assertDatabaseCount('emb_embarque_files', 0);
+
+        $tab()
+            ->callTableAction('adicionar', data: [...$data, 'payer_bank' => 3])
+            ->assertHasNoTableActionErrors();
+
+        $paid = DB::table('fin_payment_orders')->find($order);
+        $this->assertSame([1, 3], [(int) $paid->status, (int) $paid->ref_banco]);
+    }
+
     public function test_refuses_a_file_type_outside_the_list(): void
     {
         $this->actingAs($this->user('booking'));

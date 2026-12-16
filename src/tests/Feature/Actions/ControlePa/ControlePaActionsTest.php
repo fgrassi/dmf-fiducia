@@ -105,6 +105,28 @@ class ControlePaActionsTest extends TestCase
     }
 
     /** @param  array<string, mixed>  $attributes */
+    public function test_payment_receipt_requires_the_payer_bank_and_pays_the_carrier_order(): void
+    {
+        DB::table('cmn_banks')->insert(['id' => 3, 'name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1]);
+        $order = DB::table('fin_payment_orders')->insertGetId(['ref_armador' => 7, 'created_at' => '2026-10-01', 'status' => 0, 'ref_type' => 1, 'ref_embarque' => 10]);
+        $row = $this->row(['flag_fi_dmf' => 1, 'data_envio_fi_agente' => '2026-11-02', 'flag_fi_armador' => 1, 'data_pgto_armador' => '2026-11-05']);
+        $upload = UploadedFile::fake()->create('comp.pdf', 10, 'application/pdf');
+
+        try {
+            app(AttachControlePaFile::class)($row, EmbEmbarqueFile::PAYMENT_RECEIPT, $upload, 7);
+            $this->fail('Sem banco pagador o comprovante deveria ser recusado.');
+        } catch (DomainException $e) {
+            $this->assertSame('Informe o banco pagador.', $e->getMessage());
+        }
+
+        $this->assertSame(0, DB::table('emb_embarque_files')->count());
+
+        app(AttachControlePaFile::class)($row, EmbEmbarqueFile::PAYMENT_RECEIPT, $upload, 7, 3);
+
+        $paid = DB::table('fin_payment_orders')->find($order);
+        $this->assertSame([1, '2026-11-09', 3], [(int) $paid->status, substr($paid->payment_date, 0, 10), (int) $paid->ref_banco]);
+    }
+
     private function row(array $attributes): ControlePa
     {
         return ControlePa::forceCreate(['embarque_id' => 10, ...$attributes]);

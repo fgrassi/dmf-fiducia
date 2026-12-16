@@ -12,6 +12,7 @@ use App\Filament\Resources\PaymentOrders\Schemas\PaymentOrderInfolist;
 use App\Filament\Resources\PaymentOrders\Tables\PaymentOrdersTable;
 use App\Models\FinPaymentOrder;
 use BackedEnum;
+use Filament\Forms\Components\Select;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -71,5 +72,15 @@ class PaymentOrderResource extends Resource
             'index' => ListPaymentOrders::route('/'),
             'view' => ViewPaymentOrder::route('/{record}'),
         ];
+    }
+
+    /** Banco pagador, obrigatório onde se anexa o comprovante de pagamento. */
+    public static function payerBankSelect(): Select
+    {
+        return Select::make('payer_bank')
+            ->label('Banco pagador')
+            ->options(fn () => FinPaymentOrder::payerBankOptions())
+            ->searchable()
+            ->required();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PaymentOrders\Tables;
 
 use App\Actions\PaymentOrders\AttachPaymentReceipt;
+use App\Filament\Resources\PaymentOrders\PaymentOrderResource;
 use App\Models\Armador;
 use App\Models\FinPaymentOrder;
 use DomainException;
@@ -106,6 +107,7 @@ class PaymentOrdersTable
                                 ->label('Data do Pagamento')
                                 ->default(now()->toDateString())
                                 ->required(),
+                            PaymentOrderResource::payerBankSelect(),
                             FileUpload::make('receipt')
                                 ->label('Comprovante')
                                 ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])
@@ -115,7 +117,7 @@ class PaymentOrdersTable
                         ->deselectRecordsAfterCompletion()
                         ->action(function (Collection $records, array $data, BulkAction $action) {
                             try {
-                                app(AttachPaymentReceipt::class)($records->modelKeys(), $data['payment_date'], $data['receipt'], auth()->id());
+                                app(AttachPaymentReceipt::class)($records->modelKeys(), $data['payment_date'], (int) $data['payer_bank'], $data['receipt'], auth()->id());
                             } catch (DomainException $e) {
                                 Notification::make()->title($e->getMessage())->danger()->send();
                                 $action->halt();

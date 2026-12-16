@@ -14,11 +14,11 @@ class AddShipmentDocument
 {
     public function __construct(private AddInstructionFile $store) {}
 
-    public function __invoke(Embarque $booking, int $typeId, UploadedFile $file, User $user): EmbEmbarqueFile
+    public function __invoke(Embarque $booking, int $typeId, UploadedFile $file, User $user, ?int $payerBankId = null): EmbEmbarqueFile
     {
         ShipmentDocuments::authorize($booking, $user);
 
-        $document = ($this->store)($booking, $typeId, $file, $user->getKey(), instruction: false);
+        $document = ($this->store)($booking, $typeId, $file, $user->getKey(), instruction: false, payerBankId: $payerBankId);
 
         if ($typeId === ShipmentDocuments::MASTER_BL && $booking->impor_expor === 'i') {
             Alert::MblAwaitingApproval->sendTemplate([

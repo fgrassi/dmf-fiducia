@@ -4,6 +4,8 @@ namespace App\Filament\Resources\PaymentOrders\Schemas;
 
 use App\Actions\PaymentOrders\EditPaymentDate;
 use App\Actions\PaymentOrders\SetOrderBank;
+use App\Actions\PaymentOrders\SetPayerBank;
+use App\Filament\Resources\PaymentOrders\PaymentOrderResource;
 use App\Models\FinArmadorBanks;
 use App\Models\FinPaymentOrder;
 use App\Models\Porto;
@@ -46,6 +48,10 @@ class PaymentOrderInfolist
                             ->label('Data Pagamento')
                             ->state(fn (FinPaymentOrder $order) => $order->payment_date?->format('d/m/Y') ?? 'N/D')
                             ->suffixAction(self::editPaymentDate()),
+                        TextEntry::make('payerBank.name')
+                            ->label('Banco pagador')
+                            ->placeholder('N/D')
+                            ->suffixAction(self::editPayerBank()),
                         TextEntry::make('created_at')
                             ->label('Data (Instrução de Pagamento)')
                             ->date('d/m/Y'),
@@ -142,6 +148,29 @@ class PaymentOrderInfolist
                 }
 
                 Notification::make()->title('Data de pagamento atualizada.')->success()->send();
+            });
+    }
+
+    /** editBancoPagador (legado): conta da DMF que pagou, editada ao lado do campo. */
+    private static function editPayerBank(): Action
+    {
+        return Action::make('alterarBancoPagador')
+            ->icon(Heroicon::PencilSquare)
+            ->tooltip('Informe o banco da DMF de onde saiu o pagamento')
+            ->modalHeading('Informe o banco pagador')
+            ->modalWidth('sm')
+            ->fillForm(fn (FinPaymentOrder $record) => ['payer_bank' => $record->ref_banco])
+            ->schema([PaymentOrderResource::payerBankSelect()])
+            ->action(function (array $data, FinPaymentOrder $record, Action $action) {
+                try {
+                    app(SetPayerBank::class)($record, (int) $data['payer_bank']);
+                } catch (DomainException $e) {
+                    Notification::make()->title($e->getMessage())->danger()->send();
+                    $action->halt();
+                }
+
+                $record->unsetRelation('payerBank');
+                Notification::make()->title('Banco pagador atualizado.')->success()->send();
             });
     }
 

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Embarques\RelationManagers;
 use App\Actions\Booking\ShippingInstruction\AddInstructionFile;
 use App\Actions\Booking\ShippingInstruction\SendShippingInstruction;
 use App\Actions\Booking\ShippingInstruction\ShippingInstructionMail;
+use App\Filament\Resources\PaymentOrders\PaymentOrderResource;
 use App\Models\Embarque;
 use App\Models\EmbEmbarqueFile;
 use DomainException;
@@ -15,6 +16,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -64,7 +66,10 @@ class ShippingInstructionRelationManager extends RelationManager
                             ->label('Tipo')
                             ->options(fn () => DB::table('emb_embarque_files_types')->orderBy('name')->pluck('name', 'id')->all())
                             ->searchable()
-                            ->required(),
+                            ->required()
+                            ->live(),
+                        PaymentOrderResource::payerBankSelect()
+                            ->visible(fn (Get $get) => (int) $get('type') === EmbEmbarqueFile::PAYMENT_RECEIPT),
                         FileUpload::make('file')
                             ->label('Arquivo')
                             ->required()
@@ -73,7 +78,7 @@ class ShippingInstructionRelationManager extends RelationManager
                             ->maxSize(10240),
                     ])
                     ->action(function (array $data) {
-                        app(AddInstructionFile::class)($this->booking(), (int) $data['type'], $data['file'], auth()->id());
+                        app(AddInstructionFile::class)($this->booking(), (int) $data['type'], $data['file'], auth()->id(), payerBankId: isset($data['payer_bank']) ? (int) $data['payer_bank'] : null);
 
                         Notification::make()->title('Arquivo adicionado')->success()->send();
                     }),

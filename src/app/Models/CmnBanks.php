@@ -24,5 +24,6 @@ class CmnBanks extends Model
         'despesa' => 'banco_id',
         'representante_armador' => 'banco_id',
         'fin_payment_process' => 'ref_banco',
+        'fin_payment_orders' => 'ref_banco',
     ];
 }

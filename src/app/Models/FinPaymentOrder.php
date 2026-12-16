@@ -46,6 +46,28 @@ class FinPaymentOrder extends Model
         return $this->hasMany(FinCustomPaymentOrderCurrencyRate::class, 'ref_payment_order', 'id');
     }
 
+    /** Conta da DMF de onde saiu o pagamento (não é a conta do armador, que recebe). */
+    public function payerBank(): BelongsTo
+    {
+        return $this->belongsTo(CmnBanks::class, 'ref_banco', 'id');
+    }
+
+    /** opcoesBancoPagador (legado): as contas da DMF são os bancos com número. @return array<int, string> */
+    public static function payerBankOptions(): array
+    {
+        return CmnBanks::query()
+            ->whereNotNull('bank_number')
+            ->where('bank_number', '<>', '')
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    public static function isPayerBank(?int $bankId): bool
+    {
+        return $bankId && array_key_exists($bankId, self::payerBankOptions());
+    }
+
     /** Comprovantes de pagamento do armador anexados à reserva da ordem. */
     public function receipts(): HasMany
     {

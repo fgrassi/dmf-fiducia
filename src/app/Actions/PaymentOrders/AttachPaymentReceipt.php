@@ -14,7 +14,8 @@ use Throwable;
 
 /**
  * baixaComprovante (legado): anexa o comprovante de pagamento a uma ou mais ordens e dá a baixa nelas (status Paga e data
- * de pagamento). O arquivo vai para uploads/docs_emb e é ligado a cada reserva uma vez só, com o tipo 54.
+ * de pagamento) e gravando o banco pagador. O arquivo vai para uploads/docs_emb e é ligado a cada reserva uma vez só, com o
+ * tipo 54; as outras ordens dessas reservas também ficam pagas (PayOrdersByReceipt).
  */
 class AttachPaymentReceipt
 {
@@ -29,10 +30,14 @@ class AttachPaymentReceipt
      *
      * @throws DomainException mensagem do legado
      */
-    public function __invoke(array $orderIds, string $paymentDate, ?UploadedFile $receipt, int $userId): void
+    public function __invoke(array $orderIds, string $paymentDate, ?int $payerBankId, ?UploadedFile $receipt, int $userId): void
     {
         if ($orderIds === [] || trim($paymentDate) === '') {
             throw new DomainException('Dados inválidos.');
+        }
+
+        if (! FinPaymentOrder::isPayerBank($payerBankId)) {
+            throw new DomainException('Informe o banco pagador.');
         }
 
         if (! $receipt || ! $receipt->isValid()) {
@@ -61,7 +66,7 @@ class AttachPaymentReceipt
 
         $name = 'emb_'.$orders->first()->embarque->booking.'_'.$this->clean($receipt->getClientOriginalName());
 
-        DB::transaction(function () use ($orders, $receipt, $name, $date, $userId) {
+        DB::transaction(function () use ($orders, $receipt, $name, $date, $payerBankId, $userId) {
             $file = CmnFile::forceCreate([
                 'uid' => 1,
                 'name' => $name,
@@ -77,7 +82,11 @@ class AttachPaymentReceipt
                 EmbEmbarqueFile::forceCreate(['ref_embarque' => $bookingId, 'ref_file' => $file->getKey(), 'ref_file_type' => EmbEmbarqueFile::PAYMENT_RECEIPT]);
             }
 
-            $orders->each(fn (FinPaymentOrder $order) => $order->forceFill(['status' => self::PAID, 'payment_date' => $date])->save());
+            $orders->each(fn (FinPaymentOrder $order) => $order->forceFill(['status' => self::PAID, 'payment_date' => $date, 'ref_banco' => $payerBankId])->save());
+
+            foreach ($orders->pluck('ref_embarque')->unique() as $bookingId) {
+                app(PayOrdersByReceipt::class)((int) $bookingId, $date, $payerBankId);
+            }
         });
     }
 

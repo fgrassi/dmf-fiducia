@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ControlePas\Pages;
 use App\Actions\ControlePa\AttachControlePaFile;
 use App\Actions\ControlePa\SetControlePaDate;
 use App\Filament\Resources\ControlePas\ControlePaResource;
+use App\Filament\Resources\PaymentOrders\PaymentOrderResource;
 use App\Models\ControlePa;
 use App\Models\EmbEmbarqueFile;
 use DomainException;
@@ -72,8 +73,10 @@ class ViewControlePa extends ViewRecord
                         'application/vnd.ms-excel',
                         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                     ]),
+                PaymentOrderResource::payerBankSelect()
+                    ->visible($fileType === EmbEmbarqueFile::PAYMENT_RECEIPT),
             ])
-            ->action(fn (array $data) => $this->run(fn () => app(AttachControlePaFile::class)($this->getRecord(), $fileType, $data['arquivo'], auth()->id()), 'Arquivo anexado.'));
+            ->action(fn (array $data) => $this->run(fn () => app(AttachControlePaFile::class)($this->getRecord(), $fileType, $data['arquivo'], auth()->id(), isset($data['payer_bank']) ? (int) $data['payer_bank'] : null), 'Arquivo anexado.'));
     }
 
     private function run(callable $change, string $success): void

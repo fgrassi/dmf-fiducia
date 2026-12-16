@@ -8,6 +8,7 @@ use App\Actions\Booking\ShipmentDocuments\SendPreAdvise;
 use App\Actions\Booking\ShipmentDocuments\ShipmentDocuments;
 use App\Actions\Booking\ShipmentDocuments\ToggleMblApproval;
 use App\Actions\Booking\ShippingInstruction\AddInstructionFile;
+use App\Filament\Resources\PaymentOrders\PaymentOrderResource;
 use App\Models\Embarque;
 use App\Models\EmbEmbarqueFile;
 use Closure;
@@ -20,6 +21,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -113,8 +115,11 @@ class ShipmentDocumentsRelationManager extends RelationManager
                     ->options(fn () => DB::table('emb_embarque_files_types')->orderBy('name')->pluck('name', 'id')->all())
                     ->searchable()
                     ->required()
+                    ->live()
                     ->createOptionForm([TextInput::make('name')->label('Nome do tipo')->required()->maxLength(255)])
                     ->createOptionUsing(fn (array $data) => DB::table('emb_embarque_files_types')->insertGetId(['name' => $data['name']])),
+                PaymentOrderResource::payerBankSelect()
+                    ->visible(fn (Get $get) => (int) $get('type') === EmbEmbarqueFile::PAYMENT_RECEIPT),
                 // A extensão é conferida no servidor: .msg chega do navegador sem tipo MIME confiável.
                 FileUpload::make('file')
                     ->label('Arquivo')
@@ -127,7 +132,7 @@ class ShipmentDocumentsRelationManager extends RelationManager
                     ->maxSize(20480),
             ])
             ->action(fn (array $data) => $this->run(
-                fn () => app(AddShipmentDocument::class)($this->booking(), (int) $data['type'], $data['file'], auth()->user()),
+                fn () => app(AddShipmentDocument::class)($this->booking(), (int) $data['type'], $data['file'], auth()->user(), isset($data['payer_bank']) ? (int) $data['payer_bank'] : null),
                 'Documento adicionado',
             ));
     }
