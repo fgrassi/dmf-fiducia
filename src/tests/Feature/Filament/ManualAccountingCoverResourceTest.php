@@ -123,13 +123,13 @@ class ManualAccountingCoverResourceTest extends TestCase
             ->assertFileDownloaded('capa-manual-12.pdf');
     }
 
-    public function test_requires_client_currency_and_item_currencies(): void
+    public function test_requires_client_currency_expense_and_item_currencies(): void
     {
         $this->actingAs($this->user('financial'));
 
         Livewire::test(ListManualAccountingCovers::class)
             ->callAction('create', [])
-            ->assertHasFormErrors(['cliente_id' => 'required', 'moeda_id' => 'required', 'ref_currency_br' => 'required', 'ref_currency_sr' => 'required']);
+            ->assertHasFormErrors(['cliente_id' => 'required', 'moeda_id' => 'required', 'ref_expense' => 'required', 'ref_currency_br' => 'required', 'ref_currency_sr' => 'required']);
     }
 
     /** @param array<string, mixed> $attributes */

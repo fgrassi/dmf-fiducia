@@ -70,6 +70,8 @@ class ManualAccountingCoverResource extends Resource
                     ->default(0),
                 Select::make('ref_expense')
                     ->label('Despesa')
+                    // O legado não marca como obrigatória, mas salvar sem ela estoura a chave estrangeira.
+                    ->required()
                     ->searchable()
                     ->getSearchResultsUsing(fn (string $search) => FinExpenses::with('unity')->where('name', 'like', "{$search}%")->orderBy('name')->limit(30)->get()->pluck('label', 'id')->all())
                     ->getOptionLabelUsing(fn ($value) => FinExpenses::find($value)?->label),
