@@ -7,6 +7,7 @@ use App\Actions\Contabilidade\IntegrationAccounts;
 use App\Actions\Contabilidade\IntegrationFileWriter;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -40,11 +41,11 @@ class AccountingIntegrationFileTest extends TestCase
         $this->assertSame(implode("\r\n", [
             '|0000|07052088000134|',
             '|6000|V||||',
-            '|6100|10/10/2026|2018||900,00||NOTA FISCAL Nº 123 Cliente A|||',
-            '|6100|10/10/2026||2226|900,00||NOTA FISCAL Nº 123 Cliente A|||',
+            '|6100|10/10/2026|2018||900,00||NOTA FISCAL N. 123 Cliente A|||',
+            '|6100|10/10/2026||2226|900,00||NOTA FISCAL N. 123 Cliente A|||',
             '|6000|V||||',
-            '|6100|20/10/2026|1104||900,00||RECEBIMENTO DE Cliente A REF RESERVA BKG-1 NF Nº 123|||',
-            '|6100|20/10/2026||2018|900,00||RECEBIMENTO DE Cliente A REF RESERVA BKG-1 NF Nº 123|||',
+            '|6100|20/10/2026|1104||900,00||RECEBIMENTO DE Cliente A REF RESERVA BKG-1 NF N. 123|||',
+            '|6100|20/10/2026||2018|900,00||RECEBIMENTO DE Cliente A REF RESERVA BKG-1 NF N. 123|||',
         ])."\r\n", $result['file']);
     }
 
@@ -59,7 +60,7 @@ class AccountingIntegrationFileTest extends TestCase
         $result = app(AccountingIntegrationFile::class)(self::PERIOD);
 
         $this->assertSame(1, $result['counts']['recebimento']);
-        $this->assertStringContainsString('|6100|20/10/2026|1102||150,50||RECEBIMENTO DE Cliente A REF RESERVA BKG-1 BKG-2 NF Nº NF-1 NF-2|||', $result['file']);
+        $this->assertStringContainsString('|6100|20/10/2026|1102||150,50||RECEBIMENTO DE Cliente A REF RESERVA BKG-1 BKG-2 NF N. NF-1 NF-2|||', $result['file']);
         $this->assertSame(3, substr_count($result['file'], '|6100|'));
     }
 
@@ -97,7 +98,7 @@ class AccountingIntegrationFileTest extends TestCase
         DB::table('fin_expenses')->insert(['id' => 1, 'name' => 'THC', 'ref_unity' => 1]);
         DB::table('armador')->insert(['armador_id' => 1, 'nome' => 'Maersk']);
         $this->booking(1, 'BKG-1', 'Cliente A', 'i', qtdBl: 2);
-        DB::table('fin_expenses_values')->insert(['id' => 1, 'ref_expense' => 1, 'ref_embarque' => 1, 'buying_rate' => 100, 'ref_currency_br' => 1]);
+        DB::table('fin_expenses_values')->insert(['id' => 1, 'ref_expense' => 1, 'ref_embarque' => 1, 'buying_rate' => 100, 'ref_currency_br' => 1, 'ref_due_to' => 3, 'billing' => 'c']);
         DB::table('fin_payment_orders')->insert(['id' => 7, 'ref_armador' => 1, 'ref_type' => 1, 'ref_embarque' => 1, 'status' => 1, 'payment_date' => '2026-10-05', 'created_at' => '2026-10-05']);
         DB::table('fin_payment_order_items')->insert(['ref_payment_order' => 7, 'ref_expense' => 1, 'ref_currency' => 1, 'item_value' => 230, 'ref_bl' => 0, 'created_at' => '2026-10-05']);
 
@@ -110,34 +111,108 @@ class AccountingIntegrationFileTest extends TestCase
         ], array_map(fn (array $row) => [$row['tipo'], $row['documento'], $row['cliente'], $row['reserva'], $row['valor'], $row['link']], $result['rows']));
     }
 
-    public function test_the_acquisition_of_a_booking_comes_from_the_cover_or_the_expenses_and_ignores_fiducia(): void
+    public function test_a_ship_owner_order_with_a_payer_bank_goes_into_the_file_split_by_operation(): void
+    {
+        DB::table('cmn_banks')->insert([['id' => 1, 'name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1], ['id' => 2, 'name' => 'Banco X', 'bank_number' => '999', 'created_by' => 1]]);
+        DB::table('fin_expenses')->insert(['id' => 1, 'name' => 'THC', 'ref_unity' => 1]);
+        DB::table('armador')->insert(['armador_id' => 1, 'nome' => 'Maersk & Cia']);
+        $this->booking(1, 'BKG-1', 'Cliente A', 'i');
+        $this->booking(2, 'BKG-2', 'Cliente B', 'e');
+        $this->expense(1, 1, ['ref_currency_br' => 1, 'billing' => 'c']);
+        $this->expense(2, 2, ['ref_currency_br' => 1, 'billing' => 'p']);
+        $this->order(7, 1, [1 => 230, 2 => 70], ['ref_banco' => 1]);
+        $this->order(8, 1, [1 => 10], ['ref_banco' => 2]);
+
+        $result = app(AccountingIntegrationFile::class)(self::PERIOD);
+
+        $history = 'CUSTO COM TRANSPORTE REF RESERVA BKG-1 BKG-2 Maersk E Cia';
+        $this->assertSame(implode("\r\n", [
+            '|0000|07052088000134|',
+            '|6000|V||||',
+            "|6100|05/10/2026||1104|300,00||{$history}|||",
+            "|6100|05/10/2026|2228||230,00||{$history}|||",
+            "|6100|05/10/2026|2229||70,00||{$history}|||",
+        ])."\r\n", $result['file']);
+        $this->assertSame(1, $result['counts']['pagamento']);
+        $this->assertSame(
+            [['OP armador 8', 'Banco pagador sem conta contábil na Propar.', 'O banco Banco X não tem código no plano da Propar.']],
+            array_map(fn (array $row) => [$row['documento'], $row['motivo'], $row['ajuste']], collect($result['rows'])->where('tipo', 'Pagamento')->values()->all()),
+        );
+    }
+
+    public function test_only_bookings_whose_cost_cannot_be_found_are_issues(): void
     {
         DB::table('fin_expenses')->insert([['id' => 1, 'name' => 'THC', 'ref_unity' => 1], ['id' => 2, 'name' => 'Taxa Fiducia', 'ref_unity' => 1], ['id' => 3, 'name' => 'Frete', 'ref_unity' => 1]]);
-        // Reserva 1 tem capa: vale a capa, sem a FIDUCIA.
-        $this->booking(1, 'BKG-1', 'Cliente A', 'i');
-        $this->charge(1, 1, ['total_value' => 10, 'status' => 0], '2026-10-10', null, 'NF-1');
+        // Reserva 1 tem capa com custo: nada a ajustar.
+        $this->invoicedBooking(1, 'i');
+        $this->expense(1, 1, ['ref_currency_br' => 1, 'billing' => 'c']);
         DB::table('capa_processo')->insert(['capa_process_id' => 1, 'embarque_id' => 1, 'moeda_id' => 1]);
-        DB::table('capa_processo_despesa_item')->insert([['capa_processo_id' => 1, 'fin_expenses_values_id' => 1, 'nome' => 'THC', 'valor' => 40], ['capa_processo_id' => 1, 'fin_expenses_values_id' => 2, 'nome' => 'FIDUCIA', 'valor' => 99]]);
-        // Reserva 2 sem capa: despesa em R$ (20) + despesa em dólar com ordem ainda aberta bloqueia.
-        $this->booking(2, 'BKG-2', 'Cliente B', 'e');
-        $this->charge(2, 2, ['total_value' => 10, 'status' => 0], '2026-10-11', null, 'NF-2');
-        DB::table('fin_expenses_values')->insert([
-            ['id' => 1, 'ref_expense' => 1, 'ref_embarque' => 2, 'buying_rate' => 20, 'ref_currency_br' => 1],
-            ['id' => 2, 'ref_expense' => 3, 'ref_embarque' => 2, 'buying_rate' => 5, 'ref_currency_br' => 2],
-        ]);
-        DB::table('fin_payment_orders')->insert(['id' => 9, 'ref_armador' => 1, 'ref_type' => 1, 'ref_embarque' => 2, 'status' => 0, 'created_at' => '2026-10-05']);
-        DB::table('fin_payment_order_items')->insert(['ref_payment_order' => 9, 'ref_expense' => 2, 'ref_currency' => 2, 'item_value' => 30, 'ref_bl' => 0, 'created_at' => '2026-10-05']);
-        // Reserva 3 sem nenhuma despesa.
-        $this->booking(3, 'BKG-3', 'Cliente C', 'i');
-        $this->charge(3, 3, ['total_value' => 10, 'status' => 0], '2026-10-12', null, 'NF-3');
+        DB::table('capa_processo_despesa_item')->insert(['capa_processo_id' => 1, 'fin_expenses_values_id' => 1, 'nome' => 'THC', 'valor' => 40]);
+        // Reserva 2 sem capa: despesa em dólar com ordem ainda aberta bloqueia.
+        $this->invoicedBooking(2, 'e');
+        $this->expense(2, 2, ['ref_currency_br' => 2, 'billing' => 'p', 'ref_expense' => 3]);
+        $this->order(9, 2, [2 => 30], ['status' => 0, 'payment_date' => null]);
+        // Reserva 3 só tem FIDUCIA.
+        $this->invoicedBooking(3, 'i');
+        $this->expense(3, 3, ['ref_currency_br' => 1, 'billing' => 'c', 'ref_expense' => 2]);
 
         $rows = collect(app(AccountingIntegrationFile::class)(self::PERIOD)['rows'])->where('tipo', '!=', 'Emissão')->values();
 
         $this->assertSame([
-            ['Apropriação', 'BKG-2', 0.0, ['payment_order', 9], 'Ordem de pagamento 9 consta como Aberta, sem data de pagamento.'],
-            ['Apropriação', 'BKG-3', 0.0, ['booking', 3], 'Reserva sem despesas em R$ para apropriar.'],
-            ['Aquisição', 'BKG-1', 40.0, ['booking', 1], 'A conta 2239 foi eliminada. O custo entra na aquisição da capa, com crédito no fornecedor ou no banco.'],
-        ], $rows->map(fn (array $row) => [$row['tipo'], $row['reserva'], $row['valor'], $row['link'], $row['motivo']])->all());
+            ['Apropriação', 'BKG-2', ['payment_order', 9], 'Ordem de pagamento 9 consta como Aberta, sem data de pagamento.'],
+            ['Apropriação', 'BKG-3', ['booking', 3], 'Reserva sem despesas em R$ para apropriar.'],
+        ], $rows->map(fn (array $row) => [$row['tipo'], $row['reserva'], $row['link'], $row['motivo']])->all());
+    }
+
+    /** @param  array{operation: string, expense: array<string, mixed>, incoterm?: int, counts: bool}  $case */
+    #[DataProvider('mediatedExpenses')]
+    public function test_only_an_expense_that_dmf_charges_or_pays_is_part_of_the_cost(array $case): void
+    {
+        DB::table('fin_expenses')->insert(['id' => 1, 'name' => 'Frete', 'ref_unity' => 1]);
+        $this->invoicedBooking(1, $case['operation']);
+        DB::table('embarque')->where('embarque_id', 1)->update(['incoterm_id' => $case['incoterm'] ?? null]);
+        $this->expense(1, 1, ['ref_currency_br' => 2, ...$case['expense']]);
+
+        $issue = collect(app(AccountingIntegrationFile::class)(self::PERIOD)['rows'])->firstWhere('tipo', 'Apropriação');
+
+        $this->assertSame($case['counts'] ? 'Não há ordem de pagamento associada à despesa Frete.' : 'Reserva sem despesas em R$ para apropriar.', $issue['motivo']);
+    }
+
+    /** @return array<string, array{0: array{operation: string, expense: array<string, mixed>, incoterm?: int, counts: bool}}> */
+    public static function mediatedExpenses(): array
+    {
+        return [
+            'importação collect' => [['operation' => 'i', 'expense' => ['billing' => 'c'], 'counts' => true]],
+            'importação prepaid' => [['operation' => 'i', 'expense' => ['billing' => 'p'], 'counts' => false]],
+            'exportação collect' => [['operation' => 'e', 'expense' => ['billing' => 'c'], 'counts' => false]],
+            'exportação EXW' => [['operation' => 'e', 'expense' => ['billing' => 'c'], 'incoterm' => 1, 'counts' => true]],
+            'outros, importação collect' => [['operation' => 'i', 'expense' => ['billing' => 'c', 'ref_due_to' => 2], 'counts' => true]],
+            'due to fora das ordens' => [['operation' => 'i', 'expense' => ['billing' => 'c', 'ref_due_to' => 1], 'counts' => false]],
+            'due to DMF' => [['operation' => 'i', 'expense' => ['billing' => 'c', 'ref_due_to' => 7], 'counts' => false]],
+            'custo zero' => [['operation' => 'i', 'expense' => ['billing' => 'c', 'buying_rate' => 0.001], 'counts' => false]],
+        ];
+    }
+
+    public function test_an_expense_switched_off_in_every_order_is_ignored(): void
+    {
+        DB::table('fin_expenses')->insert(['id' => 1, 'name' => 'Frete', 'ref_unity' => 1]);
+        // Reserva 1: desligada na ordem do armador. Reserva 2: desligada na ordem outros. Reserva 3: desligada numa, ligada noutra.
+        foreach ([1, 2, 3] as $id) {
+            $this->invoicedBooking($id, 'i');
+            $this->expense($id, $id, ['ref_currency_br' => 2, 'billing' => 'c', 'ref_due_to' => $id === 2 ? 2 : 3]);
+        }
+        $this->order(7, 1, [1 => 30, 3 => 30], ['status' => 0, 'payment_date' => null]);
+        DB::table('fin_payment_order_items_disabled')->insert([
+            ['ref_fin_payment_order' => 7, 'ref_expense' => 1, 'status' => 0, 'created_by' => 1, 'created_at' => '2026-10-05'],
+            ['ref_fin_payment_order' => 7, 'ref_expense' => 3, 'status' => 0, 'created_by' => 1, 'created_at' => '2026-10-05'],
+        ]);
+        $this->order(8, 1, [3 => 30], ['status' => 0, 'payment_date' => null]);
+        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => 5, 'ref_expense' => 2, 'ref_currency' => 2, 'item_value' => 30, 'status' => 0, 'created_at' => '2026-10-05']);
+        DB::table('ordem_pagamento')->insert(['ordem_pagamento_id' => 5, 'status' => 0, 'created_at' => '2026-10-05', 'ref_type' => 1, 'ref_embarque' => 2]);
+
+        $rows = collect(app(AccountingIntegrationFile::class)(self::PERIOD)['rows'])->where('tipo', 'Apropriação')->values();
+
+        $this->assertSame([['BKG-3', 'Ordem de pagamento 8 consta como Aberta, sem data de pagamento.']], $rows->map(fn (array $row) => [$row['reserva'], $row['motivo']])->all());
     }
 
     public function test_a_foreign_currency_expense_without_a_paid_value_in_reais_blocks_the_acquisition(): void
@@ -145,7 +220,8 @@ class AccountingIntegrationFileTest extends TestCase
         DB::table('fin_expenses')->insert(['id' => 1, 'name' => 'Frete', 'ref_unity' => 1]);
         $this->booking(1, 'BKG-1', 'Cliente A', 'i');
         $this->charge(1, 1, ['total_value' => 10, 'status' => 0], '2026-10-10', null, 'NF-1');
-        DB::table('fin_expenses_values')->insert(['id' => 1, 'ref_expense' => 1, 'ref_embarque' => 1, 'buying_rate' => 5, 'ref_currency_br' => 2]);
+        DB::table('fin_expenses_values')->insert(['id' => 1, 'ref_expense' => 1, 'ref_embarque' => 1, 'buying_rate' => 5, 'ref_currency_br' => 2, 'ref_due_to' => 3, 'billing' => 'c']);
+        $this->order(9, 1, [1 => 0], ['status' => 0, 'payment_date' => null]);
 
         $issue = collect(app(AccountingIntegrationFile::class)(self::PERIOD)['rows'])->firstWhere('tipo', 'Apropriação');
 
@@ -155,14 +231,36 @@ class AccountingIntegrationFileTest extends TestCase
     public function test_the_writer_cleans_the_history_and_skips_batches_without_two_legs(): void
     {
         $writer = new IntegrationFileWriter;
-        $leg = fn (string $debit, string $credit, float $value) => ['data' => '2026-10-10', 'debito' => $debit, 'credito' => $credit, 'valor' => $value, 'historico' => "A|B\r\n  C"];
+        $leg = fn (string $debit, string $credit, float $value) => ['data' => '2026-10-10', 'debito' => $debit, 'credito' => $credit, 'valor' => $value, 'historico' => "Ação & Cia|1º nº 2\r\n  C (x)_y"];
 
-        $this->assertSame('|6100|10/10/2026|1||5,00||A B C|||', $writer->line($leg('1', '', 5)));
+        $this->assertSame('|6100|10/10/2026|1||5,00||Acao E Cia 1 N. 2 C x y|||', $writer->line($leg('1', '', 5)));
         $this->assertSame('', $writer->line($leg('', '', 5)));
         $this->assertSame('', $writer->render([[$leg('1', '', 5)]]));
         $this->assertFalse($writer->balanced([$leg('1', '', 5), $leg('', '2', 4)]));
         $this->assertSame('1102', IntegrationAccounts::bank('Banco Sicredi S.A.', '0'));
         $this->assertSame('1100', IntegrationAccounts::bank('', '001'));
+    }
+
+    private function invoicedBooking(int $id, string $operation): void
+    {
+        $this->booking($id, "BKG-{$id}", "Cliente {$id}", $operation);
+        $this->charge($id, $id, ['total_value' => 10, 'status' => 0], '2026-10-10', null, "NF-{$id}");
+    }
+
+    /** Despesa de compra da reserva, por padrão com due to armador. */
+    private function expense(int $id, int $booking, array $attributes): void
+    {
+        DB::table('fin_expenses_values')->insert(['id' => $id, 'ref_embarque' => $booking, 'ref_expense' => 1, 'buying_rate' => 100, 'ref_due_to' => 3, ...$attributes]);
+    }
+
+    /** @param  array<int, float>  $items  despesa => valor em R$ */
+    private function order(int $id, int $booking, array $items, array $attributes = []): void
+    {
+        DB::table('fin_payment_orders')->insert(['id' => $id, 'ref_armador' => 1, 'ref_type' => 1, 'ref_embarque' => $booking, 'status' => 1, 'payment_date' => '2026-10-05', 'created_at' => '2026-10-05', ...$attributes]);
+
+        foreach ($items as $expense => $value) {
+            DB::table('fin_payment_order_items')->insert(['ref_payment_order' => $id, 'ref_expense' => $expense, 'ref_currency' => 1, 'item_value' => $value, 'ref_bl' => 0, 'created_at' => '2026-10-05']);
+        }
     }
 
     private function booking(int $id, string $booking, string $client, string $operation, int $qtdBl = 1, ?int $clientId = null): void

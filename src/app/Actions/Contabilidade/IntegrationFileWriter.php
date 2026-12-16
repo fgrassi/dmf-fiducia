@@ -2,6 +2,8 @@
 
 namespace App\Actions\Contabilidade;
 
+use Illuminate\Support\Str;
+
 /**
  * Arquivo de lançamentos da Propar (IntegracaoContabilEscritor do legado): cada lote começa com o pai |6000|V|||| e segue com dois
  * ou mais filhos |6100|dd/mm/aaaa|débito|crédito|valor||histórico|||.
@@ -68,9 +70,12 @@ class IntegrationFileWriter
         return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $ymd, $m) ? "{$m[3]}/{$m[2]}/{$m[1]}" : '';
     }
 
-    /** Sem o separador do arquivo nem quebras de linha, até 500 caracteres. */
+    /** A Propar não importa acento nem caractere especial: só letras, números, espaço, ponto, barra e hífen, até 500 caracteres. */
     public function history(string $text): string
     {
-        return mb_substr(trim(preg_replace('/\s+/', ' ', str_replace(['|', "\r", "\n", "\t"], ' ', $text))), 0, 500);
+        $text = str_replace(['Nº', 'N°', 'nº', 'n°'], 'N.', $text);
+        $text = Str::ascii(str_replace(['&', 'º', 'ª', '°'], [' E ', '', '', ''], $text));
+
+        return substr(trim(preg_replace(['/[^A-Za-z0-9 .\/-]/', '/\s+/'], ' ', $text)), 0, 500);
     }
 }

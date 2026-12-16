@@ -8,10 +8,11 @@ use Illuminate\Support\Facades\DB;
 /**
  * contabilidade/integracao (legado), "Arquivo de integração": lançamentos contábeis (6000 pai e 6100 filhos) da Propar no período.
  *
- * Entram no arquivo a emissão da NFS-e (débito em clientes, crédito na receita) e o recebimento (débito no banco, crédito em clientes,
- * um lote por cliente, banco e dia). Pagamento e aquisição da capa só geram pendência: a ordem de pagamento grava o favorecido e não o
- * banco da DMF, e a conta 2239 saiu na versão 4 (o custo credita o fornecedor ou o banco). Despesa administrativa fica de fora e FIDUCIA
- * não entra na aquisição. Cada lançamento que não pode entrar vira uma pendência com o ajuste e o registro a abrir.
+ * Entram no arquivo a emissão da NFS-e (débito em clientes, crédito na receita), o recebimento (débito no banco, crédito em clientes,
+ * um lote por cliente, banco e dia) e o pagamento da ordem do armador com banco pagador (débito no custo, crédito no banco); a ordem
+ * "outros" não grava o banco e só gera pendência. A aquisição da capa não entra no arquivo (a conta 2239 saiu na versão 4): só vira
+ * pendência a reserva cujo custo não dá para apurar. Despesa administrativa fica de fora, assim como a que a DMF não cobra na IC nem
+ * paga na ordem. Cada lançamento que não pode entrar vira uma pendência com o ajuste e o registro a abrir.
  *
  * @phpstan-type Leg array{data:string, debito:string, credito:string, valor:float, historico:string}
  * @phpstan-type Link array{0:'charge'|'booking'|'payment_order'|'other_payment_order', 1:int}
@@ -182,8 +183,8 @@ class AccountingIntegrationFile
     }
 
     /**
-     * Pagamento das ordens do período: nunca entra no arquivo (a ordem grava o favorecido, não o banco da DMF de onde saiu o valor),
-     * mas aparece como pendência, junto com a diferença em R$ sobre o principal (variação cambial) enquanto não há códigos para ela.
+     * Pagamento das ordens do período: crédito no banco pagador e débito no custo de cada operação. Sem banco (ou sem conta dele na
+     * Propar) vira pendência. A diferença em R$ sobre o principal (variação cambial) é pendência enquanto não há códigos para ela.
      */
     private function payments(string $start, string $end): void
     {
@@ -191,7 +192,7 @@ class AccountingIntegrationFile
 
         foreach ([...$this->shipOwnerPayments($start, $end), ...$this->otherPayments($start, $end)] as $row) {
             $key = $row['origem'].'-'.$row['ordem_id'];
-            $orders[$key] ??= ['ordem_id' => $row['ordem_id'], 'origem' => $row['origem'], 'data' => $row['data'], 'fornecedor' => $row['fornecedor'], 'itens' => []];
+            $orders[$key] ??= ['ordem_id' => $row['ordem_id'], 'origem' => $row['origem'], 'data' => $row['data'], 'fornecedor' => $row['fornecedor'], 'bank_name' => $row['bank_name'], 'bank_number' => $row['bank_number'], 'itens' => []];
             $orders[$key]['fornecedor'] = $orders[$key]['fornecedor'] !== '' ? $orders[$key]['fornecedor'] : $row['fornecedor'];
             $orders[$key]['itens'][] = $row;
         }
@@ -222,7 +223,7 @@ class AccountingIntegrationFile
                 continue;
             }
 
-            $this->issue('Pagamento', $reference, 'Ordem de pagamento sem banco pagador.', [...$detail, 'ajuste' => 'Informar o banco da DMF de onde saiu o pagamento. Sem nota do fornecedor, a versão 4 credita esse banco. A ordem grava o favorecido, não essa conta.']);
+            $this->payment($order, $reference, $total, $detail);
 
             $variation = round(array_sum(array_column($order['itens'], 'variacao')), 2);
 
@@ -233,8 +234,42 @@ class AccountingIntegrationFile
     }
 
     /**
+     * @param  array<string, mixed>  $order
+     * @param  array<string, mixed>  $detail
+     */
+    private function payment(array $order, string $reference, float $total, array $detail): void
+    {
+        $bankAccount = IntegrationAccounts::bank($order['bank_name'], $order['bank_number']);
+
+        if ($bankAccount === '') {
+            [$reason, $adjustment] = $order['bank_name'] !== ''
+                ? ['Banco pagador sem conta contábil na Propar.', 'O banco '.$order['bank_name'].' não tem código no plano da Propar.']
+                : ['Ordem de pagamento sem banco pagador.', 'Informar o banco da DMF de onde saiu o pagamento. Sem nota do fornecedor, a versão 4 credita esse banco.'];
+
+            $this->issue('Pagamento', $reference, $reason, [...$detail, 'ajuste' => $adjustment]);
+
+            return;
+        }
+
+        $history = 'CUSTO COM TRANSPORTE REF RESERVA '.$detail['reserva'].' '.$detail['cliente'];
+        $byOperation = [];
+
+        foreach ($order['itens'] as $item) {
+            $byOperation[$item['impor_expor']] = ($byOperation[$item['impor_expor']] ?? 0) + $item['valor'];
+        }
+
+        $legs = [$this->leg($order['data'], '', $bankAccount, $total, $history)];
+
+        foreach ($byOperation as $operation => $value) {
+            $legs[] = $this->leg($order['data'], IntegrationAccounts::cost($operation), '', $value, $history);
+        }
+
+        $this->accept('pagamento', 'Pagamento', $reference, $legs, $detail);
+    }
+
+    /**
      * Aquisição da capa: uma por reserva, na data da primeira NFS-e do período. O custo vem da capa do processo ou, sem capa, das
-     * despesas da reserva em R$ (moeda estrangeira vale pelo pago na ordem de pagamento). Só gera pendência, pelo mesmo motivo do pagamento.
+     * despesas da reserva em R$ (moeda estrangeira vale pelo pago na ordem de pagamento). Não entra no arquivo: só vira pendência a reserva sem custo apurável.
      *
      * @param  list<array<string, mixed>>  $invoices
      */
@@ -250,7 +285,6 @@ class AccountingIntegrationFile
 
         $covers = $this->coverExpenses(array_keys($bookings));
         $expenses = $this->bookingExpenses(array_values(array_filter(array_keys($bookings), fn (int $id) => ($covers[$id] ?? 0) <= 0.01)));
-        $noValue = fn (array $invoice) => $this->issue('Apropriação', 'Reserva '.$invoice['booking'], 'Reserva sem despesas em R$ para apropriar.', $this->invoiceDetail($invoice, 0, 'Conferir as despesas da reserva. Sem valor em R$, a apropriação não entra no arquivo.', 'NF '.$invoice['nf_numero']));
 
         foreach ($bookings as $id => $invoice) {
             $reference = 'Reserva '.$invoice['booking'];
@@ -271,26 +305,26 @@ class AccountingIntegrationFile
                     continue;
                 }
 
+                if ($expenses[$id]['so_desligadas']) {
+                    continue;
+                }
+
                 $total = $expenses[$id]['total'];
             }
 
             if ($total <= 0.01) {
-                $noValue($invoice);
-
-                continue;
+                $this->issue('Apropriação', $reference, 'Reserva sem despesas em R$ para apropriar.', $this->invoiceDetail($invoice, 0, 'Conferir as despesas da reserva. Sem valor em R$, a apropriação não entra no arquivo.', 'NF '.$invoice['nf_numero']));
             }
-
-            $this->issue('Aquisição', $reference, 'A conta 2239 foi eliminada. O custo entra na aquisição da capa, com crédito no fornecedor ou no banco.', $this->invoiceDetail($invoice, $total, 'Informar a conta contábil do fornecedor, se houver nota, ou o banco da DMF que pagou a capa.', 'NF '.$invoice['nf_numero']));
         }
     }
 
     /** O lote entra no arquivo se fechar (diferença até R$ 0,05 vai na última perna de débito); senão vira pendência. */
-    private function accept(string $count, string $type, string $reference, array $legs): void
+    private function accept(string $count, string $type, string $reference, array $legs, array $detail = []): void
     {
         $legs = $this->adjustCents($legs);
 
         if ($legs === null || ! $this->writer->balanced($legs)) {
-            $this->issue($type, $reference, 'Lote não fecha (débito diferente do crédito).', ['ajuste' => 'Conferir os valores do lote. Débito e crédito não fecham.']);
+            $this->issue($type, $reference, 'Lote não fecha (débito diferente do crédito).', [...$detail, 'ajuste' => 'Conferir os valores do lote. Débito e crédito não fecham.']);
 
             return;
         }
@@ -461,7 +495,7 @@ class AccountingIntegrationFile
      */
     private function shipOwnerPayments(string $start, string $end): array
     {
-        return $this->normalizePayments(DB::select("SELECT fpo.id AS ordem_id, fpo.payment_date, fpoi.item_value AS valor, e.booking, e.impor_expor, a.nome AS fornecedor,
+        return $this->normalizePayments(DB::select("SELECT fpo.id AS ordem_id, fpo.payment_date, fpoi.item_value AS valor, e.booking, e.impor_expor, a.nome AS fornecedor, cb.name AS bank_name, cb.bank_number,
                    fev.buying_rate, fev.br_min, fev.ref_currency_br, fe.ref_unity, e.qtd_bl, {$this->quantityFactor()} AS fator
               FROM fin_payment_order_items fpoi
              INNER JOIN fin_payment_orders fpo ON fpo.id = fpoi.ref_payment_order
@@ -469,10 +503,12 @@ class AccountingIntegrationFile
              INNER JOIN fin_expenses fe ON fe.id = fev.ref_expense
              INNER JOIN embarque e ON e.embarque_id = fev.ref_embarque
               LEFT JOIN armador a ON a.armador_id = fpo.ref_armador
+              LEFT JOIN cmn_banks cb ON cb.id = fpo.ref_banco
              WHERE fpo.status = 1
                AND fpo.payment_date >= ? AND fpo.payment_date <= ? AND fpo.payment_date <> '0000-00-00'
                AND NOT EXISTS (SELECT 1 FROM fin_payment_order_items_disabled fpoid
-                                WHERE fpoid.ref_fin_payment_order = fpoi.ref_payment_order AND fpoid.ref_expense = fpoi.ref_expense AND fpoid.status = 0)", [$start, $end]), 'armador');
+                                WHERE fpoid.ref_fin_payment_order = fpoi.ref_payment_order AND fpoid.ref_expense = fpoi.ref_expense AND fpoid.status = 0)
+               AND {$this->mediatedExpense('armador')}", [$start, $end]), 'armador');
     }
 
     /**
@@ -493,7 +529,8 @@ class AccountingIntegrationFile
              INNER JOIN fin_expenses fe ON fe.id = fev.ref_expense
              INNER JOIN embarque e ON e.embarque_id = fev.ref_embarque
              WHERE op.status = 1
-               AND op.payment_date >= ? AND op.payment_date <= ? AND op.payment_date <> '0000-00-00'", [$start, $end]), 'outros');
+               AND op.payment_date >= ? AND op.payment_date <= ? AND op.payment_date <> '0000-00-00'
+               AND {$this->mediatedExpense('outros')}", [$start, $end]), 'outros');
     }
 
     /** Quantidade que multiplica a taxa: por contêiner (unidade 2) é a soma da mercadoria do equipamento da despesa; senão 1. */
@@ -523,6 +560,8 @@ class AccountingIntegrationFile
                     'booking' => trim((string) $row->booking),
                     'impor_expor' => strtolower(trim((string) $row->impor_expor)),
                     'fornecedor' => trim((string) $row->fornecedor),
+                    'bank_name' => trim((string) ($row->bank_name ?? '')),
+                    'bank_number' => trim((string) ($row->bank_number ?? '')),
                     'valor' => $value,
                     'variacao' => $this->variation($row, $value),
                 ];
@@ -557,6 +596,66 @@ class AccountingIntegrationFile
     }
 
     /**
+     * Despesa que a DMF cobra na IC ou paga na ordem (aliases: e = embarque, fev = fin_expenses_values). IC e ordem do armador só
+     * com due to armador: importação CC e PA; exportação PP e PA, ou qualquer tipo em EXW e FCA. Ordem outros: importação marítima
+     * ou aérea CC e PA; seguro, desembaraço, rodoviário e exportação sem filtrar o tipo.
+     */
+    private function mediatedExpense(string $origin = ''): string
+    {
+        $shipOwner = "(fev.ref_due_to = 3 AND ((e.impor_expor = 'i' AND fev.billing IN ('c','a'))
+            OR (e.impor_expor = 'e' AND (e.incoterm_id IN (1, 2) OR fev.billing IN ('p','a')))
+            OR e.impor_expor IS NULL OR e.impor_expor NOT IN ('i','e')))";
+        $other = "(fev.ref_due_to IS NOT NULL AND fev.ref_due_to NOT IN (1, 3, 10) AND (e.impor_expor IS NULL OR e.impor_expor <> 'i'
+            OR e.tipo_embarque IN ('s','d','r') OR fev.billing IN ('c','a')))";
+
+        return match ($origin) {
+            'armador' => $shipOwner,
+            'outros' => $other,
+            default => "({$shipOwner} OR {$other})",
+        };
+    }
+
+    /** Custo da reserva: due to DMF (7) é receita da própria DMF, como a comissão do agente. */
+    private function accountingCost(): string
+    {
+        return "({$this->mediatedExpense()} AND fev.ref_due_to <> 7)";
+    }
+
+    /**
+     * Despesas desligadas na ordem (isenção ou disputa): todos os itens delas, em ordens não canceladas, estão OFF. No armador o
+     * OFF é fin_payment_order_items_disabled.status = 0; em outros é o item sem status 1.
+     *
+     * @param  list<int>  $expenseIds
+     * @return array<int, true>
+     */
+    private function disabledExpenses(array $expenseIds): array
+    {
+        $disabled = [];
+
+        foreach (array_chunk($expenseIds, self::CHUNK) as $chunk) {
+            $in = implode(',', array_map('intval', $chunk));
+
+            foreach (DB::select("SELECT linhas.fev_id FROM (
+                    SELECT fpoi.ref_expense AS fev_id, CASE WHEN fpoid.id IS NULL OR fpoid.status <> 0 THEN 1 ELSE 0 END AS ligado
+                      FROM fin_payment_order_items fpoi
+                     INNER JOIN fin_payment_orders fpo ON fpo.id = fpoi.ref_payment_order AND fpo.status <> 2
+                      LEFT JOIN fin_payment_order_items_disabled fpoid
+                             ON fpoid.ref_fin_payment_order = fpoi.ref_payment_order AND fpoid.ref_expense = fpoi.ref_expense
+                     WHERE fpoi.ref_expense IN ({$in})
+                     UNION ALL
+                    SELECT opi.ref_expense AS fev_id, CASE WHEN opi.status = 1 THEN 1 ELSE 0 END AS ligado
+                      FROM ordem_pagamento_item opi
+                     INNER JOIN ordem_pagamento op ON op.ordem_pagamento_id = opi.ordem_pagamento_id AND op.status <> 2
+                     WHERE opi.ref_expense IN ({$in})
+                ) linhas GROUP BY linhas.fev_id HAVING SUM(linhas.ligado) = 0") as $row) {
+                $disabled[(int) $row->fev_id] = true;
+            }
+        }
+
+        return $disabled;
+    }
+
+    /**
      * Total das despesas da capa do processo por reserva, sem FIDUCIA e só valores acima de R$ 0,01.
      *
      * @param  list<int>  $bookingIds
@@ -567,11 +666,17 @@ class AccountingIntegrationFile
         $totals = [];
 
         foreach (array_chunk($bookingIds, self::CHUNK) as $chunk) {
-            foreach (DB::table('capa_processo as cp')
+            $rows = DB::table('capa_processo as cp')
                 ->join('capa_processo_despesa_item as cpdi', 'cpdi.capa_processo_id', '=', 'cp.capa_process_id')
+                ->join('fin_expenses_values as fev', 'fev.id', '=', 'cpdi.fin_expenses_values_id')
+                ->join('embarque as e', 'e.embarque_id', '=', 'cp.embarque_id')
                 ->whereIn('cp.embarque_id', $chunk)
-                ->get(['cp.embarque_id', 'cpdi.nome', 'cpdi.valor']) as $row) {
-                if (! $this->isFiducia($row->nome) && round((float) $row->valor, 2) > 0.01) {
+                ->whereRaw($this->accountingCost())
+                ->get(['cp.embarque_id', 'fev.id as fev_id', 'cpdi.nome', 'cpdi.valor']);
+            $disabled = $this->disabledExpenses($rows->pluck('fev_id')->all());
+
+            foreach ($rows as $row) {
+                if (! isset($disabled[$row->fev_id]) && ! $this->isFiducia($row->nome) && round((float) $row->valor, 2) > 0.01) {
                     $totals[(int) $row->embarque_id] = round(($totals[(int) $row->embarque_id] ?? 0) + (float) $row->valor, 2);
                 }
             }
@@ -582,10 +687,11 @@ class AccountingIntegrationFile
 
     /**
      * Despesas das reservas sem capa: o total, ou o motivo de não dar para somá-las. Despesa em moeda estrangeira vale pelo R$ pago na
-     * ordem de pagamento; sem pago, a ordem ainda aberta (sem data de pagamento) ou a falta do valor em R$ bloqueia a reserva.
+     * ordem de pagamento; sem pago, a falta de ordem, a ordem ainda aberta (sem data de pagamento) ou a falta do valor em R$ bloqueia
+     * a reserva. `so_desligadas`: a reserva só tem despesa desligada, então não vira pendência.
      *
      * @param  list<int>  $bookingIds
-     * @return array<int, array{bloqueio:string, total:float, ajuste?:string, documento?:string, link?:array}>
+     * @return array<int, array{bloqueio:string, total:float, so_desligadas:bool, ajuste?:string, documento?:string, link?:array}>
      */
     private function bookingExpenses(array $bookingIds): array
     {
@@ -595,24 +701,40 @@ class AccountingIntegrationFile
             $totals = [];
             $foreign = [];
 
-            foreach (DB::select("SELECT fev.ref_embarque AS embarque_id, fev.id AS fev_id, fe.name AS despesa_nome, fev.buying_rate, fev.br_min, fev.ref_currency_br,
+            $rows = DB::select("SELECT fev.ref_embarque AS embarque_id, fev.id AS fev_id, fe.name AS despesa_nome, fev.buying_rate, fev.br_min, fev.ref_currency_br,
                        fe.ref_unity, e.qtd_bl, {$this->quantityFactor()} AS fator
                   FROM fin_expenses_values fev
                  INNER JOIN fin_expenses fe ON fe.id = fev.ref_expense
                  INNER JOIN embarque e ON e.embarque_id = fev.ref_embarque
-                 WHERE fev.ref_embarque IN (".implode(',', array_map('intval', $chunk)).') AND COALESCE(fev.buying_rate, 0) > 0') as $row) {
+                 WHERE fev.ref_embarque IN (".implode(',', array_map('intval', $chunk)).") AND COALESCE(fev.buying_rate, 0) > 0
+                   AND {$this->accountingCost()}");
+            $disabled = $this->disabledExpenses(array_column($rows, 'fev_id'));
+            $sawDisabled = $sawEnabled = [];
+
+            foreach ($rows as $row) {
+                if (isset($disabled[$row->fev_id])) {
+                    $sawDisabled[(int) $row->embarque_id] = true;
+
+                    continue;
+                }
+
+                $sawEnabled[(int) $row->embarque_id] = true;
+
                 if ($this->isFiducia($row->despesa_nome)) {
                     continue;
                 }
 
+                $cost = max((float) $row->buying_rate * $this->factor($row), (float) $row->br_min);
+
                 if ((int) $row->ref_currency_br !== 1) {
-                    $foreign[] = ['embarque_id' => (int) $row->embarque_id, 'fev_id' => (int) $row->fev_id, 'nome' => trim((string) $row->despesa_nome) ?: 'DESPESA'];
+                    if ($cost > 0.01) {
+                        $foreign[] = ['embarque_id' => (int) $row->embarque_id, 'fev_id' => (int) $row->fev_id, 'nome' => trim((string) $row->despesa_nome) ?: 'DESPESA'];
+                    }
 
                     continue;
                 }
 
-                $value = max((float) $row->buying_rate * $this->factor($row), (float) $row->br_min);
-                $totals[(int) $row->embarque_id] = ($totals[(int) $row->embarque_id] ?? 0) + (round($value, 2) > 0.01 ? round($value, 2) : 0);
+                $totals[(int) $row->embarque_id] = ($totals[(int) $row->embarque_id] ?? 0) + (round($cost, 2) > 0.01 ? round($cost, 2) : 0);
             }
 
             $paid = $this->paidByExpense(array_column($foreign, 'fev_id'));
@@ -626,22 +748,32 @@ class AccountingIntegrationFile
                 } elseif ($payment['aberta'] ?? null) {
                     $openOrder[$expense['embarque_id']] ??= $payment['aberta'];
                 } else {
-                    $withoutValue[$expense['embarque_id']] = $expense['nome'];
+                    $withoutValue[$expense['embarque_id']] ??= ['nome' => $expense['nome'], 'sem_ordem' => $payment === null];
                 }
             }
 
             foreach ($chunk as $id) {
-                $result[$id] = match (true) {
-                    isset($withoutValue[$id]) => ['bloqueio' => 'Despesa '.$withoutValue[$id].' em moeda estrangeira sem valor em R$ na ordem de pagamento.', 'total' => 0.0],
-                    isset($openOrder[$id]) => [
-                        'bloqueio' => 'Ordem de pagamento '.$openOrder[$id]['ordem_id'].' consta como Aberta, sem data de pagamento.',
-                        'ajuste' => 'Informar a data de pagamento e alterar o status para Paga.',
-                        'documento' => ($openOrder[$id]['origem'] === 'armador' ? 'OP armador ' : 'OP outros ').$openOrder[$id]['ordem_id'],
-                        'link' => [$openOrder[$id]['origem'] === 'armador' ? 'payment_order' : 'other_payment_order', $openOrder[$id]['ordem_id']],
-                        'total' => 0.0,
+                $missing = $withoutValue[$id] ?? null;
+                $order = $openOrder[$id] ?? null;
+
+                $result[$id] = ['total' => 0.0, 'so_desligadas' => false, ...match (true) {
+                    $missing !== null && $missing['sem_ordem'] => [
+                        'bloqueio' => 'Não há ordem de pagamento associada à despesa '.$missing['nome'].'.',
+                        'ajuste' => 'Incluir a despesa em uma ordem de pagamento.',
                     ],
-                    default => ['bloqueio' => '', 'total' => round($totals[$id] ?? 0, 2)],
-                };
+                    $missing !== null => ['bloqueio' => 'Despesa '.$missing['nome'].' em moeda estrangeira sem valor em R$ na ordem de pagamento.'],
+                    $order !== null => [
+                        'bloqueio' => 'Ordem de pagamento '.$order['ordem_id'].' consta como Aberta, sem data de pagamento.',
+                        'ajuste' => 'Informar a data de pagamento e alterar o status para Paga.',
+                        'documento' => ($order['origem'] === 'armador' ? 'OP armador ' : 'OP outros ').$order['ordem_id'],
+                        'link' => [$order['origem'] === 'armador' ? 'payment_order' : 'other_payment_order', $order['ordem_id']],
+                    ],
+                    default => [
+                        'bloqueio' => '',
+                        'total' => round($totals[$id] ?? 0, 2),
+                        'so_desligadas' => isset($sawDisabled[$id]) && ! isset($sawEnabled[$id]),
+                    ],
+                }];
             }
         }
 
@@ -672,7 +804,7 @@ class AccountingIntegrationFile
                 SELECT opi.ref_expense AS fev_id, op.ordem_pagamento_id AS ordem_id, op.status AS status, op.payment_date AS payment_date, SUM(opi.item_value) AS pago, 'outros' AS origem
                   FROM ordem_pagamento_item opi
                  INNER JOIN ordem_pagamento op ON op.ordem_pagamento_id = opi.ordem_pagamento_id
-                 WHERE op.status <> 2 AND opi.ref_expense IN ({$in})
+                 WHERE op.status <> 2 AND opi.status = 1 AND opi.ref_expense IN ({$in})
                  GROUP BY opi.ref_expense, op.ordem_pagamento_id, op.status, op.payment_date") as $row) {
                 $paid[(int) $row->fev_id] ??= ['pago' => 0.0, 'aberta' => null];
 
