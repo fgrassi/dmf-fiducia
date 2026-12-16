@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Charges;
 
 use App\Filament\Resources\Charges\Pages\ListCharges;
 use App\Filament\Resources\Charges\Pages\ViewCharge;
+use App\Filament\Resources\Charges\RelationManagers\NfFilesRelationManager;
 use App\Filament\Resources\Charges\Schemas\ChargeInfolist;
 use App\Filament\Resources\Charges\Tables\ChargesTable;
 use App\Models\FinCharges;
@@ -42,6 +43,11 @@ class ChargeResource extends Resource
     public static function table(Table $table): Table
     {
         return ChargesTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [NfFilesRelationManager::class];
     }
 
     public static function getPages(): array
