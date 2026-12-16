@@ -11,6 +11,9 @@ class ExportFollowUpResource extends FollowUpResource
 {
     protected static ?string $navigationLabel = 'Follow Up EXPO';
 
+    /** Aberta pela aba, não pelo menu (ScreenTabs). */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $slug = 'follow-up-expo';
 
     protected static ?int $navigationSort = 2;

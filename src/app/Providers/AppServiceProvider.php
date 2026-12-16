@@ -5,10 +5,7 @@ namespace App\Providers;
 use App\Auth\LegacyUsuarioProvider;
 use App\Filament\Livewire\Birthdays;
 use App\Filament\Livewire\MenuFavorites;
-use App\Filament\Resources\AccountingCovers\AccountingCoverResource;
-use App\Filament\Resources\AccountingCovers\Pages\ListAccountingCovers;
-use App\Filament\Resources\ManualAccountingCovers\ManualAccountingCoverResource;
-use App\Filament\Resources\ManualAccountingCovers\Pages\ListManualAccountingCovers;
+use App\Filament\Support\ScreenTabs;
 use Filament\Support\Facades\FilamentView;
 use Filament\Tables\Columns\Column;
 use Filament\View\PanelsRenderHook;
@@ -41,13 +38,15 @@ class AppServiceProvider extends ServiceProvider
         FilamentView::registerRenderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => auth()->check() ? Blade::render('@livewire(\App\Filament\Livewire\MenuFavorites::class, $params)', ['params' => MenuFavorites::current()]) : '');
         FilamentView::registerRenderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn () => Birthdays::canView() ? Blade::render('@livewire(\App\Filament\Livewire\Birthdays::class)') : '');
 
-        // abas "Capas normais" / "Capas manuais" no topo das duas listas (são dois resources, em tabelas diferentes)
-        foreach (['normal' => ListAccountingCovers::class, 'manual' => ListManualAccountingCovers::class] as $active => $page) {
-            FilamentView::registerRenderHook(
-                PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE,
-                fn () => view('filament.covers.tabs', ['active' => $active, 'normalUrl' => AccountingCoverResource::getUrl(), 'manualUrl' => ManualAccountingCoverResource::getUrl()]),
-                scopes: $page,
-            );
+        // abas entre telas que dividem um item do menu
+        foreach (ScreenTabs::GROUPS as $tabs) {
+            foreach ($tabs as $active) {
+                FilamentView::registerRenderHook(
+                    PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
+                    fn () => view('filament.screen-tabs', ['tabs' => $tabs, 'active' => $active]),
+                    scopes: $active,
+                );
+            }
         }
     }
 }

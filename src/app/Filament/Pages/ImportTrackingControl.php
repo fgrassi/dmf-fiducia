@@ -15,7 +15,7 @@ class ImportTrackingControl extends TrackingControlPage
 
     protected static ?string $title = 'Controle de Tracking - Importação';
 
-    protected static ?string $navigationLabel = 'Tracking - Importação';
+    protected static ?string $navigationLabel = 'Controle de Tracking';
 
     protected static ?string $slug = 'reservas/tracking-importacao';
 
@@ -30,5 +30,11 @@ class ImportTrackingControl extends TrackingControlPage
         return TextColumn::make('free_time')
             ->label('Free Time')
             ->sortable();
+    }
+
+    /** O item do menu fica marcado também na outra aba. */
+    public static function getNavigationItemActiveRoutePattern(): string|array
+    {
+        return [static::getRouteName(), ExportTrackingControl::getRouteName()];
     }
 }

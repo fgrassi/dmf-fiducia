@@ -31,6 +31,9 @@ class TransitTimeByPort extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Transit Time - Destino';
 
+    /** Aberta pela aba, não pelo menu (ScreenTabs). */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $slug = 'relatorios/transit-time-destino';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMapPin;

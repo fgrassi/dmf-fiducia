@@ -31,6 +31,9 @@ class DetentionResource extends Resource
 
     protected static ?string $navigationLabel = 'Controle de Detention';
 
+    /** Aberta pela aba, não pelo menu (ScreenTabs). */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $slug = 'booking/detention';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArchiveBoxXMark;

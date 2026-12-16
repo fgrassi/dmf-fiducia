@@ -14,7 +14,7 @@ class DepartureConfirmations extends ConfirmationsPage
 
     protected static ?string $title = 'Confirmações de Embarque';
 
-    protected static ?string $navigationLabel = 'Confirmações de Embarque';
+    protected static ?string $navigationLabel = 'Confirmações de Embarque e Chegada';
 
     protected static ?string $slug = 'relatorios/confirmacoes-embarque';
 
@@ -23,4 +23,10 @@ class DepartureConfirmations extends ConfirmationsPage
     protected static string|UnitEnum|null $navigationGroup = 'Relatórios';
 
     protected static ?int $navigationSort = 61;
+
+    /** O item do menu fica marcado também na outra aba. */
+    public static function getNavigationItemActiveRoutePattern(): string|array
+    {
+        return [static::getRouteName(), ArrivalConfirmations::getRouteName()];
+    }
 }

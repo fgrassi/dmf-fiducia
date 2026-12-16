@@ -16,6 +16,9 @@ class ArrivalConfirmations extends ConfirmationsPage
 
     protected static ?string $navigationLabel = 'Confirmações de Chegada';
 
+    /** Aberta pela aba, não pelo menu (ScreenTabs). */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $slug = 'relatorios/confirmacoes-chegada';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowDownTray;

@@ -33,7 +33,7 @@ class TransitTimeByCarrier extends Page implements HasTable
 
     protected static ?string $title = 'Transit Time - Armador';
 
-    protected static ?string $navigationLabel = 'Transit Time - Armador';
+    protected static ?string $navigationLabel = 'Transit Time';
 
     protected static ?string $slug = 'relatorios/transit-time-armador';
 
@@ -45,6 +45,12 @@ class TransitTimeByCarrier extends Page implements HasTable
 
     /** Relatório da requisição: a tabela e a exportação leem o mesmo resultado. */
     protected ?array $report = null;
+
+    /** O item do menu fica marcado também na outra aba. */
+    public static function getNavigationItemActiveRoutePattern(): string|array
+    {
+        return [static::getRouteName(), TransitTimeByPort::getRouteName()];
+    }
 
     /** security.yml do módulo (legado): credencial relatorio. */
     public static function canAccess(): bool

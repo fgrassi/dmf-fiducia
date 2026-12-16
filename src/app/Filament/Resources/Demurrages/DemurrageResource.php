@@ -6,6 +6,7 @@ use App\Actions\ContainerTimes\DeleteContainerTime;
 use App\Actions\ContainerTimes\SaveContainerTime;
 use App\Enums\ContainerTime;
 use App\Filament\Resources\Demurrages\Pages\ListDemurrages;
+use App\Filament\Resources\Detentions\DetentionResource;
 use App\Filament\Support\ContainerTimeForm;
 use App\Filament\Support\ContainerTimeTable;
 use App\Models\FinDemurrage;
@@ -29,7 +30,7 @@ class DemurrageResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Controle de Demurrage';
 
-    protected static ?string $navigationLabel = 'Controle de Demurrage';
+    protected static ?string $navigationLabel = 'Demurrage e Detention';
 
     protected static ?string $slug = 'booking/demurrage';
 
@@ -40,6 +41,12 @@ class DemurrageResource extends Resource
     protected static ?string $navigationParentItem = 'Booking';
 
     protected static ?int $navigationSort = 60;
+
+    /** O item do menu fica marcado também na outra aba. */
+    public static function getNavigationItemActiveRoutePattern(): string|array
+    {
+        return [static::getRouteBaseName().'.*', DetentionResource::getRouteBaseName().'.*'];
+    }
 
     public static function getEloquentQuery(): Builder
     {

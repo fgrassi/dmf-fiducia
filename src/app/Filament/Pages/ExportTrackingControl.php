@@ -17,6 +17,9 @@ class ExportTrackingControl extends TrackingControlPage
 
     protected static ?string $navigationLabel = 'Tracking - Exportação';
 
+    /** Aberta pela aba, não pelo menu (ScreenTabs). */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $slug = 'reservas/tracking-exportacao';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUpTray;
