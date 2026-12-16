@@ -49,13 +49,24 @@ use App\Actions\Reports\ExportExpenseChangesReport;
 use App\Actions\Reports\ExportVesselReports;
 use App\Enums\Notice;
 use App\Enums\Routine;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// o schedule:run só confere o horário de cada rotina quando chega a vez dela, depois das anteriores terem rodado: vale o minuto em que ele começou, senão quem espera na fila perde o dia
+Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+    if ($event->command === 'schedule:run') {
+        app()->instance('schedule.started_at', now());
+    }
+});
+
+$scheduledMinute = fn (): string => (app()->bound('schedule.started_at') ? app('schedule.started_at') : now())->format('H:i');
 
 // executeGeraCobranca (legado): gera as ICs de todas as reservas com despesas pendentes.
 Artisan::command('cobranca:gerar', function () {
@@ -191,7 +202,7 @@ foreach ($notices as $row) {
         ->everyMinute()
         ->withoutOverlapping()
         ->when(fn () => (bool) config('services.cobranca.automatic_notices')
-            && now()->format('H:i') === Notice::from($command)->time()
+            && $scheduledMinute() === Notice::from($command)->time()
             && Notice::from($command)->runsToday());
 }
 
@@ -233,7 +244,7 @@ Artisan::command('financeiro:provisionamento-semanal', function () {
 Schedule::command('financeiro:provisionamento-semanal')
     ->everyMinute()
     ->withoutOverlapping()
-    ->when(fn () => (bool) config('services.cobranca.automatic_notices') && now()->format('H:i') === Notice::Provisioning->time() && Notice::Provisioning->runsToday());
+    ->when(fn () => (bool) config('services.cobranca.automatic_notices') && $scheduledMinute() === Notice::Provisioning->time() && Notice::Provisioning->runsToday());
 
 // ordemPagamento/geraOrdemPagamento (legado): gera as ordens de pagamento ao armador das reservas com pagamento pendente.
 Artisan::command('ordens-pagamento:gerar', function () {
@@ -293,7 +304,7 @@ Schedule::command('capas:resumo-gerar')
     ->when(fn () => (bool) config('services.capas.automatic_routines')
         && Routine::GenerateCoverSummaries->enabled()
         && Routine::GenerateCoverSummaries->runsToday()
-        && now()->format('H:i') === Routine::GenerateCoverSummaries->time());
+        && $scheduledMinute() === Routine::GenerateCoverSummaries->time());
 
 // capasContabilidade/atualizarResumoResultado (legado): recalcula rs e resultado dos resumos; só sob demanda.
 Artisan::command('capas:resumo-atualizar {--data-min= : criadas a partir de (AAAA-MM-DD)} {--data-max= : criadas até (AAAA-MM-DD)}', function () {

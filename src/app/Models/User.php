@@ -43,9 +43,15 @@ class User extends Authenticatable implements FilamentUser, HasName
     public function canAccessPanel(Panel $panel): bool
     {
         return (int) $this->status > 0
-            && (int) $this->ctr_bloqueio < 3
+            && ! $this->isBlocked()
             && filled($this->login)
             && filled($this->senha);
+    }
+
+    /** Três senhas erradas (`ctr_bloqueio`) bloqueiam a entrada. */
+    public function isBlocked(): bool
+    {
+        return (int) $this->ctr_bloqueio >= 3;
     }
 
     /** Paridade com UsuarioTable::retrieveByLogin (tracking): status > 0. */
@@ -53,6 +59,16 @@ class User extends Authenticatable implements FilamentUser, HasName
     protected function activeForLogin(Builder $query): void
     {
         $query->where($this->qualifyColumn('status'), '>', 0);
+    }
+
+    /** Usuario::verificarAplicacao (legado): alguma empresa do usuário tem a aplicação 1, o gerenciador. */
+    #[Scope]
+    protected function withManagerApplication(Builder $query): void
+    {
+        $query->whereExists(fn ($links) => $links->from('pessoa_usuario as pu')
+            ->join('pessoa_aplicacao as pa', 'pa.pessoa_id', '=', 'pu.pessoa_id')
+            ->whereColumn('pu.usuario_id', $this->qualifyColumn('usuario_id'))
+            ->where('pa.aplicacao_id', 1));
     }
 
     public function getFilamentName(): string

@@ -2,16 +2,21 @@
 
 namespace App\Filament\Auth;
 
+use App\Models\User;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 
 class Login extends BaseLogin
 {
+    private bool $userIsBlocked = false;
+
     /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -42,10 +47,22 @@ class Login extends BaseLogin
             ->autofocus();
     }
 
+    /**
+     * Chamado logo antes da recusa: guarda se o motivo é o bloqueio, para avisar como o legado.
+     *
+     * @param  array<string, mixed>  $credentials
+     */
+    protected function fireFailedEvent(Guard $guard, ?Authenticatable $user, #[\SensitiveParameter] array $credentials): void
+    {
+        $this->userIsBlocked = $user instanceof User && $user->isBlocked();
+
+        parent::fireFailedEvent($guard, $user, $credentials);
+    }
+
     protected function throwFailureValidationException(): never
     {
         throw ValidationException::withMessages([
-            'data.login' => __('Login incorreto.'),
+            'data.login' => $this->userIsBlocked ? __('Usuário bloqueado.') : __('Login incorreto.'),
         ]);
     }
 
