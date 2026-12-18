@@ -120,6 +120,27 @@ class AccountingIntegrationFileTest extends TestCase
         $this->assertSame([], array_values(array_filter($result['rows'], fn (array $row) => $row['tipo'] === 'Variação cambial')));
     }
 
+    public function test_the_open_only_file_has_just_the_issuance_of_the_invoices_with_a_balance_at_the_end_date(): void
+    {
+        DB::table('cmn_banks')->insert(['id' => 1, 'name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1]);
+        $this->booking(1, 'BKG-1', 'Cliente A', 'i');
+        $this->booking(2, 'BKG-2', 'Cliente B', 'i');
+        $this->charge(1, 1, ['total_value' => 100, 'received_value' => 100, 'status' => 1, 'payment_date' => '2026-10-20', 'ref_bank' => 1], '2026-10-10', null, 'NF-1');
+        $this->charge(2, 2, ['total_value' => 100, 'received_value' => 40, 'status' => 0], '2026-10-11', null, 'NF-2');
+
+        $result = app(AccountingIntegrationFile::class)([...self::PERIOD, 'conteudo' => 'abertas']);
+
+        $this->assertSame('lancamentos_abertas_20261001_20261031.txt', $result['file_name']);
+        $this->assertSame(['emissao' => 1, 'recebimento' => 0, 'pagamento' => 0, 'apropriacao' => 0], $result['counts']);
+        $this->assertSame([], $result['rows']);
+        $this->assertSame(implode("\r\n", [
+            '|0000|07052088000134|',
+            '|6000|V||||',
+            '|6100|11/10/2026|2018||60,00||NOTA FISCAL N. NF-2 Cliente B|||',
+            '|6100|11/10/2026||2226|60,00||NOTA FISCAL N. NF-2 Cliente B|||',
+        ])."\r\n", $result['file']);
+    }
+
     public function test_the_company_and_the_group_filters_restrict_the_file_to_the_clients_of_the_bookings(): void
     {
         $this->booking(1, 'BKG-1', 'Cliente A', 'i');

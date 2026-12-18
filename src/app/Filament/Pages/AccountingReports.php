@@ -100,6 +100,8 @@ class AccountingReports extends Page implements HasTable
         'other_payment_order' => OtherPaymentOrderResource::class,
     ];
 
+    private const OPEN_ONLY_LABEL = 'Somente notas emitidas e não recebidas';
+
     protected static ?string $title = 'Relatórios Contabilidade';
 
     protected static ?string $navigationLabel = 'Relatórios Contabilidade';
@@ -191,6 +193,11 @@ class AccountingReports extends Page implements HasTable
                                 DatePicker::make('data_fim')
                                     ->label('Data Final')
                                     ->default(now()->endOfMonth()),
+                                Select::make('conteudo')
+                                    ->label('Arquivo de integração')
+                                    ->options(['' => 'Mês completo', 'abertas' => self::OPEN_ONLY_LABEL])
+                                    ->default('')
+                                    ->selectablePlaceholder(false),
                                 ReportFields::person('pessoa_id', 'Empresa'),
                                 Select::make('grupo_empresa_id')
                                     ->label('Grupo de empresas')
@@ -261,7 +268,12 @@ class AccountingReports extends Page implements HasTable
     /** Empresa e grupo escolhidos, com o separador na frente; vazio sem filtro. */
     private function filterLabel(string $separator): string
     {
-        $label = ClientFilter::label($this->tableFilters['periodo'] ?? []);
+        $input = $this->tableFilters['periodo'] ?? [];
+        $label = ClientFilter::label($input);
+
+        if ($this->kind() === 'integracao' && ($input['conteudo'] ?? '') === 'abertas') {
+            $label = $label === '' ? self::OPEN_ONLY_LABEL : $label.'. '.self::OPEN_ONLY_LABEL;
+        }
 
         return $label === '' ? '' : $separator.$label;
     }

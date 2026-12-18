@@ -38,6 +38,9 @@ class AccountingIntegrationFile
     /** @var array<string, mixed> filtro de empresa/grupo da consulta atual */
     private array $filter = [];
 
+    /** Arquivo só com a emissão das notas do período que ainda têm saldo a receber na data final. */
+    private bool $openOnly = false;
+
     private IntegrationFileWriter $writer;
 
     public function __construct()
@@ -46,7 +49,7 @@ class AccountingIntegrationFile
     }
 
     /**
-     * @param  array{data_ini?: ?string, data_fim?: ?string, pessoa_id?: mixed, grupo_empresa_id?: mixed}  $input
+     * @param  array{data_ini?: ?string, data_fim?: ?string, pessoa_id?: mixed, grupo_empresa_id?: mixed, conteudo?: ?string}  $input
      * @return array{rows: list<Issue>, totals: array<string, float>, file: string, file_name: string, line_count: int, counts: array<string, int>}
      *
      * @throws DomainException período inválido
@@ -56,15 +59,19 @@ class AccountingIntegrationFile
         [$start, $end] = ReportPeriod::parse($input);
 
         $this->filter = $input;
+        $this->openOnly = ($input['conteudo'] ?? '') === 'abertas';
         $this->batches = $this->issues = [];
         $this->counts = ['emissao' => 0, 'recebimento' => 0, 'pagamento' => 0, 'apropriacao' => 0];
 
         $invoices = $this->invoices($start, $end);
 
         $this->issuances($invoices);
-        $this->receipts($start, $end);
-        $this->payments($start, $end);
-        $this->acquisitions($invoices);
+
+        if (! $this->openOnly) {
+            $this->receipts($start, $end);
+            $this->payments($start, $end);
+            $this->acquisitions($invoices);
+        }
 
         usort($this->issues, fn (array $a, array $b) => strcmp($a['tipo'], $b['tipo']) ?: strcmp($a['data'], $b['data']) ?: strcmp($a['reserva'], $b['reserva']));
 
@@ -74,7 +81,7 @@ class AccountingIntegrationFile
             'rows' => $this->issues,
             'totals' => ['valor' => round(array_sum(array_column($this->issues, 'valor')), 2)],
             'file' => $file,
-            'file_name' => 'lancamentos_'.str_replace('-', '', $start).'_'.str_replace('-', '', $end).'.txt',
+            'file_name' => ($this->openOnly ? 'lancamentos_abertas_' : 'lancamentos_').str_replace('-', '', $start).'_'.str_replace('-', '', $end).'.txt',
             'line_count' => substr_count($file, "\n"),
             'counts' => $this->counts,
         ];
@@ -425,10 +432,16 @@ class AccountingIntegrationFile
             ->join('embarque as e', 'e.embarque_id', '=', 'fc.ref_booking')
             ->join('fin_charges_nfse as n', fn ($join) => $join->on('n.ref_charge', '=', 'fc.id')->where('n.status', 'autorizada'))
             ->leftJoin('pessoa as p', 'p.pessoa_id', '=', 'e.cliente_id')
-            ->get(['fc.id as charge_id', 'fc.total_value', 'fc.discount', 'fc.num_nota_fiscal', 'e.embarque_id', 'e.booking', 'e.impor_expor', 'p.nome as cliente_nome', 'n.chave_acesso', 'n.payload_json', 'n.created_at as nfse_created_at']) as $row) {
+            ->get(['fc.id as charge_id', 'fc.total_value', 'fc.discount', 'fc.received_value', 'fc.payment_date', 'fc.due_date', 'fc.status', 'fc.num_nota_fiscal', 'e.embarque_id', 'e.booking', 'e.impor_expor', 'p.nome as cliente_nome', 'n.chave_acesso', 'n.payload_json', 'n.created_at as nfse_created_at']) as $row) {
             $date = NfseInvoice::issueDate($row->payload_json, $row->nfse_created_at);
 
             if ($date === null || $date < $start || $date > $end || $date <= ($byCharge[$row->charge_id]['nf_data'] ?? '')) {
+                continue;
+            }
+
+            $value = $this->openOnly ? ChargeBalance::openAt($row, $end) : round((float) $row->total_value - (float) $row->discount, 2);
+
+            if ($this->openOnly && $value <= 0.01) {
                 continue;
             }
 
@@ -440,7 +453,7 @@ class AccountingIntegrationFile
                 'cliente' => trim((string) $row->cliente_nome) ?: '(sem cliente)',
                 'nf_data' => $date,
                 'nf_numero' => NfseInvoice::number($row->chave_acesso, $row->num_nota_fiscal),
-                'valor' => round((float) $row->total_value - (float) $row->discount, 2),
+                'valor' => $value,
             ];
         }
 
