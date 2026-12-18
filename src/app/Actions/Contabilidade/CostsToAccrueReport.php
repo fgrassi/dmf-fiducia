@@ -18,7 +18,7 @@ class CostsToAccrueReport
     private const CHUNK = 400;
 
     /**
-     * @param  array{data_ini?: ?string, data_fim?: ?string}  $input
+     * @param  array{data_ini?: ?string, data_fim?: ?string, pessoa_id?: mixed, grupo_empresa_id?: mixed}  $input
      * @return array{rows: list<array<string, mixed>>, totals: array<string, float>}
      *
      * @throws DomainException período inválido
@@ -27,7 +27,7 @@ class CostsToAccrueReport
     {
         [$start, $end] = ReportPeriod::parse($input);
 
-        $paid = $this->paidByBooking($start, $end);
+        $paid = $this->paidByBooking($start, $end, $input);
         $bookingIds = $this->withOpenCharge(array_keys($paid), $end);
         $accrued = $this->accruedByBooking($bookingIds);
 
@@ -51,7 +51,8 @@ class CostsToAccrueReport
     }
 
     /** @return array<int, array{cliente: string, reserva_data: ?string, reserva_numero: string, pago: float}> reserva => dados */
-    private function paidByBooking(string $start, string $end): array
+    /** @param  array<string, mixed>  $input */
+    private function paidByBooking(string $start, string $end, array $input): array
     {
         $armador = DB::table('fin_payment_order_items as i')
             ->join('fin_payment_orders as o', 'o.id', '=', 'i.ref_payment_order')
@@ -80,7 +81,7 @@ class CostsToAccrueReport
         $bookings = [];
 
         foreach (array_chunk(array_keys(array_filter($totals, fn (float $total) => $total > 0.01)), self::CHUNK) as $chunk) {
-            foreach (DB::table('embarque as e')->leftJoin('pessoa as p', 'p.pessoa_id', '=', 'e.cliente_id')->whereIn('e.embarque_id', $chunk)->get(['e.embarque_id', 'e.booking', 'e.data_topo', 'p.nome']) as $row) {
+            foreach (ClientFilter::apply(DB::table('embarque as e')->leftJoin('pessoa as p', 'p.pessoa_id', '=', 'e.cliente_id')->whereIn('e.embarque_id', $chunk), $input)->get(['e.embarque_id', 'e.booking', 'e.data_topo', 'p.nome']) as $row) {
                 $bookings[(int) $row->embarque_id] = [
                     'cliente' => filled(trim((string) $row->nome)) ? trim($row->nome) : '(sem cliente)',
                     'reserva_data' => NfseInvoice::date($row->data_topo),

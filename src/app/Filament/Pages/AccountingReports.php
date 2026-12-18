@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Actions\Contabilidade\AccountingIntegrationFile;
+use App\Actions\Contabilidade\ClientFilter;
 use App\Actions\Contabilidade\CostsToAccrueReport;
 use App\Actions\Contabilidade\ExportAccountingReport;
 use App\Actions\Contabilidade\IssuedInvoiceCostsReport;
@@ -12,6 +13,7 @@ use App\Filament\Resources\Charges\ChargeResource;
 use App\Filament\Resources\Embarques\EmbarqueResource;
 use App\Filament\Resources\OtherPaymentOrders\OtherPaymentOrderResource;
 use App\Filament\Resources\PaymentOrders\PaymentOrderResource;
+use App\Filament\Support\ReportFields;
 use App\Filament\Support\ReportRecords;
 use BackedEnum;
 use Carbon\Carbon;
@@ -31,6 +33,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 /**
@@ -153,7 +156,7 @@ class AccountingReports extends Page implements HasTable
 
                     [, , $title, $columns] = self::REPORTS[$this->kind()];
 
-                    return app(ExportAccountingReport::class)($title.' - '.$report['period'], $columns, $report['rows'], $report['totals']);
+                    return app(ExportAccountingReport::class)($title.' - '.$report['period'].$this->filterLabel(' - '), $columns, $report['rows'], $report['totals']);
                 }),
         ];
     }
@@ -162,7 +165,7 @@ class AccountingReports extends Page implements HasTable
     {
         return $table
             ->records(fn (int $page, int|string $recordsPerPage, ?string $sortColumn, ?string $sortDirection) => ReportRecords::paginate($this->report()['rows'], $page, $recordsPerPage, $sortColumn, $sortDirection))
-            ->description(fn () => $this->error() ?? 'Período: '.$this->report()['period'].' — '.$this->totalsLabel().$this->integrationSummary())
+            ->description(fn () => $this->error() ?? 'Período: '.$this->report()['period'].$this->filterLabel(' | ').' — '.$this->totalsLabel().$this->integrationSummary())
             ->paginated([25, 50, 100])
             ->defaultPaginationPageOption(50)
             ->emptyStateHeading(fn () => $this->error() ?? 'Nenhum registro encontrado para o período.')
@@ -188,6 +191,11 @@ class AccountingReports extends Page implements HasTable
                                 DatePicker::make('data_fim')
                                     ->label('Data Final')
                                     ->default(now()->endOfMonth()),
+                                ReportFields::person('pessoa_id', 'Empresa'),
+                                Select::make('grupo_empresa_id')
+                                    ->label('Grupo de empresas')
+                                    ->searchable()
+                                    ->options(fn () => DB::table('grupo_empresa')->orderBy('nome')->pluck('nome', 'grupo_empresa_id')->all()),
                             ]),
                     ]),
             ])
@@ -248,6 +256,14 @@ class AccountingReports extends Page implements HasTable
         }
 
         return $this->report = $result + ['period' => $this->error ? '' : ReportPeriod::label(...ReportPeriod::parse($input))];
+    }
+
+    /** Empresa e grupo escolhidos, com o separador na frente; vazio sem filtro. */
+    private function filterLabel(string $separator): string
+    {
+        $label = ClientFilter::label($this->tableFilters['periodo'] ?? []);
+
+        return $label === '' ? '' : $separator.$label;
     }
 
     /** Linhas do arquivo e lotes por tipo, depois do total das pendências. */

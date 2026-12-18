@@ -93,22 +93,53 @@ class AccountingIntegrationFileTest extends TestCase
         $this->assertSame(['Reserva sem importação ou exportação.', 70.0, ['booking', 1]], [$issuance['motivo'], $issuance['valor'], $issuance['link']]);
     }
 
-    public function test_payment_orders_are_issues_with_the_exchange_variation_over_the_principal(): void
+    public function test_the_difference_between_paid_and_principal_goes_into_the_exchange_variation_accounts(): void
     {
+        DB::table('cmn_banks')->insert(['id' => 1, 'name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1]);
         DB::table('fin_expenses')->insert(['id' => 1, 'name' => 'THC', 'ref_unity' => 1]);
         DB::table('armador')->insert(['armador_id' => 1, 'nome' => 'Maersk']);
         $this->booking(1, 'BKG-1', 'Cliente A', 'i', qtdBl: 2);
-        DB::table('fin_expenses_values')->insert(['id' => 1, 'ref_expense' => 1, 'ref_embarque' => 1, 'buying_rate' => 100, 'ref_currency_br' => 1, 'ref_due_to' => 3, 'billing' => 'c']);
-        DB::table('fin_payment_orders')->insert(['id' => 7, 'ref_armador' => 1, 'ref_type' => 1, 'ref_embarque' => 1, 'status' => 1, 'payment_date' => '2026-10-05', 'created_at' => '2026-10-05']);
-        DB::table('fin_payment_order_items')->insert(['ref_payment_order' => 7, 'ref_expense' => 1, 'ref_currency' => 1, 'item_value' => 230, 'ref_bl' => 0, 'created_at' => '2026-10-05']);
+        $this->expense(1, 1, ['ref_currency_br' => 1, 'billing' => 'c']);
+        $this->order(7, 1, [1 => 230], ['ref_banco' => 1]);
+        $this->order(8, 1, [1 => 180], ['ref_banco' => 1, 'payment_date' => '2026-10-06']);
 
         $result = app(AccountingIntegrationFile::class)(self::PERIOD);
 
-        $this->assertSame('', $result['file']);
-        $this->assertSame([
-            ['Pagamento', 'OP armador 7', 'Maersk', 'BKG-1', 230.0, ['payment_order', 7]],
-            ['Variação cambial', 'OP armador 7', 'Maersk', 'BKG-1', 30.0, ['payment_order', 7]],
-        ], array_map(fn (array $row) => [$row['tipo'], $row['documento'], $row['cliente'], $row['reserva'], $row['valor'], $row['link']], $result['rows']));
+        $history = 'CUSTO COM TRANSPORTE REF RESERVA BKG-1 Maersk';
+        $this->assertSame(implode("\r\n", [
+            '|0000|07052088000134|',
+            '|6000|V||||',
+            "|6100|05/10/2026||1104|230,00||{$history}|||",
+            "|6100|05/10/2026|2228||200,00||{$history}|||",
+            "|6100|05/10/2026|437||30,00||{$history}|||",
+            '|6000|V||||',
+            "|6100|06/10/2026||1104|180,00||{$history}|||",
+            "|6100|06/10/2026|2228||200,00||{$history}|||",
+            "|6100|06/10/2026||438|20,00||{$history}|||",
+        ])."\r\n", $result['file']);
+        $this->assertSame([], array_values(array_filter($result['rows'], fn (array $row) => $row['tipo'] === 'Variação cambial')));
+    }
+
+    public function test_the_company_and_the_group_filters_restrict_the_file_to_the_clients_of_the_bookings(): void
+    {
+        $this->booking(1, 'BKG-1', 'Cliente A', 'i');
+        $this->booking(2, 'BKG-2', 'Cliente B', 'i');
+        $this->booking(3, 'BKG-3', 'Cliente C', 'i');
+        $this->charge(1, 1, ['total_value' => 10, 'status' => 0], '2026-10-10', null, 'NF-1');
+        $this->charge(2, 2, ['total_value' => 20, 'status' => 0], '2026-10-10', null, 'NF-2');
+        $this->charge(3, 3, ['total_value' => 30, 'status' => 0], '2026-10-10', null, 'NF-3');
+        DB::table('grupo_empresa')->insert(['grupo_empresa_id' => 5, 'nome' => 'Grupo X']);
+        DB::table('grupo_empresa_membro')->insert([['grupo_empresa_id' => 5, 'pessoa_id' => 2, 'created_by' => 1], ['grupo_empresa_id' => 5, 'pessoa_id' => 3, 'created_by' => 1]]);
+
+        $filed = fn (array $filter) => array_map(
+            fn (string $nf) => str_contains(app(AccountingIntegrationFile::class)([...self::PERIOD, ...$filter])['file'], "NOTA FISCAL N. {$nf} "),
+            ['NF-1', 'NF-2', 'NF-3'],
+        );
+
+        $this->assertSame([true, true, true], $filed([]));
+        $this->assertSame([true, false, false], $filed(['pessoa_id' => 1]));
+        $this->assertSame([false, true, true], $filed(['grupo_empresa_id' => 5]));
+        $this->assertSame([false, true, false], $filed(['pessoa_id' => 2, 'grupo_empresa_id' => 5]));
     }
 
     public function test_a_ship_owner_order_with_a_payer_bank_goes_into_the_file_split_by_operation(): void
@@ -118,8 +149,8 @@ class AccountingIntegrationFileTest extends TestCase
         DB::table('armador')->insert(['armador_id' => 1, 'nome' => 'Maersk & Cia']);
         $this->booking(1, 'BKG-1', 'Cliente A', 'i');
         $this->booking(2, 'BKG-2', 'Cliente B', 'e');
-        $this->expense(1, 1, ['ref_currency_br' => 1, 'billing' => 'c']);
-        $this->expense(2, 2, ['ref_currency_br' => 1, 'billing' => 'p']);
+        $this->expense(1, 1, ['ref_currency_br' => 1, 'billing' => 'c', 'buying_rate' => 230]);
+        $this->expense(2, 2, ['ref_currency_br' => 1, 'billing' => 'p', 'buying_rate' => 70]);
         $this->order(7, 1, [1 => 230, 2 => 70], ['ref_banco' => 1]);
         $this->order(8, 1, [1 => 10], ['ref_banco' => 2]);
 

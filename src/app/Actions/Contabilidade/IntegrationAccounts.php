@@ -6,7 +6,7 @@ use Illuminate\Support\Str;
 
 /**
  * Plano de contas da Propar para o arquivo de lançamentos (6000/6100), IntegracaoContabilContas do legado.
- * A variação cambial fica vazia até a Propar informar os códigos; sem eles ela não entra no arquivo.
+ * A variação cambial (ativa 438, passiva 437) só entra no arquivo enquanto os dois códigos estiverem informados.
  */
 class IntegrationAccounts
 {
@@ -23,10 +23,10 @@ class IntegrationAccounts
 
     private const BANK_BY_NAME = ['SICREDI' => '1102', 'ITAU' => '1104', 'BRADESCO' => '2087', 'SANTANDER' => '1107', 'BRASIL' => '1100'];
 
-    /** Enquanto vazios, a variação cambial não entra no arquivo. */
-    private const EXCHANGE_GAIN = '';
+    /** Variação cambial informada pela Propar: ativa (ganho, pago abaixo do principal) e passiva (perda, pago acima). */
+    private const EXCHANGE_GAIN = '438';
 
-    private const EXCHANGE_LOSS = '';
+    private const EXCHANGE_LOSS = '437';
 
     /** Conta de receita da operação (i|e); vazia sem importação ou exportação. */
     public static function revenue(string $operation): string
@@ -38,6 +38,16 @@ class IntegrationAccounts
     public static function cost(string $operation): string
     {
         return self::COST[$operation] ?? '';
+    }
+
+    public static function exchangeGain(): string
+    {
+        return self::EXCHANGE_GAIN;
+    }
+
+    public static function exchangeLoss(): string
+    {
+        return self::EXCHANGE_LOSS;
     }
 
     public static function exchangeVariationConfigured(): bool

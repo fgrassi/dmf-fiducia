@@ -16,6 +16,12 @@ class OnlineDraftDetails
 
     private const INSTRUCTION_TYPE = ['1' => 'EXPRESS RELEASE', '3' => 'ORIGINAIS NA ORIGEM'];
 
+    /** BlOnline::getNumberOriginal (legado): o "Emitir BL como" do draft; os drafts antigos usavam num_original. Vira o número de originais do BL. */
+    public static function originalsLabel(object $draft): ?string
+    {
+        return self::INSTRUCTION_TYPE[(string) ($draft->instruction_type ?: $draft->num_original)] ?? null;
+    }
+
     private const FREIGHT = ['pp' => 'PREPAID', 'cc' => 'COLLECT', 'pa' => 'ABROAD'];
 
     /** @return ?array{draft: array<string, mixed>, equipments: list<array<string, mixed>>, totals: array<string, float|int>} */

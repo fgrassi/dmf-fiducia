@@ -33,6 +33,14 @@ class AccountingReportsPageTest extends TestCase
             ->call('applyTableFilters')
             ->assertSee(['Cliente A', 'BKG-1', '10/10/2026', 'R$ a Receber', '1.234,50', 'Período: 01/10/2026 a 31/10/2026']);
 
+        $page->set('tableDeferredFilters.periodo', ['relatorio' => 'receber', ...$period, 'pessoa_id' => 1])
+            ->call('applyTableFilters')
+            ->assertSee(['Cliente A', 'Empresa: Cliente A']);
+
+        $page->set('tableDeferredFilters.periodo', ['relatorio' => 'receber', ...$period, 'pessoa_id' => 2])
+            ->call('applyTableFilters')
+            ->assertDontSee('BKG-1');
+
         $page->set('tableDeferredFilters.periodo', ['relatorio' => 'notas', ...$period])
             ->call('applyTableFilters')
             ->assertSee(['Data NF', 'Número NF', 'Euro'])

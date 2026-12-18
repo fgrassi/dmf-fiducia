@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 class ReceivableClientsReport
 {
     /**
-     * @param  array{data_ini?: ?string, data_fim?: ?string}  $input
+     * @param  array{data_ini?: ?string, data_fim?: ?string, pessoa_id?: mixed, grupo_empresa_id?: mixed}  $input
      * @return array{rows: list<array<string, mixed>>, totals: array<string, float>}
      *
      * @throws DomainException período inválido
@@ -25,6 +25,8 @@ class ReceivableClientsReport
             ->join('embarque as e', 'e.embarque_id', '=', 'fc.ref_booking')
             ->join('fin_charges_nfse as n', fn ($join) => $join->on('n.ref_charge', '=', 'fc.id')->where('n.status', 'autorizada'))
             ->leftJoin('pessoa as p', 'p.pessoa_id', '=', 'e.cliente_id');
+
+        ClientFilter::apply($query, $input);
 
         $charges = [];
 

@@ -35,7 +35,7 @@ class ToggleOnlineBl
                 'port_disc' => $online->port_disc,
                 'mark_nos' => $online->mark_nos,
                 'desc_pkgs' => $online->desc_pkgs,
-                'num_original' => $online->num_original,
+                'num_original' => OnlineDraftDetails::originalsLabel($online),
                 'gross_weight' => $online->gross_weight,
                 'net_weight' => $online->net_weight,
                 'volume' => $online->volume,

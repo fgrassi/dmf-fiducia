@@ -35,6 +35,9 @@ class AccountingIntegrationFile
     /** @var array{emissao:int, recebimento:int, pagamento:int, apropriacao:int} */
     private array $counts = ['emissao' => 0, 'recebimento' => 0, 'pagamento' => 0, 'apropriacao' => 0];
 
+    /** @var array<string, mixed> filtro de empresa/grupo da consulta atual */
+    private array $filter = [];
+
     private IntegrationFileWriter $writer;
 
     public function __construct()
@@ -43,7 +46,7 @@ class AccountingIntegrationFile
     }
 
     /**
-     * @param  array{data_ini?: ?string, data_fim?: ?string}  $input
+     * @param  array{data_ini?: ?string, data_fim?: ?string, pessoa_id?: mixed, grupo_empresa_id?: mixed}  $input
      * @return array{rows: list<Issue>, totals: array<string, float>, file: string, file_name: string, line_count: int, counts: array<string, int>}
      *
      * @throws DomainException período inválido
@@ -52,6 +55,7 @@ class AccountingIntegrationFile
     {
         [$start, $end] = ReportPeriod::parse($input);
 
+        $this->filter = $input;
         $this->batches = $this->issues = [];
         $this->counts = ['emissao' => 0, 'recebimento' => 0, 'pagamento' => 0, 'apropriacao' => 0];
 
@@ -184,7 +188,7 @@ class AccountingIntegrationFile
 
     /**
      * Pagamento das ordens do período: crédito no banco pagador e débito no custo de cada operação. Sem banco (ou sem conta dele na
-     * Propar) vira pendência. A diferença em R$ sobre o principal (variação cambial) é pendência enquanto não há códigos para ela.
+     * Propar) vira pendência. A diferença em R$ sobre o principal vira lançamento de variação cambial (ativa 438, passiva 437).
      */
     private function payments(string $start, string $end): void
     {
@@ -253,15 +257,29 @@ class AccountingIntegrationFile
 
         $history = 'CUSTO COM TRANSPORTE REF RESERVA '.$detail['reserva'].' '.$detail['cliente'];
         $byOperation = [];
+        $variationByOperation = [];
 
         foreach ($order['itens'] as $item) {
             $byOperation[$item['impor_expor']] = ($byOperation[$item['impor_expor']] ?? 0) + $item['valor'];
+            $variationByOperation[$item['impor_expor']] = ($variationByOperation[$item['impor_expor']] ?? 0) + $item['variacao'];
         }
 
         $legs = [$this->leg($order['data'], '', $bankAccount, $total, $history)];
 
         foreach ($byOperation as $operation => $value) {
-            $legs[] = $this->leg($order['data'], IntegrationAccounts::cost($operation), '', $value, $history);
+            $value = round($value, 2);
+            $variation = round($variationByOperation[$operation], 2);
+            $principal = round($value - $variation, 2);
+            $cost = IntegrationAccounts::cost($operation);
+
+            if ($principal > 0.01 && abs($variation) > 0.01 && IntegrationAccounts::exchangeVariationConfigured()) {
+                $legs[] = $this->leg($order['data'], $cost, '', $principal, $history);
+                $legs[] = $variation > 0.01
+                    ? $this->leg($order['data'], IntegrationAccounts::exchangeLoss(), '', $variation, $history)
+                    : $this->leg($order['data'], '', IntegrationAccounts::exchangeGain(), abs($variation), $history);
+            } else {
+                $legs[] = $this->leg($order['data'], $cost, '', $value, $history);
+            }
         }
 
         $this->accept('pagamento', 'Pagamento', $reference, $legs, $detail);
@@ -403,7 +421,7 @@ class AccountingIntegrationFile
     {
         $byCharge = [];
 
-        foreach (DB::table('fin_charges as fc')
+        foreach (ClientFilter::apply(DB::table('fin_charges as fc'), $this->filter)
             ->join('embarque as e', 'e.embarque_id', '=', 'fc.ref_booking')
             ->join('fin_charges_nfse as n', fn ($join) => $join->on('n.ref_charge', '=', 'fc.id')->where('n.status', 'autorizada'))
             ->leftJoin('pessoa as p', 'p.pessoa_id', '=', 'e.cliente_id')
@@ -438,7 +456,7 @@ class AccountingIntegrationFile
     {
         $charges = [];
 
-        foreach (DB::table('fin_charges as fc')
+        foreach (ClientFilter::apply(DB::table('fin_charges as fc'), $this->filter)
             ->join('embarque as e', 'e.embarque_id', '=', 'fc.ref_booking')
             ->leftJoin('pessoa as p', 'p.pessoa_id', '=', 'e.cliente_id')
             ->leftJoin('cmn_banks as b', 'b.id', '=', 'fc.ref_bank')
@@ -508,7 +526,7 @@ class AccountingIntegrationFile
                AND fpo.payment_date >= ? AND fpo.payment_date <= ? AND fpo.payment_date <> '0000-00-00'
                AND NOT EXISTS (SELECT 1 FROM fin_payment_order_items_disabled fpoid
                                 WHERE fpoid.ref_fin_payment_order = fpoi.ref_payment_order AND fpoid.ref_expense = fpoi.ref_expense AND fpoid.status = 0)
-               AND {$this->mediatedExpense('armador')}", [$start, $end]), 'armador');
+               AND {$this->mediatedExpense('armador')}".ClientFilter::sql($this->filter), [$start, $end]), 'armador');
     }
 
     /**
@@ -530,7 +548,7 @@ class AccountingIntegrationFile
              INNER JOIN embarque e ON e.embarque_id = fev.ref_embarque
              WHERE op.status = 1
                AND op.payment_date >= ? AND op.payment_date <= ? AND op.payment_date <> '0000-00-00'
-               AND {$this->mediatedExpense('outros')}", [$start, $end]), 'outros');
+               AND {$this->mediatedExpense('outros')}".ClientFilter::sql($this->filter), [$start, $end]), 'outros');
     }
 
     /** Quantidade que multiplica a taxa: por contêiner (unidade 2) é a soma da mercadoria do equipamento da despesa; senão 1. */

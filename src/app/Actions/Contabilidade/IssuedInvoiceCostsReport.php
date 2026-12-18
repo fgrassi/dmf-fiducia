@@ -15,7 +15,7 @@ class IssuedInvoiceCostsReport
     private const CHUNK = 400;
 
     /**
-     * @param  array{data_ini?: ?string, data_fim?: ?string}  $input
+     * @param  array{data_ini?: ?string, data_fim?: ?string, pessoa_id?: mixed, grupo_empresa_id?: mixed}  $input
      * @return array{rows: list<array<string, mixed>>, totals: array<string, float>}
      *
      * @throws DomainException período inválido
@@ -24,7 +24,7 @@ class IssuedInvoiceCostsReport
     {
         [$start, $end] = ReportPeriod::parse($input);
 
-        $invoices = $this->invoices($start, $end);
+        $invoices = $this->invoices($start, $end, $input);
         $costs = $this->costs(array_keys($invoices));
 
         $rows = collect($invoices)
@@ -44,10 +44,11 @@ class IssuedInvoiceCostsReport
     }
 
     /** @return array<int, array<string, mixed>> cobrança => a NFS-e emitida mais tarde no período */
-    private function invoices(string $start, string $end): array
+    /** @param  array<string, mixed>  $input */
+    private function invoices(string $start, string $end, array $input): array
     {
         // A data de emissão está no payload (pode diferir do created_at em até um dia ou dois): busca com folga e filtra depois.
-        $rows = DB::table('fin_charges as fc')
+        $rows = ClientFilter::apply(DB::table('fin_charges as fc'), $input)
             ->join('embarque as e', 'e.embarque_id', '=', 'fc.ref_booking')
             ->join('fin_charges_nfse as n', fn ($join) => $join->on('n.ref_charge', '=', 'fc.id')->where('n.status', 'autorizada'))
             ->leftJoin('pessoa as p', 'p.pessoa_id', '=', 'e.cliente_id')

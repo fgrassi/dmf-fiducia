@@ -85,13 +85,14 @@ class BlDraftsTest extends TestCase
 
     public function test_importing_online_drafts_creates_closed_bls_with_the_sum_of_the_equipments(): void
     {
-        $booking = $this->booking();
-        $draft = $this->draft($booking, ['shipper' => 'ACME', 'freight_at' => 'ORIGIN']);
+        DB::table('pessoa')->insert(['pessoa_id' => 9, 'nome' => 'AGENT', 'consignar_mbl' => 'AGENT LLC']);
+        $booking = $this->booking(['pessoa_id_representante' => 9]);
+        $draft = $this->draft($booking, ['shipper' => 'ACME', 'freight_at' => 'ORIGIN', 'instruction_type' => 3, 'num_original' => 1]);
         DB::table('bl_online_equipments')->insert([
             ['bl_id' => $draft, 'equipment_id' => 1, 'container_number' => 'AAAA1', 'tare' => '3', 'seal_1' => 'S1', 'quantity' => 5, 'gross_weight' => 1000.5, 'net_weight' => 900, 'cubic_meters' => 30.25],
             ['bl_id' => $draft, 'equipment_id' => 1, 'container_number' => 'BBBB2', 'tare' => null, 'seal_1' => null, 'quantity' => 1, 'gross_weight' => 2000, 'net_weight' => 1, 'cubic_meters' => 10],
         ]);
-        $legacy = $this->draft($booking, []);
+        $legacy = $this->draft($booking, ['num_original' => 1]);
         DB::table('container_online')->insert(['bl_online_id' => $legacy, 'tipo_container_id' => 1, 'numero' => 'OLD-STYLE', 'qty_pkgs' => '2']);
 
         $result = app(ImportOnlineDrafts::class)($booking, [$draft, $legacy, 999]);
@@ -99,6 +100,8 @@ class BlDraftsTest extends TestCase
         $this->assertSame(['imported' => 2, 'skipped' => 1, 'errors' => 0], $result);
         $bl = Bl::where('bl_online_id', $draft)->first();
         $this->assertSame(['f', 'aberto', 'ACME', 'ORIGIN', 3000.5, 901.0, 40.25], [$bl->status_bl_online, $bl->status, $bl->shipper, $bl->freight_at, (float) $bl->gross_weight, (float) $bl->net_weight, (float) $bl->volume]);
+        $this->assertSame(['AGENT LLC', 'ORIGINAIS NA ORIGEM'], [$bl->representation, $bl->num_original]);
+        $this->assertSame('EXPRESS RELEASE', Bl::where('bl_online_id', $legacy)->value('num_original'));
         $this->assertSame(['AAAA1', 'BBBB2'], Container::where('bl_id', $bl->getKey())->orderBy('container_id')->pluck('numero')->all());
         $this->assertSame(['OLD-STYLE'], Container::where('bl_id', Bl::where('bl_online_id', $legacy)->value('bl_id'))->pluck('numero')->all());
     }
