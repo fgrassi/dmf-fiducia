@@ -38,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
         // campo "Pesquisar no menu" no topo da sidebar
         FilamentView::registerRenderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => view('filament.sidebar-search'));
         FilamentView::registerRenderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => auth()->check() ? Blade::render('@livewire(\App\Filament\Livewire\MenuFavorites::class, $params)', ['params' => MenuFavorites::current()]) : '');
+        FilamentView::registerRenderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => auth()->check() ? view('filament.session-countdown') : '');
         FilamentView::registerRenderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn () => Birthdays::canView() ? Blade::render('@livewire(\App\Filament\Livewire\Birthdays::class)') : '');
 
         // em desenvolvimento, relação carregada linha a linha vira aviso no log, sem quebrar a tela
