@@ -144,7 +144,8 @@ class ShippingCommissions extends Page implements HasTable
             ])
             ->columns([
                 TextColumn::make('responsavel')
-                    ->label('Comissionado'),
+                    ->label('Comissionado')
+                    ->wrap(),
                 TextColumn::make('booking')
                     ->label('Booking'),
                 TextColumn::make('tipo')

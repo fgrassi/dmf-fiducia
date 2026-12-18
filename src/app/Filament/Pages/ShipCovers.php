@@ -80,7 +80,8 @@ class ShipCovers extends Page implements HasTable
             ])
             ->columns([
                 TextColumn::make('cliente.nome')
-                    ->label('Cliente'),
+                    ->label('Cliente')
+                    ->wrap(),
                 TextColumn::make('booking')
                     ->label('Booking')
                     ->sortable(),

@@ -71,6 +71,7 @@ class BookingReceiptTimeList extends Component implements HasActions, HasSchemas
                     ->visible(fn () => ! $this->summaryOnly()),
                 TextColumn::make('cliente_nome')
                     ->label('Cliente')
+                    ->wrap()
                     ->visible(fn () => ! $this->summaryOnly()),
                 OperationBadge::column()
                     ->label('Tipo')

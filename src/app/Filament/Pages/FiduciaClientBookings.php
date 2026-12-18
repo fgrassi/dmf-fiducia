@@ -295,7 +295,8 @@ class FiduciaClientBookings extends Page
                 ->records(fn () => $rows)
                 ->columns([
                     TextColumn::make('cliente_nome')
-                        ->label('Cliente'),
+                        ->label('Cliente')
+                        ->wrap(),
                     TextColumn::make('booking')
                         ->label('Booking')
                         ->url(fn (array $record) => EmbarqueResource::getUrl('view', ['record' => $record['embarque_id']]), shouldOpenInNewTab: true),
@@ -349,6 +350,7 @@ class FiduciaClientBookings extends Page
             ->columns([
                 TextColumn::make('cliente_nome')
                     ->label('Cliente')
+                    ->wrap()
                     ->weight($isTotal),
                 ColumnGroup::make('Emb. confirmados', [$count('emb_confirmados'), $count('eq_confirmados')]),
                 ColumnGroup::make('Emb. não confirmados', [$count('emb_nao_confirmados'), $count('eq_nao_confirmados')]),

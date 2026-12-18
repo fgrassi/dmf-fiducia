@@ -46,6 +46,7 @@ class ContainerTimeTable
                 ->label('Navio'),
             TextColumn::make('cliente_nome')
                 ->label('Cliente')
+                ->wrap()
                 ->formatStateUsing(fn ($state, Model $record) => $state ? "{$state} ({$record->cliente_cnpj})" : '')
                 ->searchable(isIndividual: true, query: $search('pe.nome')),
             TextColumn::make('booking')

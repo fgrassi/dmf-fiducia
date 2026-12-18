@@ -101,9 +101,11 @@ class SiscoservPayments extends Page implements HasTable
             ->columns([
                 TextColumn::make('cliente')
                     ->label('Cliente')
+                    ->wrap()
                     ->sortable(),
                 TextColumn::make('agente')
                     ->label('Agente')
+                    ->wrap()
                     ->sortable(),
                 TextColumn::make('reserva')
                     ->label('Reserva')
