@@ -3,6 +3,7 @@
 namespace App\Actions\Booking;
 
 use App\Models\FinExpensesValues;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,6 +28,24 @@ class ExpenseLocks
     public function of(FinExpensesValues $expense): ExpenseLock
     {
         return $this->for([$expense])[$expense->getKey()] ?? new ExpenseLock;
+    }
+
+    /**
+     * Para quem atualiza uma despesa existente sem passar pelo formulário (importação de custos, vínculo de cotação): os
+     * campos travados voltam ao valor anterior e a liberação, se havia, se encerra. Nada editável: null, e a despesa não é tocada.
+     *
+     * @param  array<string, mixed>  $values  colunas que seriam gravadas
+     * @return ?array<string, mixed>
+     */
+    public function apply(FinExpensesValues $expense, array $values): ?array
+    {
+        $lock = $this->of($expense);
+
+        if (! $lock->canEdit()) {
+            return null;
+        }
+
+        return [...$values, ...Arr::only($expense->getAttributes(), $lock->lockedColumns()), ...($lock->released ? ExpenseLock::RELEASE_RESET : [])];
     }
 
     /**

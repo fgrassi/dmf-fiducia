@@ -26,7 +26,7 @@ class SellCost
         $expense->forceFill([
             'selling_rate' => $expense->buying_rate,
             'ref_currency_sr' => $expense->ref_currency_br,
-            ...($lock->released ? ['edicao_liberada' => 0, 'edicao_liberada_justificativa' => null, 'edicao_liberada_por' => null, 'edicao_liberada_em' => null] : []),
+            ...($lock->released ? ExpenseLock::RELEASE_RESET : []),
         ])->save();
 
         return $expense;

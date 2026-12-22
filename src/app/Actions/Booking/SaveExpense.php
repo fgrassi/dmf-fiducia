@@ -47,13 +47,6 @@ class SaveExpense
 
     private const OPTIONAL_FLAGS = ['flag_exw', 'mostra_agente'];
 
-    /** Campos que o vínculo financeiro trava (o legado lista os mesmos no salvar). */
-    private const LOCKED_IDENTIFICATION = ['ref_expense', 'ref_equipment', 'ref_bl', 'ref_container', 'ref_due_to', 'billing', 'ctrl', 'ctrl2', 'ctrl3', 'all_in', 'flag_exw', 'mostra_agente'];
-
-    private const LOCKED_COST = ['ref_currency_br', 'buying_rate', 'buying_rate_perc', 'br_min'];
-
-    private const LOCKED_SALE = ['ref_currency_sr', 'selling_rate', 'selling_rate_perc', 'sr_min', 'agreement'];
-
     public function __construct(private ExpenseTracking $tracking, private ExpenseLocks $locks) {}
 
     /** verificaAFFrete: a Arbitrary Fee ligada a este frete, se houver. */
@@ -102,7 +95,7 @@ class SaveExpense
                 ...collect($values)->except('profit')->all(),
                 'ref_embarque' => $booking->getKey(),
                 'buying_rate_perc' => $values['buying_rate_perc'] ?? null,
-                ...($lock?->released ? ['edicao_liberada' => 0, 'edicao_liberada_justificativa' => null, 'edicao_liberada_por' => null, 'edicao_liberada_em' => null] : []),
+                ...($lock?->released ? ExpenseLock::RELEASE_RESET : []),
                 ...($previous ? ['updated_by' => $userId, 'updated_at' => now()->toDateString()] : ['created_by' => $userId, 'created_at' => now()->toDateString()]),
             ])->save();
 
@@ -124,13 +117,7 @@ class SaveExpense
      */
     private function keepLocked(array $values, FinExpensesValues $expense, ExpenseLock $lock): array
     {
-        $locked = [
-            ...($lock->canEditIdentification() ? [] : self::LOCKED_IDENTIFICATION),
-            ...($lock->canEditCost() ? [] : self::LOCKED_COST),
-            ...($lock->canEditSale() ? [] : self::LOCKED_SALE),
-        ];
-
-        return [...$values, ...Arr::only($expense->getAttributes(), $locked), ...(! $lock->canEditSale() ? ['profit' => null] : [])];
+        return [...$values, ...Arr::only($expense->getAttributes(), $lock->lockedColumns()), ...(! $lock->canEditSale() ? ['profit' => null] : [])];
     }
 
     /** @return array<string, mixed> */

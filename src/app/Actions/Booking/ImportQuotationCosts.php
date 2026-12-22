@@ -41,6 +41,8 @@ class ImportQuotationCosts
         'capa_processo_despesa_item' => ['fin_expenses_values_id', 'uma Capa de Contabilidade'],
     ];
 
+    public function __construct(private ExpenseLocks $locks) {}
+
     /** Aviso para a confirmação: documentos que já usam as despesas que a importação vai apagar. */
     public function warning(Embarque $booking): ?string
     {
@@ -112,14 +114,20 @@ class ImportQuotationCosts
             ->orderBy('id')
             ->first();
         $author = $expense ? 'updated' : 'created';
-        $expense ??= new FinExpensesValues;
-
-        $expense->forceFill([
+        $values = [
             'ref_embarque' => $booking->getKey(),
             'ref_expense' => self::INSURANCE_EXPENSE,
             'ref_currency_sr' => $quotation->moeda_id,
             'ref_currency_br' => $quotation->moeda_id,
             ...array_filter(['selling_rate' => $selling, 'buying_rate' => $buying], fn (mixed $value) => $value !== null),
+        ];
+
+        if ($expense) {
+            $values = $this->locks->apply($expense, $values) ?? throw new DomainException($this->locks->of($expense)->editReason());
+        }
+
+        ($expense ?? new FinExpensesValues)->forceFill([
+            ...$values,
             "{$author}_by" => $userId,
             "{$author}_at" => today()->toDateString(),
         ])->save();
@@ -166,8 +174,11 @@ class ImportQuotationCosts
         return $rows->count();
     }
 
+    /** @return int despesas gravadas: a que o vínculo financeiro deixa sem nada editável não entra */
     private function merge(Embarque $booking, $items, int $userId): int
     {
+        $saved = 0;
+
         foreach ($items as $item) {
             $expense = FinExpensesValues::where('ref_embarque', $booking->getKey())
                 ->where('ref_expense', $item->despesa_id)
@@ -186,13 +197,18 @@ class ImportQuotationCosts
                 $values = Arr::except(app(SaveExpense::class)->withHiddenDocumentFlags($values), 'profit');
             }
 
+            if ($expense->exists && ($values = $this->locks->apply($expense, $values)) === null) {
+                continue;
+            }
+
             $expense->forceFill([
                 ...$values,
                 ...($expense->exists ? ['updated_by' => self::SYSTEM_USER, 'updated_at' => today()->toDateString()] : []),
             ])->save();
+            $saved++;
         }
 
-        return $items->count();
+        return $saved;
     }
 
     /** @return array<string, mixed> */

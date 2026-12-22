@@ -5,6 +5,7 @@ namespace App\Actions\Booking\Quotation;
 use App\Actions\Booking\BookingLog;
 use App\Actions\Booking\ChangeStatus;
 use App\Actions\Booking\Creation\QuotationPrefill;
+use App\Actions\Booking\ExpenseLocks;
 use App\Actions\Booking\ExportQuotationReferences;
 use App\Actions\Booking\SaveExpense;
 use App\Models\Embarque;
@@ -47,6 +48,7 @@ class LinkQuotation
         private SaveExpense $expenses,
         private ExportQuotationReferences $references,
         private SyncExportQuotationStatus $syncStatus,
+        private ExpenseLocks $locks,
     ) {}
 
     public static function allows(Embarque $booking, User $user): bool
@@ -234,17 +236,22 @@ class LinkQuotation
                 ->orderBy('id')
                 ->first();
 
-            $expense?->forceFill([
-                ...$this->hiddenFlags((int) $item->despesa_id, [
-                    ...$this->values($item),
-                    ...($item->tipo_container_id ? ['ref_equipment' => $item->tipo_container_id] : []),
-                    'all_in' => $item->all_in,
-                    'sr_min' => $item->venda_minimo,
-                    'br_min' => $item->compra_minimo,
-                ]),
-                'updated_by' => self::SYSTEM_USER,
-                'updated_at' => today()->toDateString(),
-            ])->save();
+            if (! $expense) {
+                continue;
+            }
+
+            $values = $this->locks->apply($expense, $this->hiddenFlags((int) $item->despesa_id, [
+                ...$this->values($item),
+                ...($item->tipo_container_id ? ['ref_equipment' => $item->tipo_container_id] : []),
+                'all_in' => $item->all_in,
+                'sr_min' => $item->venda_minimo,
+                'br_min' => $item->compra_minimo,
+            ]));
+
+            // despesa com vínculo financeiro (ExpenseLock): o que o vínculo trava fica como está
+            if ($values !== null) {
+                $expense->forceFill([...$values, 'updated_by' => self::SYSTEM_USER, 'updated_at' => today()->toDateString()])->save();
+            }
         }
     }
 

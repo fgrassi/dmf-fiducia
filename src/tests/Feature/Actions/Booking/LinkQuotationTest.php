@@ -144,6 +144,24 @@ class LinkQuotationTest extends TestCase
         $this->assertSame(1, (int) DB::table('cotacao_expo')->where('cotacao_expo_id', $quotation)->value('status'));
     }
 
+    public function test_the_export_keeps_what_the_financial_link_locks_and_skips_an_expense_with_nothing_editable(): void
+    {
+        $booking = $this->booking('e', 'm');
+        $inOrder = $this->expense($booking, ['ref_expense' => self::PER_PROCESS, 'buying_rate' => 1, 'ref_currency_br' => 2, 'selling_rate' => 2]);
+        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => 1, 'ref_expense' => $inOrder->getKey(), 'ref_currency' => 1, 'created_at' => '2026-11-01']);
+        $locked = $this->expense($booking, ['ref_expense' => self::WEIGHT, 'buying_rate' => 3, 'selling_rate' => 4]);
+        DB::table('ta_baixa')->insert(['fin_expenses_values_id' => $locked->getKey(), 'embarque_id' => $booking->getKey(), 'valor_ta' => 1, 'taxa' => 1, 'valor_pago' => 1, 'data_pagamento' => '2026-11-01']);
+        DB::table('capa_processo_receita_item')->insert(['capa_processo_id' => 1, 'fin_expenses_values_id' => $locked->getKey(), 'nome' => 'x', 'valor' => 1]);
+        $quotation = $this->exportQuotation();
+        $this->item('cotacao_expo_item', ['cotacao_expo_id' => $quotation, 'despesa_id' => self::PER_PROCESS, 'valor_compra' => 100, 'valor_venda' => 150]);
+        $this->item('cotacao_expo_item', ['cotacao_expo_id' => $quotation, 'despesa_id' => self::WEIGHT, 'valor_compra' => 40, 'valor_venda' => 60]);
+
+        $this->link($booking, $quotation);
+
+        $this->assertEquals([1, 2, 150], [$inOrder->fresh()->buying_rate, $inOrder->fresh()->ref_currency_br, $inOrder->fresh()->selling_rate]);
+        $this->assertEquals([3, 4, null], [$locked->fresh()->buying_rate, $locked->fresh()->selling_rate, $locked->fresh()->updated_by]);
+    }
+
     public function test_the_export_refuses_another_origin_port(): void
     {
         $booking = $this->booking('e', 'm');

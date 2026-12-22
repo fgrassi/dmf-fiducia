@@ -10,6 +10,15 @@ namespace App\Actions\Booking;
  */
 final class ExpenseLock
 {
+    /** A liberação encerrada: o que a despesa grava quando a venda é ajustada. */
+    public const RELEASE_RESET = ['edicao_liberada' => 0, 'edicao_liberada_justificativa' => null, 'edicao_liberada_por' => null, 'edicao_liberada_em' => null];
+
+    private const IDENTIFICATION_COLUMNS = ['ref_expense', 'ref_equipment', 'ref_bl', 'ref_container', 'ref_due_to', 'billing', 'ctrl', 'ctrl2', 'ctrl3', 'all_in', 'flag_exw', 'mostra_agente'];
+
+    private const COST_COLUMNS = ['ref_currency_br', 'buying_rate', 'buying_rate_perc', 'br_min'];
+
+    private const SALE_COLUMNS = ['ref_currency_sr', 'selling_rate', 'selling_rate_perc', 'sr_min', 'agreement'];
+
     /**
      * @param  list<string>  $cost  vínculos que travam o custo
      * @param  list<string>  $sale  vínculos que travam a venda
@@ -56,6 +65,16 @@ final class ExpenseLock
     public function canEditIdentification(): bool
     {
         return $this->canDelete();
+    }
+
+    /** @return list<string> colunas que o vínculo trava: quem grava a despesa devolve o valor anterior delas */
+    public function lockedColumns(): array
+    {
+        return [
+            ...($this->canEditIdentification() ? [] : self::IDENTIFICATION_COLUMNS),
+            ...($this->canEditCost() ? [] : self::COST_COLUMNS),
+            ...($this->canEditSale() ? [] : self::SALE_COLUMNS),
+        ];
     }
 
     /** podeLiberarEdicao */

@@ -69,6 +69,24 @@ class ImportQuotationCostsTest extends TestCase
         $this->assertSame(['p', null, '1'], [$hidden->billing, $hidden->selling_rate, $hidden->ctrl3]);
     }
 
+    public function test_export_keeps_what_the_financial_link_locks_and_skips_an_expense_with_nothing_editable(): void
+    {
+        $booking = $this->booking(['cotacao_expo_id' => 9]);
+        $inOrder = $this->expense($booking, ['ref_expense' => 10, 'buying_rate' => 100, 'ref_currency_br' => 2, 'billing' => 'c', 'selling_rate' => 1]);
+        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => 1, 'ref_expense' => $inOrder->getKey(), 'ref_currency' => 1, 'created_at' => '2026-11-01']);
+        $locked = $this->expense($booking, ['ref_expense' => 11, 'buying_rate' => 40, 'selling_rate' => 5]);
+        DB::table('ta_baixa')->insert(['fin_expenses_values_id' => $locked->getKey(), 'embarque_id' => $booking->getKey(), 'valor_ta' => 1, 'taxa' => 1, 'valor_pago' => 1, 'data_pagamento' => '2026-11-01']);
+        DB::table('fin_credit_note_items')->insert(['ref_credit_note' => 1, 'ref_expense' => $locked->getKey()]);
+        $this->quotationItem('cotacao_expo_item', ['cotacao_expo_id' => 9, 'despesa_id' => 10, 'valor_compra' => 100, 'valor_venda' => 180, 'tipo_cobranca' => 'p']);
+        $this->quotationItem('cotacao_expo_item', ['cotacao_expo_id' => 9, 'despesa_id' => 11, 'valor_compra' => 40, 'valor_venda' => 99]);
+
+        $count = app(ImportQuotationCosts::class)($booking, 7);
+
+        $this->assertSame(1, $count);
+        $this->assertSame([180.0, 2, 'c'], [$inOrder->fresh()->selling_rate, $inOrder->fresh()->ref_currency_br, $inOrder->fresh()->billing]);
+        $this->assertSame([5.0, null], [$locked->fresh()->selling_rate, $locked->fresh()->updated_by]);
+    }
+
     public function test_refuses_a_booking_without_quotation_before_deleting_anything(): void
     {
         $booking = $this->booking(['impor_expor' => 'i']);
