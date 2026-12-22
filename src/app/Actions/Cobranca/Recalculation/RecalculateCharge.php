@@ -8,6 +8,8 @@ use App\Actions\Cobranca\Boleto\UpdateBoletosAfterRecalculation;
 use App\Actions\Cobranca\Items\ChargeIof;
 use App\Actions\Cobranca\Items\DeleteItems;
 use App\Actions\Cobranca\Items\ItemPricing;
+use App\Actions\Cobranca\Maintenance\EditPaymentDate;
+use App\Actions\Cobranca\Receipts\DeleteReceipts;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\CmnFile;
 use App\Models\FinCharges;
@@ -22,6 +24,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * recalculaCobranca (legado): recalcula valor unitário, cotação e valor de cada item, IOF e total.
+ * A IC baixada também recalcula, só o gerente ou supervisor financeiro e o admin, só esta IC e com justificativa: a baixa é
+ * removida antes (recibos, declarações e arquivos de NF apagados, dados da baixa zerados) e o boleto Sicredi é reemitido.
  * Modos: só esta IC, todas as ICs abertas da reserva (todos=s) ou unindo as abertas do mesmo BL na mais antiga (unir=s).
  * Depois do commit, cada IC recalculada passa pelo AfterRecalculation (substituição da NFS-e, PDF e e-mail da IC).
  *
@@ -46,6 +50,12 @@ class RecalculateCharge
     /** Boletos das ICs unidas baixados: a IC que sobra precisa de um novo. */
     private bool $boletosCancelledOnMerge = false;
 
+    /** Justificativa do recálculo da IC baixada (vai para o histórico e o rastreamento). */
+    private string $justification = '';
+
+    /** Status que a IC baixada tinha antes de ser reaberta para o recálculo. */
+    private ?int $reopenedFrom = null;
+
     public function __construct(
         private ChargeRates $rates,
         private ChargeIof $iof,
@@ -55,6 +65,7 @@ class RecalculateCharge
         private UpdateBoletosAfterRecalculation $boletos,
         private CancelBoleto $cancelBoleto,
         private IssueBoleto $issueBoleto,
+        private DeleteReceipts $deleteReceipts,
     ) {}
 
     /** publicarFlashBoletoRecalculo: o resultado da atualização dos boletos da última chamada, se pedida. @return ?array{failed:bool, message:string} */
@@ -74,14 +85,18 @@ class RecalculateCharge
      * @param  NfseOptions  $nfse  motivo da substituição e e-mails do cliente (modal do recálculo com NFS-e autorizada)
      * @param  ?array{due:?string}  $boleto  atualizar_boleto: ajusta os boletos Sicredi emitidos ao valor recalculado, no vencimento
      *                                       informado; ao unir, baixa os boletos das ICs apagadas e emite o da que sobra
+     * @param  string  $justification  obrigatória na IC baixada
      * @return FinCharges a IC para onde a tela deve ir (no MERGE, a mais antiga)
      */
-    public function __invoke(FinCharges $charge, string $mode, bool $withoutIof, bool $keepIof, User $user, array $nfse = [], ?array $boleto = null): FinCharges
+    public function __invoke(FinCharges $charge, string $mode, bool $withoutIof, bool $keepIof, User $user, array $nfse = [], ?array $boleto = null, string $justification = ''): FinCharges
     {
         [$this->boletoMessages, $this->boletoFailed, $this->boletosCancelledOnMerge] = [[], false, false];
+        [$this->justification, $this->reopenedFrom] = [trim($justification), null];
 
-        if ($charge->status !== ChargeStatus::Open) {
-            throw new DomainException('Não é possível recalcular cobranças pagas.');
+        $settled = $charge->status !== ChargeStatus::Open;
+
+        if ($settled) {
+            $this->ensureCanRecalculateSettled($charge, $mode, $user, $boleto);
         }
 
         $charges = $this->involved($charge, $mode);
@@ -111,7 +126,12 @@ class RecalculateCharge
         }
 
         $done = [];
-        $target = DB::transaction(function () use ($charge, $charges, $mode, $withoutIof, $keepIof, $user, &$done) {
+        $files = [];
+        $target = DB::transaction(function () use ($charge, $charges, $mode, $withoutIof, $keepIof, $user, $settled, &$done, &$files) {
+            if ($settled) {
+                $files = $this->reopen($charge, $user);
+            }
+
             if ($mode === self::MERGE) {
                 $charge = $this->merge($charges);
 
@@ -139,6 +159,8 @@ class RecalculateCharge
         });
 
         // depois do commit, como o legado: PDF, e-mail e NFS-e não voltam atrás
+        DeleteReceipts::deleteFiles($files);
+
         foreach ($done as $c) {
             if ($boleto !== null) {
                 $this->updateBoletos($c->refresh(), $user, $boleto['due'] ?? null);
@@ -148,6 +170,63 @@ class RecalculateCharge
         }
 
         return $target;
+    }
+
+    /**
+     * validarConfirmacoesRecalculo (legado) da IC baixada. As confirmações ("nova baixa", boleto reemitido, notas substituídas)
+     * são da tela; aqui ficam o perfil, o modo, a justificativa e o vencimento do boleto novo.
+     *
+     * @param  ?array{due:?string}  $boleto
+     *
+     * @throws DomainException
+     */
+    private function ensureCanRecalculateSettled(FinCharges $charge, string $mode, User $user, ?array $boleto): void
+    {
+        if (! EditPaymentDate::allowed($user)) {
+            throw new DomainException('Somente gerente financeiro, supervisor financeiro ou admin podem recalcular cobrança baixada.');
+        }
+
+        if ($mode !== self::SINGLE) {
+            throw new DomainException('Cobrança baixada só pode ser recalculada individualmente.');
+        }
+
+        if ($this->justification === '') {
+            throw new DomainException('Informe a justificativa para recalcular a cobrança baixada.');
+        }
+
+        if (! FinChargesBoletoSicredi::hasIssuedOrSettled($charge->id)) {
+            return;
+        }
+
+        if ($boleto === null) {
+            throw new DomainException('Informe o vencimento para reemitir o boleto.');
+        }
+
+        if (blank($boleto['due'] ?? null) || $boleto['due'] <= today()->toDateString()) {
+            throw new DomainException('A data de vencimento do boleto deve ser posterior ao dia atual.');
+        }
+    }
+
+    /**
+     * reabrirCobrancaParaRecalculo: remove a baixa e registra no histórico.
+     *
+     * @return list<string> arquivos de NF a apagar do disco depois do commit
+     */
+    private function reopen(FinCharges $charge, User $user): array
+    {
+        [$this->reopenedFrom, $files] = $this->deleteReceipts->reopen($charge);
+
+        FinChargesLog::forceCreate([
+            'ref_charge' => $charge->id,
+            'acao' => 'remocao_baixa',
+            'historico' => "Baixa removida para recálculo. Justificativa: {$this->justification}",
+            'status_anterior' => $this->reopenedFrom,
+            'status_novo' => ChargeStatus::Open->value,
+            'created_at' => now(),
+            'created_by' => $user->getKey(),
+        ]);
+
+        return $files;
     }
 
     /** baixarBoletosEmitidosDaCobranca: false se algum pedido de baixa falhar (a IC não deve ser apagada). */
@@ -263,6 +342,8 @@ class RecalculateCharge
                 $this->saveTotals($charge, $withoutIof, false);
             }
 
+            $this->record($charge, $user);
+
             return $charge;
         }
 
@@ -277,11 +358,22 @@ class RecalculateCharge
         $this->recalculateItems($charge);
         $this->saveTotals($charge, $withoutIof, $keepIof);
 
+        $this->record($charge, $user);
+
+        return $charge;
+    }
+
+    /** logRecalculoCobranca + o rastreamento da reserva. */
+    private function record(FinCharges $charge, User $user): void
+    {
+        $embarque = $charge->embarque;
+        $justification = $this->justification !== '' ? "Justificativa: {$this->justification}. " : '';
+
         FinChargesLog::forceCreate([
             'ref_charge' => $charge->id,
             'acao' => 'recalculo',
-            'historico' => "Cobrança recalculada. Total: {$charge->total_value}; IOF: {$charge->valor_iof}".($this->logExtra !== '' ? "; {$this->logExtra}" : ''),
-            'status_anterior' => $charge->status->value,
+            'historico' => "{$justification}Cobrança recalculada. Total: {$charge->total_value}; IOF: {$charge->valor_iof}".($this->logExtra !== '' ? "; {$this->logExtra}" : ''),
+            'status_anterior' => $this->reopenedFrom ?? $charge->status->value,
             'status_novo' => $charge->status->value,
             'created_at' => now(),
             'created_by' => $user->getKey(),
@@ -290,14 +382,13 @@ class RecalculateCharge
         DB::table('rastreamento')->insert([
             'assunto' => 'Cobranca Recalculada',
             'evento' => 'u',
-            'historico' => "A cobranca referente ao embarque {$embarque->booking} foi recalculada pelo usuário {$user->getFilamentName()} em ".now()->format('d/m/Y'),
+            'historico' => "A cobranca referente ao embarque {$embarque->booking} foi recalculada pelo usuário {$user->getFilamentName()} em ".now()->format('d/m/Y')
+                .($this->justification !== '' ? ". Justificativa: {$this->justification}" : ''),
             'ref_embarque' => $embarque->embarque_id,
             'created_at' => now()->toDateString(),
             'created_time' => now()->format('H:i:s'),
             'created_by' => $user->getKey(),
         ]);
-
-        return $charge;
     }
 
     private function saveTotals(FinCharges $charge, bool $withoutIof, bool $keepIof): void

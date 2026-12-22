@@ -58,6 +58,22 @@ class FinChargesBoletoSicredi extends Model
     }
 
     /**
+     * listarLiquidadosPorCobranca: os boletos liquidados da cobrança, inclusive parcelas.
+     *
+     * @return Collection<int, self>
+     */
+    public static function allSettled(int $chargeId): Collection
+    {
+        return self::where('ref_charge', $chargeId)->where('status', 'liquidado')->where('linha_digitavel', '<>', '')->orderBy('parcela_indice')->orderBy('id')->get();
+    }
+
+    /** temEmitidoOuLiquidadoPorCobranca. */
+    public static function hasIssuedOrSettled(int $chargeId): bool
+    {
+        return self::where('ref_charge', $chargeId)->whereIn('status', ['emitido', 'liquidado'])->where('linha_digitavel', '<>', '')->exists();
+    }
+
+    /**
      * listarEmitidosPorCobranca: os boletos emitidos da cobrança, inclusive parcelas.
      *
      * @return Collection<int, self>

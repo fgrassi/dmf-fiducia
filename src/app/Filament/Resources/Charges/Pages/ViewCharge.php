@@ -9,6 +9,7 @@ use App\Actions\Cobranca\Documents\DebitNote;
 use App\Actions\Cobranca\Documents\PlainReceiptPdf;
 use App\Actions\Cobranca\Items\EditIof;
 use App\Actions\Cobranca\Maintenance\DeleteCharge;
+use App\Actions\Cobranca\Maintenance\EditPaymentDate;
 use App\Actions\Cobranca\Nfse\CancelNfse;
 use App\Actions\Cobranca\Nfse\IssueNfse;
 use App\Actions\Cobranca\Nfse\NfseApi;
@@ -25,6 +26,7 @@ use App\Actions\Cobranca\Settlement\BoletoSettlement;
 use App\Actions\Cobranca\Settlement\ManualSettlement;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Filament\Resources\Charges\ChargeResource;
+use App\Filament\Resources\Charges\Schemas\ChargeInfolist;
 use App\Filament\Resources\Charges\Schemas\NfseEmissionForm;
 use App\Models\Escritorio;
 use App\Models\FinCharges;
@@ -72,14 +74,17 @@ class ViewCharge extends ViewRecord
     {
         $open = fn () => $this->getRecord()->status === ChargeStatus::Open;
         $allowed = fn () => $open() && app(ChargeDetails::class)->allowsRecalculation($this->getRecord());
+        // gerente, supervisor e admin recalculam também a IC baixada (a baixa é removida antes)
+        $mayRecalculate = fn () => $open() || EditPaymentDate::allowed(auth()->user());
+        $allowedSettled = fn () => $mayRecalculate() && app(ChargeDetails::class)->allowsRecalculation($this->getRecord());
 
         $settleable = fn () => $this->getRecord()->status->allowsBankOrManualSettlement();
         $swap = fn () => $this->getRecord()->status === ChargeStatus::Boleto;
 
         return [
             $this->recalculateAction('recalcular', 'Recalcular', RecalculateCharge::SINGLE)
-                ->visible($allowed)
-                ->modalDescription(fn () => RecalculateCharge::bookingHasOtherCharges($this->getRecord())
+                ->visible($allowedSettled)
+                ->modalDescription(fn () => $open() && RecalculateCharge::bookingHasOtherCharges($this->getRecord())
                     ? 'Reserva com mais de 1 cobrança vinculada. Deseja recalcular "Somente esta" ou "Todas"?'
                     : 'Recalcular cobrança?')
                 ->schema(fn () => [
@@ -90,9 +95,10 @@ class ViewCharge extends ViewRecord
                             RecalculateCharge::ALL => 'Todas',
                         ])
                         ->default(RecalculateCharge::SINGLE)
-                        ->visible(RecalculateCharge::bookingHasOtherCharges($this->getRecord())),
+                        ->visible($open() && RecalculateCharge::bookingHasOtherCharges($this->getRecord())),
                     Checkbox::make('manter_iof_atual')
-                        ->label('Manter IOF atual ao recalcular (somente esta cobrança)'),
+                        ->label('Manter IOF atual ao recalcular (somente esta cobrança)')
+                        ->visible($open()),
                     ...$this->recalculationFields(),
                 ]),
             $this->recalculateAction('recalcularUnir', 'Recalcular e Unir', RecalculateCharge::MERGE)
@@ -100,7 +106,7 @@ class ViewCharge extends ViewRecord
                 ->modalDescription('As cobranças em aberto desta reserva (mesmo BL) serão unidas na mais antiga e recalculadas.')
                 ->schema(fn () => $this->recalculationFields()),
             $this->recalculateAction('recalcularSemIof', 'Recalcular SEM IOF', RecalculateCharge::SINGLE, withoutIof: true)
-                ->visible($open)
+                ->visible($mayRecalculate)
                 ->modalDescription('Recalcular a cobrança com IOF zerado?')
                 ->schema(fn () => $this->recalculationFields()),
             Action::make('baixaBancaria')
@@ -211,6 +217,9 @@ class ViewCharge extends ViewRecord
                 ->visible($open)
                 ->action(fn () => app(DebitNote::class)($this->getRecord())),
             // deleteCobranca do legado: só manager/admin/excluir_cobranca e sem NFS-e autorizada
+            // usuarioPodeRemoverBaixa: o botão do topo vale para qualquer baixa, inclusive a manual (as seções só têm recibo e declaração)
+            ChargeInfolist::deleteReceipts()
+                ->name('removerBaixa'),
             Action::make('excluir')
                 ->label('Excluir')
                 ->icon('heroicon-o-trash')
@@ -418,13 +427,54 @@ class ViewCharge extends ViewRecord
     /** Campos do recálculo: a atualização do boleto Sicredi emitido e, com NFS-e autorizada, a substituição da nota. */
     private function recalculationFields(): array
     {
-        return [...$this->recalculationBoletoFields(), ...$this->recalculationNfseFields()];
+        return [...$this->recalculationSettledFields(), ...$this->recalculationBoletoFields(), ...$this->recalculationNfseFields()];
+    }
+
+    private function isSettled(): bool
+    {
+        return $this->getRecord()->status !== ChargeStatus::Open;
+    }
+
+    /** IC baixada (confirmarCienciasRecalculo do legado): justificativa e a ciência de que será preciso dar nova baixa. */
+    private function recalculationSettledFields(): array
+    {
+        if (! $this->isSettled()) {
+            return [];
+        }
+
+        return [
+            Textarea::make('justificativa_recalculo')
+                ->label('Justificativa do recálculo')
+                ->helperText('A cobrança não está mais em aberto. A justificativa vai para o histórico da IC e para o rastreamento da reserva.')
+                ->required()
+                ->maxLength(1000)
+                ->rows(3),
+            Checkbox::make('confirma_baixa')
+                ->label('Será necessário dar nova baixa. Recibos, declarações e notas serão excluídos.')
+                ->accepted()
+                ->validationMessages(['accepted' => 'Marque a confirmação de nova baixa.']),
+        ];
     }
 
     /** confirmarAtualizarBoleto (legado): só com boleto Sicredi emitido; o vencimento vem do boleto e precisa ser posterior a hoje. */
     private function recalculationBoletoFields(): array
     {
         $issued = FinChargesBoletoSicredi::allIssued($this->getRecord()->getKey());
+
+        if ($this->settledBoleto()) {
+            return [
+                DatePicker::make('boleto_vencimento')
+                    ->label('Vencimento do boleto')
+                    ->helperText('O boleto será reemitido com o valor recalculado e este vencimento, o que pode incidir em taxas extras.')
+                    ->default(fn () => ($due = $issued->first()?->data_vencimento) && $due->isFuture() ? $due->toDateString() : today()->addDay()->toDateString())
+                    ->minDate(today()->addDay())
+                    ->required(),
+                Checkbox::make('confirma_boleto')
+                    ->label('Estou ciente que o boleto será reemitido, o que pode incidir em taxas extras.')
+                    ->accepted()
+                    ->validationMessages(['accepted' => 'Marque a confirmação de reemissão do boleto.']),
+            ];
+        }
 
         if ($issued->isEmpty()) {
             return [];
@@ -442,6 +492,12 @@ class ViewCharge extends ViewRecord
                 ->required(fn (Get $get) => (bool) $get('atualizar_boleto'))
                 ->visible(fn (Get $get) => (bool) $get('atualizar_boleto')),
         ];
+    }
+
+    /** IC baixada com boleto Sicredi emitido ou liquidado: o recálculo sempre reemite o boleto. */
+    private function settledBoleto(): bool
+    {
+        return $this->isSettled() && FinChargesBoletoSicredi::hasIssuedOrSettled($this->getRecord()->getKey());
     }
 
     /** Recálculo com NFS-e autorizada (confirmarRecalculoComNfse do legado): motivo da substituição e e-mails de destino. */
@@ -468,6 +524,10 @@ class ViewCharge extends ViewRecord
                 ->minLength(15)
                 ->maxLength(255)
                 ->rows(2),
+            Checkbox::make('confirma_nfse')
+                ->label('As notas serão substituídas com os valores atualizados.')
+                ->accepted()
+                ->validationMessages(['accepted' => 'Marque a confirmação de substituição das notas.']),
             ...array_slice($this->confirmation('nfse'), 1),
         ];
     }
@@ -558,7 +618,8 @@ class ViewCharge extends ViewRecord
                             'justification' => (string) ($data['nfse_subst_x_motivo'] ?? ''),
                             'emails' => $this->chosenRecipients($data),
                         ] : [],
-                        ($data['atualizar_boleto'] ?? false) ? ['due' => $data['boleto_vencimento'] ?? null] : null,
+                        ($data['atualizar_boleto'] ?? false) || $this->settledBoleto() ? ['due' => $data['boleto_vencimento'] ?? null] : null,
+                        (string) ($data['justificativa_recalculo'] ?? ''),
                     );
                 } catch (DomainException $e) {
                     Notification::make()->title($e->getMessage())->danger()->send();

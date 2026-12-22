@@ -7,6 +7,7 @@ use App\Actions\Cobranca\Recalculation\RecalculateCharge;
 use App\Models\FinCharges;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\BuildsCharges;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -89,11 +90,8 @@ class RecalculateChargeTest extends TestCase
         $this->assertSame([600.0, 200.0], $this->itemValues($charge));
     }
 
-    public function test_paid_charge_and_nfse_in_progress_are_refused(): void
+    public function test_nfse_in_progress_is_refused(): void
     {
-        $paid = $this->chargeWithItems(['status' => 1]);
-        $this->assertRefused($paid, 'Não é possível recalcular cobranças pagas.');
-
         $processing = $this->charge(booking: ['embarque_id' => 11]);
         $this->item($processing, 100);
         DB::table('fin_charges_nfse')->insert(['ref_charge' => $processing->id, 'id_externo' => 'x', 'status' => 'processando']);
@@ -171,6 +169,82 @@ class RecalculateChargeTest extends TestCase
         app(RecalculateCharge::class)($charge, RecalculateCharge::SINGLE, false, false, $this->user(), ['reason' => '1', 'justification' => 'preço errado']);
 
         $this->assertStringContainsString('Motivo subst. NFS-e: 01', DB::table('fin_charges_log')->value('historico'));
+    }
+
+    public function test_a_settled_charge_is_reopened_and_recalculated_with_the_justification(): void
+    {
+        Storage::fake('tracking_uploads');
+        $charge = $this->chargeWithItems(['status' => 3, 'payment_date' => '2026-10-20', 'received_value' => 700, 'obs' => 'baixa manual']);
+        $file = DB::table('cmn_files')->insertGetId(['name' => 'recibo_x']);
+        DB::table('fin_payment_receipt')->insert(['ref_charge' => $charge->id, 'ref_file' => $file]);
+        DB::table('fin_charges_arquivo_nota')->insert(['cobranca_id' => $charge->id, 'arquivo' => 'nf.pdf']);
+        Storage::disk('tracking_uploads')->put('nfcobranca/nf.pdf', '%PDF');
+
+        $this->after->shouldReceive('__invoke')->once();
+        app(RecalculateCharge::class)($charge, RecalculateCharge::SINGLE, false, false, $this->user('supervisor'), justification: 'Cotação errada na baixa');
+
+        $charge->refresh();
+        $this->assertSame([0, null, null, null], [$charge->status->value, $charge->payment_date, $charge->received_value, $charge->obs]);
+        $this->assertSame([510.0, 200.0], $this->itemValues($charge));
+        $this->assertSame([0, 0, 0], [DB::table('fin_payment_receipt')->count(), DB::table('fin_charges_arquivo_nota')->count(), DB::table('cmn_files')->count()]);
+        Storage::disk('tracking_uploads')->assertMissing('nfcobranca/nf.pdf');
+
+        $removal = DB::table('fin_charges_log')->where('acao', 'remocao_baixa')->first();
+        $this->assertSame(['Baixa removida para recálculo. Justificativa: Cotação errada na baixa', 3, 0], [$removal->historico, $removal->status_anterior, $removal->status_novo]);
+        $recalculation = DB::table('fin_charges_log')->where('acao', 'recalculo')->first();
+        $this->assertSame([3, 0], [$recalculation->status_anterior, $recalculation->status_novo]);
+        $this->assertStringStartsWith('Justificativa: Cotação errada na baixa. Cobrança recalculada.', $recalculation->historico);
+        $this->assertStringEndsWith('. Justificativa: Cotação errada na baixa', DB::table('rastreamento')->value('historico'));
+    }
+
+    public function test_a_settled_charge_is_refused_for_other_profiles_other_modes_and_without_justification(): void
+    {
+        $charge = $this->chargeWithItems(['status' => 1]);
+
+        foreach ([
+            ['financial', RecalculateCharge::SINGLE, 'motivo', 'Somente gerente financeiro, supervisor financeiro ou admin podem recalcular cobrança baixada.'],
+            ['manager', RecalculateCharge::ALL, 'motivo', 'Cobrança baixada só pode ser recalculada individualmente.'],
+            ['manager', RecalculateCharge::MERGE, 'motivo', 'Cobrança baixada só pode ser recalculada individualmente.'],
+            ['manager', RecalculateCharge::SINGLE, '  ', 'Informe a justificativa para recalcular a cobrança baixada.'],
+        ] as [$credential, $mode, $justification, $message]) {
+            try {
+                app(RecalculateCharge::class)($charge, $mode, false, false, $this->user($credential), justification: $justification);
+                $this->fail('Esperava DomainException.');
+            } catch (DomainException $e) {
+                $this->assertSame($message, $e->getMessage());
+            }
+        }
+
+        $this->assertSame(1, $charge->refresh()->status->value);
+        $this->assertSame([1.0, 1.0], $this->itemValues($charge));
+    }
+
+    public function test_outdated_rates_leave_the_settled_charge_untouched(): void
+    {
+        $charge = $this->chargeWithItems(['status' => 1]);
+        $file = DB::table('cmn_files')->insertGetId(['name' => 'recibo_x']);
+        DB::table('fin_payment_receipt')->insert(['ref_charge' => $charge->id, 'ref_file' => $file]);
+        DB::table('fin_currencies_rates_values')->delete();
+
+        try {
+            app(RecalculateCharge::class)($charge, RecalculateCharge::SINGLE, false, false, $this->user('manager'), justification: 'motivo');
+            $this->fail('Esperava DomainException.');
+        } catch (DomainException $e) {
+            $this->assertSame('Não foi possível atualizar a cobrança. Taxas desatualizadas.', $e->getMessage());
+        }
+
+        $this->assertSame([1, 1, 0], [$charge->fresh()->status->value, DB::table('fin_payment_receipt')->count(), DB::table('fin_charges_log')->where('acao', 'remocao_baixa')->count()]);
+    }
+
+    public function test_a_charge_without_item_recalculation_by_the_carrier_still_logs_the_recalculation(): void
+    {
+        $charge = $this->charge(booking: ['embarque_id' => 12, 'tipo_embarque' => 'm', 'armador_id' => 3]);
+        DB::table('armador')->insert(['armador_id' => 3, 'recalcular' => 0]);
+
+        $this->recalculate($charge, withoutIof: true);
+
+        $this->assertSame('recalculo', DB::table('fin_charges_log')->value('acao'));
+        $this->assertSame('Cobranca Recalculada', DB::table('rastreamento')->value('assunto'));
     }
 
     private function assertRefused(FinCharges $charge, string $message): void

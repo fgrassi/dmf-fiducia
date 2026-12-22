@@ -180,39 +180,87 @@ class ReceiptsTest extends TestCase
         app(EditReceiptValue::class)($charge, $id, 'abc');
     }
 
-    public function test_delete_receipts_reopens_the_charge_and_removes_receipts_boletos_and_files(): void
+    public function test_delete_receipts_reopens_the_charge_clears_the_settlement_and_removes_every_document(): void
     {
-        $charge = $this->charge(['status' => 1]);
+        $charge = $this->charge(['status' => 3, 'payment_date' => '2026-10-20', 'payment_confirmation' => '2026-10-21', 'received_value' => 900, 'ref_bank' => 4, 'interest' => 1, 'fine' => 2, 'tax_boleto' => 5, 'obs' => 'baixa manual']);
         $this->receipt($charge);
         $boletoFile = DB::table('cmn_files')->insertGetId(['name' => 'decl']);
         DB::table('fin_payment_boleto')->insert(['ref_file' => $boletoFile, 'ref_charge' => $charge->id, 'due_to' => '2026-10-27']);
+        $boletoReceiptFile = DB::table('cmn_files')->insertGetId(['name' => 'recibo_boleto']);
+        DB::table('recibo_boleto')->insert(['cobranca_id' => $charge->id, 'arquivo_id' => $boletoReceiptFile]);
+        DB::table('fin_charges_arquivo_nota')->insert(['cobranca_id' => $charge->id, 'arquivo' => 'nf.pdf']);
+        Storage::disk('tracking_uploads')->put('nfcobranca/nf.pdf', '%PDF');
 
-        app(DeleteReceipts::class)($charge, $this->user('manager'));
+        app(DeleteReceipts::class)($charge, $this->user('manager'), ' Baixa lançada no cliente errado ', confirmFiles: true);
 
-        $this->assertSame(ChargeStatus::Open, $charge->refresh()->status);
-        $this->assertSame([0, 0, 0], [DB::table('fin_payment_receipt')->count(), DB::table('fin_payment_boleto')->count(), DB::table('cmn_files')->count()]);
-        $this->assertSame([1, 0], [DB::table('fin_charges_log')->value('status_anterior'), DB::table('fin_charges_log')->value('status_novo')]);
+        $charge->refresh();
+        $this->assertSame(ChargeStatus::Open, $charge->status);
+        $this->assertSame([null, null, null, null, null, null, null, null], [$charge->payment_date, $charge->payment_confirmation, $charge->received_value, $charge->ref_bank, $charge->interest, $charge->fine, $charge->tax_boleto, $charge->obs]);
+        $this->assertSame(0, DB::table('fin_payment_receipt')->count() + DB::table('fin_payment_boleto')->count() + DB::table('recibo_boleto')->count() + DB::table('fin_charges_arquivo_nota')->count() + DB::table('cmn_files')->count());
+        Storage::disk('tracking_uploads')->assertMissing('nfcobranca/nf.pdf');
+        $log = DB::table('fin_charges_log')->first();
+        $this->assertSame([3, 0], [$log->status_anterior, $log->status_novo]);
+        $this->assertStringStartsWith('Justificativa: Baixa lançada no cliente errado. Remoção de baixa / recibo.', $log->historico);
+        $this->assertStringContainsString('Justificativa: Baixa lançada no cliente errado', DB::table('rastreamento')->value('historico'));
         $this->assertSame('Recibo/Declaração Excluída', DB::table('rastreamento')->value('assunto'));
         $this->assertSame(['Recibo/Declaração Excluída'], $this->sentSubjects()->all());
     }
 
-    public function test_delete_receipts_is_refused_without_permission_open_status_or_with_issued_nfse(): void
+    public function test_delete_receipts_keeps_the_obs_of_a_bank_settlement(): void
+    {
+        $charge = $this->charge(['status' => 1, 'obs' => 'observação da cobrança']);
+
+        app(DeleteReceipts::class)($charge, $this->user('supervisor'), 'motivo');
+
+        $this->assertSame('observação da cobrança', $charge->refresh()->obs);
+    }
+
+    public function test_delete_receipts_asks_for_the_justification_and_for_each_confirmation(): void
+    {
+        $charge = $this->charge(['status' => 1]);
+        $this->receipt($charge);
+        $manager = $this->user('manager');
+
+        $this->assertRefused($charge, $manager, 'Informe a justificativa para remover a baixa.');
+        $this->assertRefused($charge, $manager, 'Confirme que os arquivos e documentos da baixa serão excluídos.', 'motivo');
+
+        DB::table('fin_charges_nfse')->insert(['ref_charge' => $charge->id, 'id_externo' => 'x', 'status' => 'autorizada']);
+        $this->assertRefused($charge, $manager, 'Confirme que a NFS-e autorizada permanece após a remoção da baixa.', 'motivo', confirmFiles: true);
+        $this->assertSame(1, DB::table('fin_payment_receipt')->count());
+
+        app(DeleteReceipts::class)($charge, $manager, 'motivo', true, true);
+
+        $this->assertSame(ChargeStatus::Open, $charge->refresh()->status);
+        $this->assertSame('autorizada', DB::table('fin_charges_nfse')->value('status'));
+        $this->assertStringEndsWith('Recibos, declarações, recibos de boleto e arquivos de NF foram excluídos. NFS-e autorizada permanece.', DB::table('fin_charges_log')->value('historico'));
+    }
+
+    public function test_delete_receipts_is_refused_without_permission_open_status_or_with_nfse_in_progress(): void
     {
         $charge = $this->charge(['status' => 1]);
         $this->receipt($charge);
 
-        $this->assertRefused($charge, $this->user('financial'), 'Você não tem permissão para remover o recibo desta cobrança.');
-        $this->assertRefused($this->charge(['status' => 0], ['embarque_id' => 11]), $this->user('manager'), 'Você não tem permissão para remover o recibo desta cobrança.');
+        $this->assertRefused($charge, $this->user('financial'), 'Somente gerente financeiro, supervisor financeiro ou admin podem remover a baixa.', 'motivo', true);
+        $this->assertRefused($this->charge(['status' => 0], ['embarque_id' => 11]), $this->user('manager'), 'A cobrança já está em aberto.', 'motivo');
 
-        DB::table('fin_charges_nfse')->insert(['ref_charge' => $charge->id, 'id_externo' => 'x', 'status' => 'autorizada']);
-        $this->assertRefused($charge, $this->user('manager'), 'Não é possível remover o recibo: já existe NFS-e emitida (autorizada).');
+        DB::table('fin_charges_nfse')->insert(['ref_charge' => $charge->id, 'id_externo' => 'x', 'status' => 'processando']);
+        $this->assertRefused($charge, $this->user('manager'), 'Não é possível remover a baixa enquanto houver NFS-e em processamento.', 'motivo', true);
         $this->assertSame(1, DB::table('fin_payment_receipt')->count());
     }
 
-    private function assertRefused(FinCharges $charge, $user, string $message): void
+    public function test_who_can_remove_a_settlement(): void
+    {
+        $charge = $this->charge(['status' => 1]);
+
+        foreach (['manager' => true, 'supervisor' => true, 'admin' => true, 'excluir_cobranca' => true, 'financial' => false] as $credential => $allowed) {
+            $this->assertSame($allowed, DeleteReceipts::allowed($charge, $this->user($credential)), $credential);
+        }
+    }
+
+    private function assertRefused(FinCharges $charge, $user, string $message, string $justification = '', bool $confirmFiles = false): void
     {
         try {
-            app(DeleteReceipts::class)($charge, $user);
+            app(DeleteReceipts::class)($charge, $user, $justification, $confirmFiles);
             $this->fail('Esperava DomainException.');
         } catch (DomainException $e) {
             $this->assertSame($message, $e->getMessage());

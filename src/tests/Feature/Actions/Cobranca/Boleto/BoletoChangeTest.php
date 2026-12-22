@@ -137,6 +137,42 @@ class BoletoChangeTest extends TestCase
         $this->assertSame(['failed' => true, 'message' => 'Boleto não atualizado. A data de vencimento deve ser posterior ao dia atual.'], $recalculate->boletoNotice());
     }
 
+    public function test_recalculating_a_settled_charge_reissues_the_liquidated_boleto_with_the_new_value(): void
+    {
+        $this->boleto->update(['status' => 'liquidado']);
+        $this->charge->forceFill(['status' => 2])->save();
+        $this->item($this->charge, 1300, expense: 500, stale: 1300);
+        $due = today()->addDays(6)->toDateString();
+        $recalculate = app(RecalculateCharge::class);
+
+        $recalculate($this->charge, RecalculateCharge::SINGLE, true, false, $this->user('manager'), [], ['due' => $due], 'Valor da taxa corrigido');
+
+        $this->assertSame(0, $this->charge->fresh()->status->value);
+        $this->assertSame('liquidado', $this->boleto->fresh()->status);
+        $new = FinChargesBoletoSicredi::issuedFor($this->charge->id);
+        // a taxa de boleto da baixa foi zerada com a reabertura: 1.300 − 10 de desconto
+        $this->assertSame(['211001235', 1290.0, $due], [$new->nosso_numero, $new->valor, $new->data_vencimento->toDateString()]);
+        $this->assertNotSame($this->boleto->seu_numero, $new->seu_numero);
+        $this->assertSame(['failed' => false, 'message' => 'Boleto liquidado reemitido com o valor recalculado (nosso número 211001235), vencimento '.today()->addDays(6)->format('d/m/Y').'.'], $recalculate->boletoNotice());
+    }
+
+    public function test_recalculating_a_settled_charge_with_a_sicredi_boleto_needs_a_future_due_date(): void
+    {
+        $this->boleto->update(['status' => 'liquidado']);
+        $this->charge->forceFill(['status' => 1])->save();
+
+        foreach ([null, ['due' => null], ['due' => today()->toDateString()]] as $boleto) {
+            try {
+                app(RecalculateCharge::class)($this->charge, RecalculateCharge::SINGLE, true, false, $this->user('manager'), [], $boleto, 'motivo');
+                $this->fail('Esperava DomainException.');
+            } catch (DomainException $e) {
+                $this->assertSame($boleto === null ? 'Informe o vencimento para reemitir o boleto.' : 'A data de vencimento do boleto deve ser posterior ao dia atual.', $e->getMessage());
+            }
+        }
+
+        $this->assertSame(1, $this->charge->fresh()->status->value);
+    }
+
     public function test_merging_cancels_the_boletos_of_the_charges_that_go_away_and_issues_one_for_the_survivor(): void
     {
         // a IC mais antiga (a do setUp) perde o boleto e recebe as outras; o boleto da IC apagada é baixado

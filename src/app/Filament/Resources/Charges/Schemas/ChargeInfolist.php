@@ -28,6 +28,7 @@ use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use DomainException;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -326,27 +327,53 @@ class ChargeInfolist
             });
     }
 
-    /** deleteRecibo do legado: remove recibos/declarações e a cobrança volta para "em aberto". */
-    private static function deleteReceipts(): Action
+    /** deleteRecibo do legado: remove a baixa (recibos, declarações e arquivos de NF) e a cobrança volta para "em aberto". */
+    public static function deleteReceipts(): Action
     {
         return Action::make('removerRecibo')
-            ->label('Remover')
+            ->label('Remover baixa')
             ->icon(Heroicon::Trash)
             ->color('danger')
             ->link()
             ->visible(fn (FinCharges $record) => DeleteReceipts::allowed($record, auth()->user()))
-            ->requiresConfirmation()
-            ->modalHeading('Remover recibo/declaração')
-            ->modalDescription('Todos os recibos e declarações desta cobrança serão removidos e ela voltará para "em aberto". Deseja continuar?')
-            ->action(function (FinCharges $record, Action $action) {
+            ->modalHeading('Remover baixa')
+            ->modalDescription('A baixa será removida e a cobrança voltará para "em aberto". Informe a justificativa.')
+            ->modalSubmitActionLabel('Sim, remover')
+            ->schema(fn (FinCharges $record) => [
+                Textarea::make('justificativa')
+                    ->label('Justificativa')
+                    ->placeholder('Informe o motivo da remoção da baixa')
+                    ->required()
+                    ->maxLength(1000)
+                    ->rows(3),
+                ...(DeleteReceipts::hasFiles($record) ? [
+                    Checkbox::make('confirma_arquivos')
+                        ->label('Confirmo que recibos, declarações, recibos de boleto e arquivos de NF serão excluídos')
+                        ->accepted()
+                        ->validationMessages(['accepted' => 'Confirme que os arquivos e documentos serão excluídos.']),
+                ] : []),
+                ...(DeleteItems::hasIssuedNfse($record) ? [
+                    Checkbox::make('confirma_nfse')
+                        ->label('Confirmo que a NFS-e autorizada permanece')
+                        ->accepted()
+                        ->validationMessages(['accepted' => 'Confirme que a NFS-e autorizada permanece.']),
+                ] : []),
+            ])
+            ->action(function (array $data, FinCharges $record, Action $action) {
                 try {
-                    app(DeleteReceipts::class)($record, auth()->user());
+                    app(DeleteReceipts::class)(
+                        $record,
+                        auth()->user(),
+                        $data['justificativa'],
+                        (bool) ($data['confirma_arquivos'] ?? false),
+                        (bool) ($data['confirma_nfse'] ?? false),
+                    );
                 } catch (DomainException $e) {
                     Notification::make()->title($e->getMessage())->danger()->send();
                     $action->halt();
                 }
 
-                Notification::make()->title('Registro excluído com sucesso.')->success()->send();
+                Notification::make()->title('Baixa removida. A cobrança voltou para em aberto.')->success()->send();
             });
     }
 
