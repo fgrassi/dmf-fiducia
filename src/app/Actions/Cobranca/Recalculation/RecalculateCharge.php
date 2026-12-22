@@ -105,6 +105,11 @@ class RecalculateCharge
             throw new DomainException('Não é possível recalcular enquanto houver NFS-e em processamento. Aguarde a finalização e tente novamente.');
         }
 
+        if (DB::table('fin_charges_items as i')->join('fin_expenses_values as e', 'e.id', '=', 'i.ref_expense')
+            ->whereIn('i.ref_charge', $charges->modelKeys())->where('e.edicao_liberada', 1)->exists()) {
+            throw new DomainException('Não é possível recalcular enquanto houver despesa com edição liberada. Aguarde o Comercial salvar o ajuste.');
+        }
+
         // a IC cujo boleto não pôde ser baixado não é apagada na união
         if ($boleto !== null && $mode === self::MERGE) {
             $charges = $charges->filter(fn (FinCharges $c) => $c->is($charges->first()) || $this->cancelBoletos($c, $user))->values();

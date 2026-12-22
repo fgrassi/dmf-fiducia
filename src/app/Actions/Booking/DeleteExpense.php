@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * updateEmbarqueExpenses act=3 (legado): exclui a despesa da reserva e registra "Apagado: Despesa".
- * Bloqueia se houver Arbitrary Fee ligada ao frete, ou se ela já entrou em cobrança, ordem de pagamento ou nota.
+ * Bloqueia se houver Arbitrary Fee ligada ao frete, ou qualquer vínculo financeiro (cobrança, ordem de pagamento, nota, capa, baixa de TA).
  */
 class DeleteExpense
 {
-    /** tabela de itens => documento, na ordem em que o legado checa */
+    /** tabela de itens => documento (ImportQuotationCosts usa para saber o que prende a despesa) */
     public const USED_IN = [
         'fin_charges_items' => 'uma Cobrança',
         'fin_payment_order_items' => 'uma Ordem de Pagamento',
@@ -20,7 +20,7 @@ class DeleteExpense
         'fin_debit_note_items' => 'uma Nota de Débito',
     ];
 
-    public function __construct(private ExpenseTracking $tracking) {}
+    public function __construct(private ExpenseTracking $tracking, private ExpenseLocks $locks) {}
 
     /** @throws DomainException */
     public function __invoke(FinExpensesValues $expense, int $userId): void
@@ -42,10 +42,8 @@ class DeleteExpense
             throw new DomainException('Não é possível remover esta despesa pois há uma despesa de Arbitrary Fee vinculada a ela.');
         }
 
-        foreach (self::USED_IN as $table => $document) {
-            if (DB::table($table)->where('ref_expense', $expense->getKey())->exists()) {
-                throw new DomainException("Não foi possível excluir essa despesa. Existe {$document} associada a ela.");
-            }
+        if (($reason = $this->locks->of($expense)->deleteReason()) !== '') {
+            throw new DomainException($reason);
         }
     }
 }

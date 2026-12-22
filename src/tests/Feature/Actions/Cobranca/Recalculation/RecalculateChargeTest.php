@@ -98,6 +98,20 @@ class RecalculateChargeTest extends TestCase
         $this->assertRefused($processing, 'Não é possível recalcular enquanto houver NFS-e em processamento. Aguarde a finalização e tente novamente.');
     }
 
+    public function test_recalculation_waits_while_an_expense_of_the_charge_has_its_edit_released(): void
+    {
+        $charge = $this->chargeWithItems();
+        DB::table('fin_expenses_values')->where('ref_expense', 500)->update(['edicao_liberada' => 1]);
+
+        $this->assertRefused($charge, 'Não é possível recalcular enquanto houver despesa com edição liberada. Aguarde o Comercial salvar o ajuste.');
+        $this->assertSame([1.0, 1.0], $this->itemValues($charge));
+
+        DB::table('fin_expenses_values')->update(['edicao_liberada' => 0]);
+        $this->recalculate($charge);
+
+        $this->assertSame([510.0, 200.0], $this->itemValues($charge));
+    }
+
     public function test_outdated_rate_refuses_and_warns_finance_without_touching_the_items(): void
     {
         $charge = $this->chargeWithItems();

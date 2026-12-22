@@ -4,9 +4,12 @@ namespace App\Filament\Resources\Embarques\RelationManagers;
 
 use App\Actions\Booking\CalculateAgreedFreight;
 use App\Actions\Booking\DeleteExpense;
+use App\Actions\Booking\ExpenseLock;
+use App\Actions\Booking\ExpenseLocks;
 use App\Actions\Booking\ExpenseTracking;
 use App\Actions\Booking\ImportQuotationCosts;
 use App\Actions\Booking\Notes\CreateNote;
+use App\Actions\Booking\ReleaseExpenseEdit;
 use App\Actions\Booking\SaveExpense;
 use App\Actions\Booking\SellCost;
 use App\Actions\Booking\ToggleExpenseReview;
@@ -58,6 +61,16 @@ class ExpensesRelationManager extends RelationManager
 
     private const CHILE = 43;
 
+    /** @var ?array<int, ExpenseLock> vínculos financeiros das despesas da reserva, numa consulta só por requisição */
+    private ?array $locks = null;
+
+    private function lockOf(?FinExpensesValues $record): ExpenseLock
+    {
+        $this->locks ??= app(ExpenseLocks::class)->for($this->getOwnerRecord()->expenses()->get());
+
+        return $this->locks[$record?->getKey()] ?? new ExpenseLock;
+    }
+
     public function isReadOnly(): bool
     {
         return false;
@@ -80,6 +93,12 @@ class ExpensesRelationManager extends RelationManager
     {
         $booking = $this->getOwnerRecord();
         $hidden = fn (Get $get) => (int) $get('ref_expense') === SaveExpense::HIDDEN_FLAGS_EXPENSE;
+        // vínculo financeiro (ExpenseLock): o custo, a venda e a identificação travam de forma independente
+        $costLocked = fn (?FinExpensesValues $record) => ! $this->lockOf($record)->canEditCost();
+        $saleLocked = fn (?FinExpensesValues $record) => ! $this->lockOf($record)->canEditSale();
+        $identityLocked = fn (?FinExpensesValues $record) => ! $this->lockOf($record)->canEditIdentification();
+        $saleOff = fn (Get $get, ?FinExpensesValues $record) => $hidden($get) || $saleLocked($record);
+        $identityOff = fn (Get $get, ?FinExpensesValues $record) => $hidden($get) || $identityLocked($record);
         $airImport = $booking->impor_expor === 'i' && $booking->tipo_embarque === 'a';
         $currencies = fn () => CmnCurrency::query()->orderBy('name')->get()->mapWithKeys(fn (CmnCurrency $c) => [$c->id => "{$c->symbol} - {$c->name}"]);
 
@@ -89,6 +108,7 @@ class ExpensesRelationManager extends RelationManager
                     ->schema([
                         Select::make('ref_expense')
                             ->label('Despesa')
+                            ->disabled($identityLocked)
                             ->required()
                             ->searchable()
                             ->live()
@@ -117,6 +137,7 @@ class ExpensesRelationManager extends RelationManager
                             }),
                         Select::make('ref_equipment')
                             ->label('Equipamento')
+                            ->disabled($identityLocked)
                             ->placeholder('TODOS')
                             ->options(fn () => DB::table('tipo_container')
                                 ->join('mercadoria', 'mercadoria.tipo_container_id', '=', 'tipo_container.tipo_container_id')
@@ -127,13 +148,15 @@ class ExpensesRelationManager extends RelationManager
                         Select::make('ref_due_to')
                             ->label('Due To')
                             ->required()
-                            ->disabled($hidden)
+                            ->disabled($identityOff)
                             ->options(fn () => FinExpensesValuesDueTo::query()->orderBy('name')->pluck('name', 'id')),
                         Select::make('ref_bl')
                             ->label('BL')
+                            ->disabled($identityLocked)
                             ->options(fn () => $booking->bls()->whereNotNull('bl')->orderBy('bl')->pluck('bl', 'bl_id')),
                         Select::make('ref_container')
                             ->label('Container (BL)')
+                            ->disabled($identityLocked)
                             ->options(fn () => DB::table('container')
                                 ->join('bl', 'bl.bl_id', '=', 'container.bl_id')
                                 ->where('bl.embarque_id', $booking->getKey())
@@ -142,41 +165,44 @@ class ExpensesRelationManager extends RelationManager
                         Select::make('billing')
                             ->label('Tipo')
                             ->required()
-                            ->disabled($hidden)
+                            ->disabled($identityOff)
                             ->options(self::BILLING),
                         Select::make('ref_currency_br')
                             ->label('Moeda Custo')
+                            ->disabled($costLocked)
                             ->required()
                             ->options($currencies),
                         TextInput::make('buying_rate')
                             ->label('Custo')
+                            ->disabled($costLocked)
                             ->required()
                             ->numeric(),
                         TextInput::make('br_min')
                             ->label('Custo Mínimo')
+                            ->disabled($costLocked)
                             ->numeric(),
                         Select::make('ref_currency_sr')
                             ->label('Moeda Venda')
                             ->required(fn (Get $get) => ! $airImport && ! $hidden($get))
-                            ->disabled($hidden)
+                            ->disabled($saleOff)
                             ->options($currencies),
                         TextInput::make('selling_rate')
                             ->label('Venda')
                             ->required(fn (Get $get) => ! $airImport && ! $hidden($get))
-                            ->disabled($hidden)
+                            ->disabled($saleOff)
                             ->numeric(),
                         TextInput::make('sr_min')
                             ->label('Venda Mínima')
-                            ->disabled($hidden)
+                            ->disabled($saleOff)
                             ->numeric(),
                         TextInput::make('selling_rate_perc')
                             ->label('Venda (%)')
-                            ->disabled($hidden)
+                            ->disabled($saleOff)
                             ->numeric()
                             ->visible($booking->tipo_embarque === 'a'),
                         TextInput::make('profit')
                             ->label('Profit')
-                            ->disabled($hidden)
+                            ->disabled($saleOff)
                             ->numeric()
                             ->visible($booking->tipo_embarque === 'a'),
                     ]),
@@ -184,24 +210,28 @@ class ExpensesRelationManager extends RelationManager
                     ->schema([
                         Toggle::make('ctrl')
                             ->label('Mostrar na Shipping Instruction (custo)')
+                            ->disabled($identityLocked)
                             ->default($booking->impor_expor === 'e'),
                         Toggle::make('ctrl2')
                             ->label('Mostrar na Shipping Instruction (venda)')
+                            ->disabled($identityLocked)
                             ->default($booking->impor_expor === 'e'),
                         Toggle::make('ctrl3')
                             ->label('Não mostrar no Booking')
-                            ->disabled($hidden),
+                            ->disabled($identityOff),
                         Toggle::make('agreement')
                             ->label('Mostrar S/R como PER AGREEMENT')
-                            ->disabled($hidden),
+                            ->disabled($saleOff),
                         Toggle::make('all_in')
                             ->label('Incluso no Frete')
-                            ->disabled($hidden),
+                            ->disabled($identityOff),
                         Toggle::make('flag_exw')
                             ->label('EXW')
+                            ->disabled($identityLocked)
                             ->visible($booking->impor_expor === 'e'),
                         Toggle::make('mostra_agente')
                             ->label('Informar Agente')
+                            ->disabled($identityLocked)
                             ->visible($this->agentIsChilean()),
                     ]),
             ]);
@@ -231,6 +261,54 @@ class ExpensesRelationManager extends RelationManager
 
                 Notification::make()->title(DB::table($type->table())->where('id', $id)->value('name').' gerada.')->success()->send();
             });
+    }
+
+    /** liberarEdicaoDespesasSelecionadas (legado): o Financeiro libera a venda de despesas presas só a uma IC em aberto. */
+    private function releaseEditAction(): BulkAction
+    {
+        return BulkAction::make('liberarEdicao')
+            ->label('Liberar edição')
+            ->icon('heroicon-o-lock-open')
+            ->visible(fn () => ReleaseExpenseEdit::allowed(auth()->user()))
+            ->modalHeading('Liberar edição')
+            ->modalDescription('A venda das despesas selecionadas poderá ser ajustada. Após salvar, a liberação será encerrada e o Financeiro deverá recalcular a Instrução de Cobrança.')
+            ->schema([
+                Textarea::make('justificativa')
+                    ->label('Justificativa')
+                    ->placeholder('Justificativa (mínimo '.ReleaseExpenseEdit::MIN_JUSTIFICATION.' caracteres)')
+                    ->required()
+                    ->minLength(ReleaseExpenseEdit::MIN_JUSTIFICATION)
+                    ->maxLength(500)
+                    ->rows(3),
+            ])
+            ->deselectRecordsAfterCompletion()
+            ->action(fn (Collection $records, array $data, BulkAction $action) => $this->changeRelease($action, fn () => app(ReleaseExpenseEdit::class)->release($records->modelKeys(), $data['justificativa'], auth()->user())));
+    }
+
+    private function revokeReleaseAction(): BulkAction
+    {
+        return BulkAction::make('revogarLiberacao')
+            ->label('Revogar liberação')
+            ->icon('heroicon-o-lock-closed')
+            ->visible(fn () => ReleaseExpenseEdit::allowed(auth()->user()))
+            ->requiresConfirmation()
+            ->modalHeading('Revogar liberação')
+            ->modalDescription('A edição das despesas selecionadas voltará a ficar bloqueada.')
+            ->deselectRecordsAfterCompletion()
+            ->action(fn (Collection $records, BulkAction $action) => $this->changeRelease($action, fn () => app(ReleaseExpenseEdit::class)->revoke($records->modelKeys(), auth()->user())));
+    }
+
+    private function changeRelease(BulkAction $action, callable $change): void
+    {
+        try {
+            $message = $change();
+        } catch (DomainException $e) {
+            Notification::make()->title($e->getMessage())->danger()->send();
+            $action->halt();
+        }
+
+        $this->locks = null;
+        Notification::make()->title($message)->success()->send();
     }
 
     private function hasNotes(): bool
@@ -301,6 +379,8 @@ class ExpensesRelationManager extends RelationManager
     /** @param  array<string, mixed>  $data */
     private function save(?FinExpensesValues $record, array $data, Action $action): FinExpensesValues
     {
+        $this->locks = null;
+
         try {
             return app(SaveExpense::class)($this->getOwnerRecord(), $data, $record, auth()->id());
         } catch (DomainException $e) {
@@ -465,10 +545,15 @@ class ExpensesRelationManager extends RelationManager
                         ->action(fn (Collection $records, BulkAction $action) => $this->generateCharge($records->modelKeys(), $action)),
                     $this->noteBulkAction(NoteType::Debit),
                     $this->noteBulkAction(NoteType::Credit),
+                    $this->releaseEditAction(),
+                    $this->revokeReleaseAction(),
                 ]),
             ])
             ->recordActions([
                 EditAction::make()
+                    ->disabled(fn (FinExpensesValues $record) => ! $this->lockOf($record)->canEdit())
+                    ->color(fn (FinExpensesValues $record) => $this->lockOf($record)->released ? 'success' : 'primary')
+                    ->tooltip(fn (FinExpensesValues $record) => $this->lockOf($record)->help() ?: null)
                     ->modalWidth('5xl')
                     ->mutateRecordDataUsing(fn (array $data) => [
                         ...$data,
@@ -480,13 +565,24 @@ class ExpensesRelationManager extends RelationManager
                     ->label('Vender custo')
                     ->icon('heroicon-o-arrows-right-left')
                     ->iconButton()
+                    ->disabled(fn (FinExpensesValues $record) => ! $this->lockOf($record)->canEditSale())
+                    ->tooltip(fn (FinExpensesValues $record) => $this->lockOf($record)->saleReason() ?: 'Vender custo')
                     ->requiresConfirmation()
                     ->modalHeading('Tem certeza de que deseja igualar o custo da venda com o da compra?')
-                    ->action(function (FinExpensesValues $record) {
-                        app(SellCost::class)($record);
+                    ->action(function (FinExpensesValues $record, Action $action) {
+                        try {
+                            app(SellCost::class)($record);
+                        } catch (DomainException $e) {
+                            Notification::make()->title($e->getMessage())->danger()->send();
+                            $action->halt();
+                        }
+
+                        $this->locks = null;
                         Notification::make()->title('Venda igualada ao custo.')->success()->send();
                     }),
                 DeleteAction::make()
+                    ->disabled(fn (FinExpensesValues $record) => ! $this->lockOf($record)->canDelete())
+                    ->tooltip(fn (FinExpensesValues $record) => $this->lockOf($record)->deleteReason() ?: null)
                     ->using(function (FinExpensesValues $record, DeleteAction $action) {
                         try {
                             app(DeleteExpense::class)($record, auth()->id());

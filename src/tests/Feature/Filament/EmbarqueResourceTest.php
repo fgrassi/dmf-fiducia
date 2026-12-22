@@ -391,18 +391,77 @@ class EmbarqueResourceTest extends TestCase
         $this->assertSame(0, FinExpensesValues::count());
     }
 
-    public function test_blocked_deletion_shows_the_message_and_keeps_the_expense(): void
+    public function test_an_expense_in_a_charge_cannot_be_deleted_or_have_its_sale_changed_from_the_tab(): void
     {
         $booking = $this->booking();
-        $expense = $this->expense($booking, ['ref_expense' => 500]);
+        $expense = $this->expense($booking, ['ref_expense' => 500, 'buying_rate' => 80, 'ref_currency_br' => 2]);
         DB::table('fin_charges_items')->insert(['ref_charge' => 1, 'ref_expense' => $expense->getKey(), 'ref_currency' => 1, 'created_at' => '2026-10-01']);
         $this->actingAs($this->user('booking'));
 
         Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->callAction(TestAction::make(DeleteAction::class)->table($expense))
-            ->assertNotified('Não foi possível excluir essa despesa. Existe uma Cobrança associada a ela.');
+            ->assertActionDisabled(TestAction::make(DeleteAction::class)->table($expense))
+            ->assertActionDisabled(TestAction::make('venderCusto')->table($expense))
+            ->assertActionEnabled(TestAction::make(EditAction::class)->table($expense));
 
         $this->assertModelExists($expense);
+    }
+
+    public function test_the_edit_form_disables_only_the_fields_the_financial_link_locks(): void
+    {
+        $booking = $this->booking();
+        $expense = $this->expense($booking, ['ref_expense' => 500]);
+        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => 1, 'ref_expense' => $expense->getKey(), 'ref_currency' => 1, 'created_at' => '2026-10-01']);
+        $this->actingAs($this->user('booking'));
+
+        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
+            ->mountAction(TestAction::make(EditAction::class)->table($expense))
+            ->assertFormFieldDisabled('buying_rate')
+            ->assertFormFieldDisabled('ref_expense')
+            ->assertFormFieldEnabled('selling_rate');
+    }
+
+    public function test_an_expense_in_a_payment_order_and_a_credit_note_has_nothing_to_edit(): void
+    {
+        $booking = $this->booking();
+        $expense = $this->expense($booking, ['ref_expense' => 500]);
+        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => 1, 'ref_expense' => $expense->getKey(), 'ref_currency' => 1, 'created_at' => '2026-10-01']);
+        DB::table('fin_credit_note_items')->insert(['ref_credit_note' => 1, 'ref_expense' => $expense->getKey()]);
+        $this->actingAs($this->user('booking'));
+
+        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
+            ->assertActionDisabled(TestAction::make(EditAction::class)->table($expense));
+    }
+
+    public function test_the_finance_releases_and_revokes_the_edit_of_the_marked_expenses_from_the_tab(): void
+    {
+        $booking = $this->booking();
+        $expense = $this->expense($booking, ['ref_expense' => 500]);
+        DB::table('fin_charges_items')->insert(['ref_charge' => 1, 'ref_expense' => $expense->getKey(), 'ref_currency' => 1, 'created_at' => '2026-10-01']);
+        DB::table('fin_charges')->insert(['id' => 1, 'ref_type' => 1, 'ref_booking' => $booking->getKey(), 'status' => 0, 'created_at' => '2026-10-01']);
+
+        $this->actingAs($this->user('booking'));
+        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
+            ->assertActionHidden(TestAction::make('liberarEdicao')->table()->bulk());
+
+        $this->actingAs($this->user('financial,booking'));
+        $component = Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
+            ->selectTableRecords([$expense->getKey()])
+            ->callAction(TestAction::make('liberarEdicao')->table()->bulk(), ['justificativa' => 'curta'])
+            ->assertHasActionErrors(['justificativa']);
+
+        $component = Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
+            ->selectTableRecords([$expense->getKey()])
+            ->callAction(TestAction::make('liberarEdicao')->table()->bulk(), ['justificativa' => 'Venda lançada errada pelo comercial'])
+            ->assertNotified('1 despesa(s) liberada(s) para edição. Após o ajuste, recalcule a Instrução de Cobrança.');
+
+        $this->assertSame(1, (int) $expense->fresh()->edicao_liberada);
+
+        $component
+            ->selectTableRecords([$expense->getKey()])
+            ->callAction(TestAction::make('revogarLiberacao')->table()->bulk())
+            ->assertNotified('1 liberação(ões) de edição revogada(s).');
+
+        $this->assertSame(0, (int) $expense->fresh()->edicao_liberada);
     }
 
     public function test_manual_charge_is_generated_for_the_marked_expenses_only(): void

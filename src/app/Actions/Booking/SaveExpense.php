@@ -6,12 +6,16 @@ use App\Enums\Alert;
 use App\Models\Embarque;
 use App\Models\FinExpensesValues;
 use DomainException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
  * updateEmbarqueExpenses act=2 (legado): cadastra ou altera uma despesa da reserva. As validações são as do navegador
  * (embarqueExpensesSuccess.php), que no legado eram a única barreira. Depois de salvar grava o histórico e devolve
  * a reserva à fila de cobrança e de pagamento (ctr_desp, ctr_pgto, ctr_pgto_outros = 1).
+ *
+ * Despesa com vínculo financeiro (ExpenseLock): o custo, a venda e os campos de identificação travados voltam ao valor
+ * anterior; sem nada editável a alteração é recusada. A edição liberada pelo Financeiro se encerra ao salvar.
  *
  * Não compara venda × compra em reais nem avisa quando falta cotação (decisão B1 pendente em despesas-embarque.md).
  */
@@ -43,7 +47,14 @@ class SaveExpense
 
     private const OPTIONAL_FLAGS = ['flag_exw', 'mostra_agente'];
 
-    public function __construct(private ExpenseTracking $tracking) {}
+    /** Campos que o vínculo financeiro trava (o legado lista os mesmos no salvar). */
+    private const LOCKED_IDENTIFICATION = ['ref_expense', 'ref_equipment', 'ref_bl', 'ref_container', 'ref_due_to', 'billing', 'ctrl', 'ctrl2', 'ctrl3', 'all_in', 'flag_exw', 'mostra_agente'];
+
+    private const LOCKED_COST = ['ref_currency_br', 'buying_rate', 'buying_rate_perc', 'br_min'];
+
+    private const LOCKED_SALE = ['ref_currency_sr', 'selling_rate', 'selling_rate_perc', 'sr_min', 'agreement'];
+
+    public function __construct(private ExpenseTracking $tracking, private ExpenseLocks $locks) {}
 
     /** verificaAFFrete: a Arbitrary Fee ligada a este frete, se houver. */
     public static function arbitraryFeeOf(int $freight): ?int
@@ -64,23 +75,34 @@ class SaveExpense
      */
     public function __invoke(Embarque $booking, array $data, ?FinExpensesValues $expense, int $userId): FinExpensesValues
     {
+        $lock = $expense?->exists ? $this->locks->of($expense) : null;
+
+        if ($lock && ! $lock->canEdit()) {
+            throw new DomainException($lock->editReason());
+        }
+
         $values = $this->normalize($data);
 
         if ($values['ref_expense'] === self::HIDDEN_FLAGS_EXPENSE) {
             $values = $this->withHiddenDocumentFlags($values);
         }
 
+        if ($lock) {
+            $values = $this->keepLocked($values, $expense, $lock);
+        }
+
         $this->validate($booking, $values);
         $values = $this->withProfit($booking, $values);
 
-        $expense = DB::transaction(function () use ($booking, $values, $expense, $userId) {
+        $expense = DB::transaction(function () use ($booking, $values, $expense, $userId, $lock) {
             $previous = $expense?->getAttributes();
             $expense ??= new FinExpensesValues;
 
             $expense->forceFill([
                 ...collect($values)->except('profit')->all(),
                 'ref_embarque' => $booking->getKey(),
-                'buying_rate_perc' => null,
+                'buying_rate_perc' => $values['buying_rate_perc'] ?? null,
+                ...($lock?->released ? ['edicao_liberada' => 0, 'edicao_liberada_justificativa' => null, 'edicao_liberada_por' => null, 'edicao_liberada_em' => null] : []),
                 ...($previous ? ['updated_by' => $userId, 'updated_at' => now()->toDateString()] : ['created_by' => $userId, 'created_at' => now()->toDateString()]),
             ])->save();
 
@@ -94,6 +116,21 @@ class SaveExpense
         $this->alertFinance($booking, $expense);
 
         return $expense;
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function keepLocked(array $values, FinExpensesValues $expense, ExpenseLock $lock): array
+    {
+        $locked = [
+            ...($lock->canEditIdentification() ? [] : self::LOCKED_IDENTIFICATION),
+            ...($lock->canEditCost() ? [] : self::LOCKED_COST),
+            ...($lock->canEditSale() ? [] : self::LOCKED_SALE),
+        ];
+
+        return [...$values, ...Arr::only($expense->getAttributes(), $locked), ...(! $lock->canEditSale() ? ['profit' => null] : [])];
     }
 
     /** @return array<string, mixed> */
