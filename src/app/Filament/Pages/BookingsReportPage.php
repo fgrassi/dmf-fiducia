@@ -3,11 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Actions\Reports\BookingsReport;
+use App\Actions\Reports\BookingsReportPdf;
 use App\Actions\Reports\ExportSpreadsheet;
 use App\Enums\OperationType;
 use App\Filament\Livewire\ReportSectionTable;
 use App\Filament\Resources\Embarques\EmbarqueResource;
 use App\Filament\Support\ReportFields;
+use App\Filament\Support\ReportRecords;
 use App\Models\Embarque;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -66,6 +68,12 @@ class BookingsReportPage extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('pdf')
+                ->label('Exportar PDF')
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->color('gray')
+                ->visible(fn () => $this->applied !== null)
+                ->action(fn () => response()->streamDownload(fn () => print (app(BookingsReportPdf::class)($this->applied)->Output('', 'S')), 'reservas.pdf', ['Content-Type' => 'application/pdf'])),
             Action::make('export')
                 ->label('Exportar XLS')
                 ->icon(Heroicon::OutlinedArrowDownTray)
@@ -221,7 +229,6 @@ class BookingsReportPage extends Page
     public static function sectionTable(Table $table, string $section, array $filters): Table
     {
         $report = fn () => self::$reports[md5(json_encode($filters))] ??= app(BookingsReport::class)($filters);
-        $rows = fn () => collect($report()[$section]['rows'])->keyBy('id')->all();
         $totals = fn () => $report()[$section]['totals'] ?? [];
         $date = fn (string $name, string $label) => TextColumn::make($name)->label($label)->date('d/m/y');
         $status = TextColumn::make('status')->label('Status')->formatStateUsing(fn (?string $state) => Embarque::STATUSES[$state] ?? $state);
@@ -231,27 +238,31 @@ class BookingsReportPage extends Page
         $number = fn (float $value) => number_format($value, 2, ',', '.');
         $containers = [$quantity('c20', "20'"), $quantity('c40', "40'"), $quantity('roro', 'Roro'), $quantity('tank', 'Tank'), $quantity('outro', 'Outro')];
 
-        $table = $table->records($rows)->emptyStateHeading('Não há registros.');
+        $table = $table
+            ->records(fn (int $page, int|string $recordsPerPage) => ReportRecords::paginate($report()[$section]['rows'], $page, $recordsPerPage))
+            ->paginated([25, 50, 100])
+            ->defaultPaginationPageOption(50)
+            ->emptyStateHeading('Não há registros.');
 
         return match ($section) {
             'maritime' => $table
                 ->heading('Reservas Marítimo')
                 ->description(fn () => "Bookings: {$totals()['bookings']} · Containers 20': {$totals()['20']} · 40': {$totals()['40']} · Tank: {$totals()['tank']} · Ro Ro: {$totals()['roro']} · Outros: {$totals()['outro']} · Total: {$totals()['containers']}")
-                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, $text('carrier', 'Armador'), TextColumn::make('invoice')->label('Fatura'), $text('destination', 'Destino'), ...$containers, $text('ship', 'Navio'), $text('origin', 'Origem'), $date('etd', 'ETD'), $date('exit', 'Saída'), $date('eta', 'ETA'), $date('arrival', 'Chegada'), $status]),
+                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, $text('carrier', 'Armador'), $text('invoice', 'Fatura'), $text('destination', 'Destino'), ...$containers, $text('ship', 'Navio'), $text('origin', 'Origem'), $date('etd', 'ETD'), $date('exit', 'Saída'), $date('eta', 'ETA'), $date('arrival', 'Chegada'), $status]),
             'lcl' => $table
                 ->heading('Reservas LCL')
                 ->description(fn () => "Bookings: {$totals()['bookings']} · Total KG: {$number($totals()['kg'])} · Total m³: {$number($totals()['m3'])}")
-                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, $text('carrier', 'Armador'), TextColumn::make('invoice')->label('Fatura'), $text('destination', 'Destino'), TextColumn::make('weight')->label('LCL')->formatStateUsing(fn ($state, array $record) => $number((float) $state).' /kg · '.$number((float) $record['volume']).' /m3'), $text('origin', 'Origem'), $date('etd', 'ETD'), $date('exit', 'Saída'), $date('eta', 'ETA'), $date('arrival', 'Chegada'), $status]),
+                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, $text('carrier', 'Armador'), $text('invoice', 'Fatura'), $text('destination', 'Destino'), TextColumn::make('weight')->label('LCL')->formatStateUsing(fn ($state, array $record) => $number((float) $state).' /kg · '.$number((float) $record['volume']).' /m3'), $text('origin', 'Origem'), $date('etd', 'ETD'), $date('exit', 'Saída'), $date('eta', 'ETA'), $date('arrival', 'Chegada'), $status]),
             'air' => $table
                 ->heading('Reservas Aéreo')
                 ->description(fn () => "Bookings: {$totals()['bookings']} · Total KG: {$number($totals()['kg'])} · Total m³: {$number($totals()['m3'])}")
-                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, TextColumn::make('invoice')->label('Fatura'), $text('destination', 'Destino'), TextColumn::make('weight')->label('Aéreo')->formatStateUsing(fn ($state, array $record) => $number((float) $state).' /kg · '.$number((float) $record['volume']).' /m3'), $text('origin', 'Origem'), $date('etd', 'ETD'), $date('exit', 'Saída'), $date('eta', 'ETA'), $date('arrival', 'Chegada'), $status]),
+                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, $text('invoice', 'Fatura'), $text('destination', 'Destino'), TextColumn::make('weight')->label('Aéreo')->formatStateUsing(fn ($state, array $record) => $number((float) $state).' /kg · '.$number((float) $record['volume']).' /m3'), $text('origin', 'Origem'), $date('etd', 'ETD'), $date('exit', 'Saída'), $date('eta', 'ETA'), $date('arrival', 'Chegada'), $status]),
             'insurance' => $table
                 ->heading('Reservas Seguro')
-                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, TextColumn::make('invoice')->label('Fatura'), $text('origin', 'Origem'), $text('destination', 'Destino'), ...$containers, $date('requested_at', 'Data Solicitação'), $text('broker', 'Despachante'), $text('insurer', 'Cia Seguro'), TextColumn::make('invoice_value')->label('Valor fatura')->alignEnd()->formatStateUsing(fn ($state) => $state === null ? '' : $number((float) $state)), TextColumn::make('freight_value')->label('Valor frete')->alignEnd()->formatStateUsing(fn ($state) => $state === null ? '' : $number((float) $state))]),
+                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, $text('invoice', 'Fatura'), $text('origin', 'Origem'), $text('destination', 'Destino'), ...$containers, $date('requested_at', 'Data Solicitação'), $text('broker', 'Despachante'), $text('insurer', 'Cia Seguro'), TextColumn::make('invoice_value')->label('Valor fatura')->alignEnd()->formatStateUsing(fn ($state) => $state === null ? '' : $number((float) $state)), TextColumn::make('freight_value')->label('Valor frete')->alignEnd()->formatStateUsing(fn ($state) => $state === null ? '' : $number((float) $state))]),
             default => $table
                 ->heading('Reservas Desembaraço')
-                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, TextColumn::make('invoice')->label('Fatura'), $date('etd', 'ETD'), $date('eta', 'ETA'), $text('origin', 'Origem'), $text('destination', 'Destino'), $date('requested_at', 'Data Solicitação'), $text('broker', 'Despachante')]),
+                ->columns([$text('exporter', 'Exportador'), $text('importer', 'Importador'), $booking, $text('invoice', 'Fatura'), $date('etd', 'ETD'), $date('eta', 'ETA'), $text('origin', 'Origem'), $text('destination', 'Destino'), $date('requested_at', 'Data Solicitação'), $text('broker', 'Despachante')]),
         };
     }
 

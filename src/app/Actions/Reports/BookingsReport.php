@@ -47,6 +47,7 @@ class BookingsReport
         $query = $this->base()
             ->leftJoin('navio as n', 'n.navio_id', '=', 'e.navio_id')
             ->leftJoin('armador as a', 'a.armador_id', '=', 'e.armador_id')
+            ->leftJoin('cia_aerea as ca', 'ca.id', '=', 'e.ref_cia_aerea')
             ->where('e.tipo_embarque', $kind === 'air' ? 'a' : 'm')
             ->when($kind === 'maritime', fn ($q) => $q->whereNotExists($hasType('lcl')))
             ->when($kind === 'lcl', fn ($q) => $q->whereExists($hasType('lcl')))
@@ -55,8 +56,8 @@ class BookingsReport
         $this->shipping($query, $filters);
 
         $bookings = $query->orderByDesc('e.saida_prevista')->orderByDesc('e.embarque_id')->get([
-            'e.embarque_id', 'e.booking', 'e.invoice', 'e.finalizado', 'e.saida_prevista', 'e.saida_efetiva', 'e.chegada_prevista', 'e.chegada_efetiva',
-            'pe.nome as exporter', 'pi.nome as importer', 'a.nome as carrier', 'po.nome as origin', 'pd.nome as destination', 'n.nome as ship',
+            'e.embarque_id', 'e.booking', 'e.invoice', 'e.finalizado', 'e.data_topo', 'e.saida_prevista', 'e.saida_efetiva', 'e.chegada_prevista', 'e.chegada_efetiva',
+            'pe.nome as exporter', 'pi.nome as importer', 'a.nome as carrier', 'ca.name as airline', 'po.nome as origin', 'pd.nome as destination', 'n.nome as ship',
         ]);
 
         $goods = DB::table('mercadoria as m')
@@ -238,6 +239,8 @@ class BookingsReport
             'importer' => $booking->importer,
             'booking' => $booking->booking,
             'carrier' => $booking->carrier,
+            'airline' => $booking->airline,
+            'registered' => $booking->data_topo,
             'invoice' => $booking->invoice,
             'destination' => $booking->destination,
             'origin' => $booking->origin,

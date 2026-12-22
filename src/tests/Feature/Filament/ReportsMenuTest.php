@@ -137,12 +137,28 @@ class ReportsMenuTest extends TestCase
 
         Livewire::test(BookingsReportPage::class)
             ->assertActionHidden('export')
+            ->assertActionHidden('pdf')
             ->fillForm(['from' => '2026-11-01', 'to' => '2026-11-30', 'sections' => ['maritime', 'clearance']])
             ->call('send')
             ->assertSee(['Reservas Marítimo', 'FCL1', 'Reservas Desembaraço', 'DES1'])
             ->assertDontSee('Reservas Aéreo')
             ->callAction('export')
-            ->assertFileDownloaded();
+            ->assertFileDownloaded()
+            ->callAction('pdf')
+            ->assertFileDownloaded('reservas.pdf');
+    }
+
+    public function test_bookings_report_shows_only_one_page_of_a_long_list(): void
+    {
+        $this->actingAs($this->user('relatorio'));
+        DB::table('embarque')->insert(array_map(fn (int $i) => ['booking' => sprintf('BK%03d', $i), 'tipo_embarque' => 'm', 'finalizado' => 'n', 'data_topo' => '2026-11-10', 'saida_prevista' => '2026-11-10'], range(1, 60)));
+
+        Livewire::test(BookingsReportPage::class)
+            ->fillForm(['sections' => ['maritime']])
+            ->call('send')
+            ->assertSee('Bookings: 60')
+            ->assertSee('BK060')
+            ->assertDontSee('BK001');
     }
 
     private function user(string $credentials): User
