@@ -48,11 +48,12 @@ class SicrediApi
             ->get(self::BOLETOS, ['codigoBeneficiario' => self::beneficiary(), 'nossoNumero' => $ourNumber]));
     }
 
-    /** Pedido de baixa (manual Sicredi 7.4). @return Result */
+    /** Pedido de baixa (manual Sicredi 7.4): o corpo tem que ser `{}`; `[]` volta HTTP 400 sem corpo. @return Result */
     public function cancel(string $ourNumber): array
     {
         return $this->authorized(fn (PendingRequest $http) => $http->withHeaders($this->office() + ['codigoBeneficiario' => self::beneficiary()])
-            ->patch(self::BOLETOS."/{$ourNumber}/baixa", []));
+            ->withBody('{}', 'application/json')
+            ->patch(self::BOLETOS."/{$ourNumber}/baixa"));
     }
 
     /**

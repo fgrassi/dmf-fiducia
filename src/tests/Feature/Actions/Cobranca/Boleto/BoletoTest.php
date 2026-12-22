@@ -183,6 +183,7 @@ class BoletoTest extends TestCase
 
         $this->assertSame('baixado', $boleto->status);
         $this->assertSame(0, $charge->fresh()->status->value);
-        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_ends_with($r->url(), '/211001234/baixa') && $r->hasHeader('codigoBeneficiario', '12345'));
+        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_ends_with($r->url(), '/211001234/baixa') && $r->hasHeader('codigoBeneficiario', '12345')
+            && $r->body() === '{}');
     }
 }
