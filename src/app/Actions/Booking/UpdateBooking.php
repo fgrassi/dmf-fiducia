@@ -43,9 +43,6 @@ class UpdateBooking
     /** Chaves do formulário só da edição, além das de CreateBooking::NOT_COLUMNS. */
     private const EDIT_ONLY = ['justificativa_validade', 'arquivo_validade'];
 
-    /** HistEmbarqueTable::camposRelevantes (legado): só a mudança destes gera foto no hist_embarque. */
-    private const HISTORY_COLUMNS = ['saida_prevista', 'chegada_prevista', 'saida_efetiva', 'chegada_efetiva', 'navio_id', 'vg'];
-
     /** Embarque::getFlagSeguro (legado). */
     private const INSURANCE_EXPENSES = [79, 202, 404, 595];
 
@@ -476,7 +473,7 @@ class UpdateBooking
     {
         $value = fn (mixed $v) => str_starts_with((string) $v, '0000-00-00') ? '' : (string) $v;
 
-        return collect(self::HISTORY_COLUMNS)->contains(fn (string $column) => $value($booking->{$column}) !== $value($before->{$column}));
+        return collect(HistorySnapshot::TRACKED)->contains(fn (string $column) => $value($booking->{$column}) !== $value($before->{$column}));
     }
 
     /** Só a data (Y-m-d); '' quando não há. */

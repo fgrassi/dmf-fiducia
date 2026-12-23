@@ -3,6 +3,7 @@
 namespace App\Actions\Booking;
 
 use App\Actions\Booking\Creation\CreateBooking;
+use App\Actions\Booking\Creation\HistorySnapshot;
 use App\Models\Embarque;
 use App\Models\User;
 use DomainException;
@@ -70,7 +71,7 @@ class QuickEditBooking
         'ctrl_autorizacao_impo' => self::AUTHORIZATION,
     ];
 
-    public function __construct(private BookingLog $log, private CreateBooking $creation) {}
+    public function __construct(private BookingLog $log, private CreateBooking $creation, private HistorySnapshot $history) {}
 
     /** @return array<string, string> campo => rótulo dos campos que a reserva deixa editar na linha */
     public static function fields(Embarque $booking): array
@@ -140,7 +141,7 @@ class QuickEditBooking
                 $field === 'ce_mercante' && $booking->data_ce_mercante = now()->toDateTimeString();
             }
 
-            $booking->save();
+            $this->history->whenChanged($booking->getKey(), $user->getKey(), fn () => $booking->save());
 
             foreach ($changes as $field => [$old, $new]) {
                 $this->track($booking, $field, $fields[$field], $old, $new, $user->getKey());

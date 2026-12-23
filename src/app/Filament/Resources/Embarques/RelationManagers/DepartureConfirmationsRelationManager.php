@@ -129,7 +129,7 @@ class DepartureConfirmationsRelationManager extends RelationManager
 
     protected function remove(Transborda $record): void
     {
-        app(RemoveDeparture::class)($this->booking(), $record);
+        app(RemoveDeparture::class)($this->booking(), $record, auth()->id());
     }
 
     protected function booking(): Embarque

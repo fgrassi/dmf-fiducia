@@ -24,6 +24,10 @@ class UpdateEtdTest extends TestCase
         $this->assertSame('2026-11-10', substr($booking->saida_prevista, 0, 10));
         $this->assertSame('2026-12-10', substr($booking->chegada_prevista, 0, 10));
         $this->assertSame(
+            [['U', '2026-11-10', '2026-12-10', 7]],
+            DB::table('hist_embarque')->get()->map(fn ($r) => [$r->noperacao, substr($r->saida_prevista, 0, 10), substr($r->chegada_prevista, 0, 10), (int) $r->nusuario_id])->all(),
+        );
+        $this->assertSame(
             ['Atualizado: Saída Prevista|O Campo Saída Prevista foi alterado de 01/11/2026 para 10/11/2026', 'Atualizado: Chegada Prevista|O Campo Chegada Prevista foi alterado de 01/12/2026 para 10/12/2026'],
             DB::table('rastreamento')->orderBy('id')->get()->map(fn ($r) => "{$r->assunto}|{$r->historico}")->all(),
         );

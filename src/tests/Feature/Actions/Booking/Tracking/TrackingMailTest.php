@@ -32,6 +32,20 @@ class TrackingMailTest extends TestCase
         DB::table('configuracoes')->insert(['identificacao' => 'rastreamento_impo', 'valor' => 'impo@dmflog.com.br']);
     }
 
+    public function test_a_new_eta_records_the_history_snapshot_and_the_same_eta_does_not(): void
+    {
+        $booking = $this->booking();
+
+        app(SaveTracking::class)($booking, self::DATA, 7);
+        $this->assertSame(0, DB::table('hist_embarque')->count());
+
+        app(SaveTracking::class)($booking->fresh(), ['eta' => '2026-12-20'] + self::DATA, 7);
+        app(SaveTracking::class)($booking->fresh(), ['eta' => '2026-12-20'] + self::DATA, 7);
+
+        $this->assertSame(1, DB::table('hist_embarque')->count());
+        $this->assertSame('2026-12-20', substr(DB::table('hist_embarque')->value('chegada_prevista'), 0, 10));
+    }
+
     public function test_import_goes_in_one_message_to_every_contact_with_the_greeting_and_the_import_copies(): void
     {
         $booking = $this->booking(['impor_expor' => 'i', 'free_time' => 14]);

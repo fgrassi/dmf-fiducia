@@ -136,13 +136,15 @@ class ConfirmationTest extends TestCase
         $first = app(ConfirmDeparture::class)($booking, ['data_reg' => '2026-11-10', 'saida_efetiva' => '2026-11-10'], 7);
         $second = app(ConfirmDeparture::class)($booking->fresh(), ['data_reg' => '2026-11-12', 'saida_efetiva' => '2026-11-10'], 7);
 
-        app(RemoveDeparture::class)($booking->fresh(), $second);
+        app(RemoveDeparture::class)($booking->fresh(), $second, 7);
         $this->assertSame(1, DB::table('departure_confirmation')->count());
 
-        app(RemoveDeparture::class)($booking->fresh(), $first);
+        app(RemoveDeparture::class)($booking->fresh(), $first, 7);
         $this->assertSame(0, DB::table('departure_confirmation')->count());
         $this->assertSame(0, DB::table('controle_free_hand')->count());
         $this->assertNull(DB::table('embarque')->value('saida_efetiva'));
+        // Uma foto ao confirmar e outra ao desfazer; a segunda confirmação, com a mesma data, não muda nada.
+        $this->assertSame(['2026-11-10', null], DB::table('hist_embarque')->orderBy('nsequencia')->pluck('saida_efetiva')->all());
     }
 
     public function test_import_arrival_finalizes_the_booking_and_updates_the_demurrage_and_warns_the_documentation(): void
@@ -192,6 +194,7 @@ class ConfirmationTest extends TestCase
         $this->assertSame('n', DB::table('embarque')->value('finalizado'));
         $this->assertNull(DB::table('embarque')->value('chegada_efetiva'));
         $this->assertSame(0, DB::table('arrival_confirmation')->count());
+        $this->assertSame(['2026-11-10 10:00:00', null], DB::table('hist_embarque')->orderBy('nsequencia')->pluck('chegada_efetiva')->all());
         $this->assertStringContainsString("o status foi definido como 'Open'", DB::table('rastreamento')->value('historico'));
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Booking\Tracking;
 
+use App\Actions\Booking\Creation\HistorySnapshot;
 use App\Models\Embarque;
 use App\Models\Transborda;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ class SaveTracking
     /** @var list<int> reservas da última chamada sem contato ou com falha no envio */
     public array $unsent = [];
 
-    public function __construct(private SendTracking $send) {}
+    public function __construct(private SendTracking $send, private HistorySnapshot $history) {}
 
     /** @param array{ref_frase_transborda: int|string, descr: string, data_reg: string, eta?: ?string, navio_id_destino?: int|string|null, other_bookings?: list<int|string>} $data */
     public function __invoke(Embarque $booking, array $data, int $userId, ?Transborda $record = null): Transborda
@@ -35,7 +36,7 @@ class SaveTracking
         $current = DB::transaction(function () use ($data, $userId, $record, $ids, $changes, &$saved) {
             foreach ($ids as $id) {
                 if ($changes) {
-                    DB::table('embarque')->where('embarque_id', $id)->update($changes);
+                    $this->history->whenChanged((int) $id, $userId, fn () => DB::table('embarque')->where('embarque_id', $id)->update($changes));
                 }
 
                 $attributes = [

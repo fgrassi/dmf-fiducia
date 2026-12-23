@@ -66,6 +66,17 @@ class QuickEditBookingTest extends TestCase
     }
 
     /** @param  array<string, mixed>  $attributes */
+    public function test_only_the_voyage_records_the_history_snapshot(): void
+    {
+        $booking = $this->booking(['vg' => 'V1']);
+
+        $this->edit($booking, ['invoice' => 'INV2']);
+        $this->assertSame(0, DB::table('hist_embarque')->count());
+
+        $this->edit($booking->fresh(), ['vg' => 'V2']);
+        $this->assertSame(['V2'], DB::table('hist_embarque')->pluck('vg')->all());
+    }
+
     private function booking(array $attributes = []): Embarque
     {
         return Embarque::find(DB::table('embarque')->insertGetId($attributes + ['booking' => 'BKG1', 'impor_expor' => 'i', 'tipo_embarque' => 'm']));

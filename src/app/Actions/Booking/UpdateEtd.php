@@ -2,6 +2,7 @@
 
 namespace App\Actions\Booking;
 
+use App\Actions\Booking\Creation\HistorySnapshot;
 use App\Models\Embarque;
 use Carbon\Carbon;
 use DomainException;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateEtd
 {
-    public function __construct(private BookingLog $log) {}
+    public function __construct(private BookingLog $log, private HistorySnapshot $history) {}
 
     /** @throws DomainException */
     public function __invoke(Embarque $booking, Carbon $etd, int $userId): void
@@ -26,7 +27,7 @@ class UpdateEtd
         $newEta = $etd->copy()->startOfDay()->addDays($transit);
 
         DB::transaction(function () use ($booking, $etd, $newEta, $oldEtd, $oldEta, $userId) {
-            $booking->forceFill(['saida_prevista' => $etd->toDateString(), 'chegada_prevista' => $newEta->toDateString()])->save();
+            $this->history->whenChanged($booking->getKey(), $userId, fn () => $booking->forceFill(['saida_prevista' => $etd->toDateString(), 'chegada_prevista' => $newEta->toDateString()])->save());
 
             if (! $oldEtd) {
                 return;

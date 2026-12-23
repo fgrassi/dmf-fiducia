@@ -3,6 +3,7 @@
 namespace App\Actions\Booking\Confirmation;
 
 use App\Actions\Booking\BookingLog;
+use App\Actions\Booking\Creation\HistorySnapshot;
 use App\Models\Embarque;
 use App\Models\Transborda;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class RemoveArrival
 {
     private const SUBJECT = 'Exclusão: Rastreamento';
 
-    public function __construct(private BookingLog $log) {}
+    public function __construct(private BookingLog $log, private HistorySnapshot $history) {}
 
     public function __invoke(Embarque $booking, Transborda $tracking, int $userId): void
     {
@@ -26,7 +27,7 @@ class RemoveArrival
             if ($only) {
                 $import = $booking->impor_expor === 'i';
                 DB::table('arrival_confirmation')->where('ref_embarque', $booking->getKey())->delete();
-                DB::table('embarque')->where('embarque_id', $booking->getKey())->update(['chegada_efetiva' => null] + ($import ? ['finalizado' => 'n'] : []));
+                $this->history->whenChanged($booking->getKey(), $userId, fn () => DB::table('embarque')->where('embarque_id', $booking->getKey())->update(['chegada_efetiva' => null] + ($import ? ['finalizado' => 'n'] : [])));
                 $history .= $import ? ", o status foi definido como 'Open' e data de chegada efetiva foi zerada" : ' e data de chegada efetiva foi zerada';
             }
 

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Booking\Confirmation;
 
+use App\Actions\Booking\Creation\HistorySnapshot;
 use App\Actions\Booking\Tracking\SendTracking;
 use App\Enums\Alert;
 use App\Models\Embarque;
@@ -34,6 +35,7 @@ class ConfirmArrival
         private ArrivalMessage $message,
         private ExpenseMatrixCheck $matrix,
         private CreateInvoiceControls $invoices,
+        private HistorySnapshot $history,
         private NotifyFavorites $favorites,
     ) {}
 
@@ -83,7 +85,7 @@ class ConfirmArrival
             $tracking = $record ? tap($record)->update($attributes) : Transborda::create($attributes);
 
             $update = ['chegada_efetiva' => $arrival->toDateTimeString()] + ($booking->impor_expor === 'i' ? ['finalizado' => 's'] : []);
-            DB::table('embarque')->where('embarque_id', $booking->getKey())->update($update);
+            $this->history->whenChanged($booking->getKey(), $userId, fn () => DB::table('embarque')->where('embarque_id', $booking->getKey())->update($update));
 
             if ($booking->impor_expor === 'i') {
                 DB::table('fin_demurrage')->where('ref_embarque', $booking->getKey())->update(['free_time' => $booking->free_time, 'data_retirada' => $arrival->toDateTimeString()]);

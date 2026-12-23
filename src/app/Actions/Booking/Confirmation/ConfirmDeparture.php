@@ -3,6 +3,7 @@
 namespace App\Actions\Booking\Confirmation;
 
 use App\Actions\Booking\Bls\FinalizeBl;
+use App\Actions\Booking\Creation\HistorySnapshot;
 use App\Actions\Booking\GenerateValueDispatchPendency;
 use App\Actions\Booking\Tracking\SendTracking;
 use App\Enums\Alert;
@@ -47,6 +48,7 @@ class ConfirmDeparture
         private GenerateValueDispatchPendency $valueDispatch,
         private FinalizeBl $finalizeBl,
         private SendNra $nra,
+        private HistorySnapshot $history,
     ) {}
 
     /**
@@ -75,7 +77,7 @@ class ConfirmDeparture
             ];
             $tracking = $record ? tap($record)->update($attributes) : Transborda::create($attributes);
 
-            DB::table('embarque')->where('embarque_id', $booking->getKey())->update(['saida_efetiva' => $data['saida_efetiva']]);
+            $this->history->whenChanged($booking->getKey(), $userId, fn () => DB::table('embarque')->where('embarque_id', $booking->getKey())->update(['saida_efetiva' => $data['saida_efetiva']]));
             DB::table('controle_pa')->where('embarque_id', $booking->getKey())->update(['flag_fi_dmf' => 2]);
 
             if ($first) {
