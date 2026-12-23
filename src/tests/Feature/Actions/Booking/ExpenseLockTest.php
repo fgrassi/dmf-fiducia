@@ -110,6 +110,23 @@ class ExpenseLockTest extends TestCase
         $this->assertSame([175.0, 0, null, null, null], [$saved->selling_rate, $saved->edicao_liberada, $saved->edicao_liberada_justificativa, $saved->edicao_liberada_por, $saved->edicao_liberada_em]);
     }
 
+    public function test_the_release_stops_working_once_the_charge_is_no_longer_open(): void
+    {
+        $expense = $this->expense();
+        $chargeId = $this->inCharge($expense);
+        app(ReleaseExpenseEdit::class)->release([$expense->id], 'Venda lançada errada pelo comercial', $this->user('financial'));
+        $this->assertTrue(app(ExpenseLocks::class)->of($expense->fresh())->canEditSale());
+
+        DB::table('fin_charges')->where('id', $chargeId)->update(['status' => 1]);
+
+        $lock = app(ExpenseLocks::class)->of($expense->fresh());
+        $this->assertFalse($lock->canEditSale());
+        $this->assertSame('A venda não pode ser alterada porque a despesa está vinculada a Instrução de Cobrança. A liberação do Financeiro não vale mais porque a Instrução de Cobrança deixou de estar em aberto.', $lock->saleReason());
+
+        $saved = $this->save($expense, ['selling_rate' => 999]);
+        $this->assertSame(150.0, $saved->selling_rate);
+    }
+
     public function test_an_expense_with_nothing_editable_is_refused(): void
     {
         $expense = $this->expense();

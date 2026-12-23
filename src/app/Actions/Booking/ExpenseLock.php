@@ -46,9 +46,10 @@ final class ExpenseLock
         return $this->cost === [];
     }
 
+    /** A liberação só vale enquanto as ICs seguem em aberto: IC baixada ou com NFS-e em processamento no meio do caminho a derruba. */
     public function canEditSale(): bool
     {
-        return ($this->released && $this->releasable()) || $this->sale === [];
+        return ($this->released && $this->releasable() && $this->chargesOpen) || $this->sale === [];
     }
 
     public function canEdit(): bool
@@ -95,7 +96,8 @@ final class ExpenseLock
         }
 
         return 'A venda não pode ser alterada porque a despesa está vinculada a '.self::list($this->sale).'.'
-            .($this->releasable() ? ' O Financeiro pode liberar a edição.' : '');
+            .($this->releasable() && ! $this->released ? ' O Financeiro pode liberar a edição.' : '')
+            .($this->released ? ' A liberação do Financeiro não vale mais porque a Instrução de Cobrança deixou de estar em aberto.' : '');
     }
 
     public function deleteReason(): string
@@ -113,7 +115,7 @@ final class ExpenseLock
     public function help(): string
     {
         return match (true) {
-            $this->released => 'Edição da venda liberada pelo Financeiro.'.($this->releaseReason ? " Justificativa: {$this->releaseReason}" : '').' Ao salvar, a liberação será encerrada.',
+            $this->released && $this->canEditSale() => 'Edição da venda liberada pelo Financeiro.'.($this->releaseReason ? " Justificativa: {$this->releaseReason}" : '').' Ao salvar, a liberação será encerrada.',
             ! $this->canEdit() => $this->editReason(),
             ! $this->canEditCost() || ! $this->canEditSale() => trim($this->costReason().' '.$this->saleReason()),
             default => '',

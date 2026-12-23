@@ -59,4 +59,13 @@ class RecalculateChargeTest extends TestCase
         DB::table('fin_charges')->update(['status' => 1]);
         $this->call_()->assertStatus(422)->assertJson(['message' => 'Erro while updating the Invoice', 'error' => 'Payd invoices cannot be update']);
     }
+
+    public function test_waits_while_an_expense_of_the_invoice_has_its_edit_released(): void
+    {
+        DB::table('fin_expenses_values')->update(['edicao_liberada' => 1]);
+
+        $this->call_()->assertStatus(422)->assertJson(['error' => 'Invoices with an expense released for editing cannot be recalculated yet']);
+
+        $this->assertSame(50.0, (float) DB::table('fin_charges_items')->value('item_value'));
+    }
 }

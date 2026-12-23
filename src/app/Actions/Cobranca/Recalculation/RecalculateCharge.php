@@ -74,6 +74,13 @@ class RecalculateCharge
         return $this->boletoMessages === [] ? null : ['failed' => $this->boletoFailed, 'message' => implode(' ', $this->boletoMessages)];
     }
 
+    /** recalculoBloqueadoPorEdicaoLiberada: o Financeiro liberou a venda de uma despesa da IC e o Comercial ainda não salvou o ajuste. @param list<int> $chargeIds */
+    public static function hasReleasedExpenses(array $chargeIds): bool
+    {
+        return DB::table('fin_charges_items as i')->join('fin_expenses_values as e', 'e.id', '=', 'i.ref_expense')
+            ->whereIn('i.ref_charge', $chargeIds)->where('e.edicao_liberada', 1)->exists();
+    }
+
     /** Botão "Todas" só aparece com mais de uma IC na reserva. */
     public static function bookingHasOtherCharges(FinCharges $charge): bool
     {
@@ -105,8 +112,7 @@ class RecalculateCharge
             throw new DomainException('Não é possível recalcular enquanto houver NFS-e em processamento. Aguarde a finalização e tente novamente.');
         }
 
-        if (DB::table('fin_charges_items as i')->join('fin_expenses_values as e', 'e.id', '=', 'i.ref_expense')
-            ->whereIn('i.ref_charge', $charges->modelKeys())->where('e.edicao_liberada', 1)->exists()) {
+        if (self::hasReleasedExpenses($charges->modelKeys())) {
             throw new DomainException('Não é possível recalcular enquanto houver despesa com edição liberada. Aguarde o Comercial salvar o ajuste.');
         }
 

@@ -34,6 +34,10 @@ class RecalculateChargeByService
             throw new DomainException('Invoices with NFSe still processing cannot be recalculated');
         }
 
+        if (RecalculateCharge::hasReleasedExpenses([$charge->id])) {
+            throw new DomainException('Invoices with an expense released for editing cannot be recalculated yet');
+        }
+
         if (! $this->rates->upToDate($charge)) {
             throw new DomainException('One or more currency are outdated. Please, try again later');
         }
