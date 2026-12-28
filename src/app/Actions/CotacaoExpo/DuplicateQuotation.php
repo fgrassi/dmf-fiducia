@@ -32,6 +32,11 @@ class DuplicateQuotation
                 $copy->vendedor_id = null;
             }
 
+            // O banco antigo tem datas zeradas, que o MySQL estrito não aceita de volta.
+            if (($copy->getAttributes()['effective_date'] ?? null) === '0000-00-00') {
+                $copy->effective_date = null;
+            }
+
             $copy->save();
 
             $quotation->items()->orderBy('cotacao_expo_item_id')->get()

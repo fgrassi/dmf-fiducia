@@ -50,4 +50,25 @@ class QuotationPdfTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf->Output('proposta.pdf', 'S'));
         $this->assertStringStartsWith('%PDF', $mirror->Output('espelho.pdf', 'S'));
     }
+
+    public function test_the_included_fees_are_not_cut_at_the_first_line(): void
+    {
+        $this->seedQuotationRegisters();
+        $quotation = DB::table('cotacao_expo')->insertGetId([
+            'pessoa_id' => $this->client, 'porto_origem_id' => $this->origin, 'porto_destino_id' => $this->destination, 'created_at' => '2026-11-01 10:00:00',
+            'transit_time' => 30, 'validade' => '2026-12-31', 'armador_id' => QuotationPdf::MSC,
+        ]);
+        DB::table('cotacao_expo_container')->insert(['cotacao_expo_id' => $quotation, 'tipo_container_id' => $this->equipment, 'quantidade' => 1]);
+
+        foreach (range(1, 40) as $position) {
+            DB::table('cotacao_expo_item')->insert([
+                'cotacao_expo_id' => $quotation, 'despesa_id' => $this->expense('Inclusa'.$position), 'moeda_compra_id' => self::USD, 'tipo_container_id' => $this->equipment, 'all_in' => '1',
+            ]);
+        }
+
+        $pdf = app(QuotationPdf::class)->render(CotacaoExpo::find($quotation));
+        $pdf->setCompression(false);
+
+        $this->assertStringContainsString('Inclusa40', $pdf->Output('proposta.pdf', 'S'));
+    }
 }

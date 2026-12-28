@@ -30,13 +30,13 @@ class DuplicateQuotationTest extends TestCase
 
     public function test_copies_the_header_with_a_new_reference_date_and_author(): void
     {
-        $original = $this->original(['referencia' => 'XX1-25', 'created_by' => 999, 'created_at' => '2025-01-01 10:00:00', 'observacao' => 'Prazo', 'validade' => '0000-00-00']);
+        $original = $this->original(['referencia' => 'XX1-25', 'created_by' => 999, 'created_at' => '2025-01-01 10:00:00', 'observacao' => 'Prazo', 'validade' => '0000-00-00', 'validade_max' => '0000-00-00']);
 
         $copy = app(DuplicateQuotation::class)($original, $this->user);
 
         $this->assertDatabaseHas('cotacao_impo', [
             'cotacao_impo_id' => $copy->getKey(), 'referencia' => 'AS101-26', 'created_by' => $this->user->getKey(),
-            'created_at' => '2026-11-18 12:00:00', 'observacao' => 'Prazo', 'validade' => '0000-00-00', 'pessoa_id' => $this->client,
+            'created_at' => '2026-11-18 12:00:00', 'observacao' => 'Prazo', 'validade' => null, 'validade_max' => '2026-11-18', 'pessoa_id' => $this->client,
         ]);
         $this->assertDatabaseHas('cotacao_impo', ['cotacao_impo_id' => $original->getKey(), 'referencia' => 'XX1-25', 'created_by' => 999]);
     }

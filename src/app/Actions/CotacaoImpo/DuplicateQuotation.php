@@ -33,6 +33,15 @@ class DuplicateQuotation
                 $copy->vendedor_id = null;
             }
 
+            // O banco antigo tem datas zeradas, que o MySQL estrito não aceita de volta. A validade máxima é obrigatória.
+            if (($copy->getAttributes()['validade'] ?? null) === '0000-00-00') {
+                $copy->validade = null;
+            }
+
+            if (($copy->getAttributes()['validade_max'] ?? null) === '0000-00-00') {
+                $copy->validade_max = today()->toDateString();
+            }
+
             $copy->save();
 
             $quotation->items()->orderBy('cotacao_impo_item_id')->get()

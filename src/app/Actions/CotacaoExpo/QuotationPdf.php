@@ -338,8 +338,7 @@ class QuotationPdf
             $pdf->Ln(2);
             $this->section($pdf, 'Inclusos no Frete / Fees Included in the Freight', 'TB');
             $this->color($pdf, self::BLACK);
-            $pdf->MultiCell(190, self::LINE, $data['all_in'], 'B', 'L', false, 0, '', '', true, 0, false, true, self::LINE, 'M');
-            $pdf->Ln();
+            $this->included($pdf, $data['all_in']);
             $pdf->MultiCell(190, self::LINE, '', 'T', 'C', false, 0, 10, '', true);
         }
 
@@ -405,8 +404,7 @@ class QuotationPdf
             $this->color($pdf, self::BLACK);
 
             foreach ($data['all_in_by_container'] as $text) {
-                $pdf->MultiCell(190, self::LINE, $text, 'B', 'L', false, 0, '', '', true, 0, false, true, self::LINE, 'M');
-                $pdf->Ln();
+                $this->included($pdf, $text);
             }
 
             $pdf->MultiCell(190, self::LINE, '', 'T', 'C', false, 0, 10, '', true);
@@ -438,6 +436,13 @@ class QuotationPdf
         }
 
         $pdf->Ln();
+    }
+
+    /** A lista das despesas inclusas cresce com o texto: o legado a cortava na primeira linha, escondendo parte delas. */
+    private function included(TCPDF $pdf, string $text): void
+    {
+        $this->makeRoom($pdf, max(self::LINE, $pdf->getStringHeight(190, $text)));
+        $pdf->MultiCell(190, self::LINE, $text, 'B', 'L', false, 1, 10, '', true);
     }
 
     /** O quadro das observações, com a altura das linhas do texto. */
