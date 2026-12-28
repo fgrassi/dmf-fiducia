@@ -22,12 +22,21 @@ class AgentPdf
 
     public function render(Pessoa $agent): TCPDF
     {
-        $pdf = new TCPDF('P', 'mm', 'A4', true);
+        $pdf = new class('P', 'mm', 'A4', true) extends TCPDF
+        {
+            public function Footer(): void
+            {
+                $this->SetFont('helvetica', 'B', 8);
+                $this->Cell(70, 10, '', 0, false, 'L', false, '', 0, false, 'T', 'M');
+                $this->Cell(50, 10, '© '.date('Y').' DMF Logistics do Brasil LTDA (www.dmflog.com.br)', 0, false, 'C');
+                $this->Cell(0, 10, 'Página '.$this->getAliasNumPage().'/'.$this->getAliasNbPages(), 0, false, 'R', false, '', 0, false, 'T', 'M');
+            }
+        };
         $pdf->SetCreator('DMF Logistics');
         $pdf->SetAuthor('DMF Logistics');
         $pdf->SetTitle('DMF Logistics');
         $pdf->setPrintHeader(false);
-        $pdf->setPrintFooter(false);
+        $pdf->SetFooterMargin(10);
         $pdf->AddPage();
         $pdf->SetMargins(10, 10, 10);
 
