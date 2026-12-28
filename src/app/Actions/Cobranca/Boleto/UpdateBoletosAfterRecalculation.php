@@ -134,7 +134,7 @@ class UpdateBoletosAfterRecalculation
                     'value' => $value,
                     'our_number' => BoletoPayload::replacementReference($charge, $index),
                 ], fn ($option) => $option !== null))['boleto'];
-                $messages[] = "{$label} reemitido com o valor recalculado (nosso número {$new->nosso_numero}), vencimento ".ChangeBoleto::brazilian($due).'.';
+                $messages[] = "{$label} ".($index ? 'reemitida' : 'reemitido')." com o valor recalculado (nosso número {$new->nosso_numero}), vencimento ".ChangeBoleto::brazilian($due).'.';
                 IssueBoleto::log($charge, "Boleto Sicredi liquidado reemitido após recálculo (nosso número {$new->nosso_numero}), vencimento ".ChangeBoleto::brazilian($due).'.', $userId);
             } catch (DomainException $e) {
                 $failed++;

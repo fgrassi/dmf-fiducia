@@ -156,6 +156,16 @@ class BoletoChangeTest extends TestCase
         $this->assertSame(['failed' => false, 'message' => 'Boleto liquidado reemitido com o valor recalculado (nosso número 211001235), vencimento '.today()->addDays(6)->format('d/m/Y').'.'], $recalculate->boletoNotice());
     }
 
+    public function test_reissued_installments_are_reported_in_the_feminine(): void
+    {
+        DB::table('fin_clients_boleto')->update(['boletos_parcelas' => json_encode(['i' => [['prazo' => 30, 'percentual' => 50], ['prazo' => 60, 'percentual' => 50]], 'e' => []])]);
+        $this->boleto->update(['status' => 'liquidado', 'parcela_indice' => 1]);
+
+        $result = app(UpdateBoletosAfterRecalculation::class)($this->charge, 1, today()->addDays(6)->toDateString());
+
+        $this->assertStringContainsString('Parcela 1 reemitida com o valor recalculado', $result['message']);
+    }
+
     public function test_recalculating_a_settled_charge_with_a_sicredi_boleto_needs_a_future_due_date(): void
     {
         $this->boleto->update(['status' => 'liquidado']);
