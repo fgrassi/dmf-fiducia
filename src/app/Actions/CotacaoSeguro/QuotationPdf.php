@@ -46,18 +46,18 @@ class QuotationPdf
 
         $pdf->SetFont('Helvetica', '', 9);
         $pdf->SetTextColor(0);
-        $pdf->MultiCell(135, 5, (string) $quotation->cliente?->nome, 0, 'L', false, 0, 15, 38);
-        $pdf->MultiCell(47.5, 5, (string) $quotation->referencia, 0, 'L', false, 0, 157.5, 38);
-        $pdf->MultiCell(63, 5, CotacaoSeguro::GUARANTEES[$quotation->garantia] ?? '', 0, 'L', false, 0, 20, 62);
-        $pdf->MultiCell(126, 5, (string) $quotation->mercadoria, 0, 'L', false, 0, 83, 62);
-        $pdf->MultiCell(95, 5, 'Adequada', 0, 'L', false, 0, 20, 70);
-        $pdf->MultiCell(95, 5, $quotation->tipo_transporte === 'm' ? 'Marítimo' : 'Aéreo', 0, 'L', false, 0, 115, 70);
-        $pdf->MultiCell(95, 5, (string) $quotation->portoOrigem?->nome, 0, 'L', false, 0, 20, 78);
-        $pdf->MultiCell(126, 5, (string) $quotation->portoDestino?->nome, 0, 'L', false, 0, 115, 78);
-        $pdf->MultiCell(47.5, 5, $money($quotation->valor_fob), 0, 'L', false, 0, 20, 86);
-        $pdf->MultiCell(47.5, 5, $money($quotation->valor_frete), 0, 'L', false, 0, 65, 86);
-        $pdf->MultiCell(47.5, 5, $money($quotation->despesas), 0, 'L', false, 0, 112, 86);
-        $pdf->MultiCell(47.5, 5, number_format((float) $quotation->franquia, 2, ',', '.').' %', 0, 'L', false, 0, 160, 86);
+        $pdf->MultiCell(135, 5, (string) $quotation->cliente?->nome, 0, 'L', false, 0, 15, 38, false);
+        $pdf->MultiCell(47.5, 5, (string) $quotation->referencia, 0, 'L', false, 0, 157.5, 38, false);
+        $pdf->MultiCell(63, 5, CotacaoSeguro::GUARANTEES[$quotation->garantia] ?? '', 0, 'L', false, 0, 20, 62, false);
+        $pdf->MultiCell(126, 5, (string) $quotation->mercadoria, 0, 'L', false, 0, 83, 62, false);
+        $pdf->MultiCell(95, 5, 'Adequada', 0, 'L', false, 0, 20, 70, false);
+        $pdf->MultiCell(95, 5, $quotation->tipo_transporte === 'm' ? 'Marítimo' : 'Aéreo', 0, 'L', false, 0, 115, 70, false);
+        $pdf->MultiCell(95, 5, (string) $quotation->portoOrigem?->nome, 0, 'L', false, 0, 20, 78, false);
+        $pdf->MultiCell(126, 5, (string) $quotation->portoDestino?->nome, 0, 'L', false, 0, 115, 78, false);
+        $pdf->MultiCell(47.5, 5, $money($quotation->valor_fob), 0, 'L', false, 0, 20, 86, false);
+        $pdf->MultiCell(47.5, 5, $money($quotation->valor_frete), 0, 'L', false, 0, 65, 86, false);
+        $pdf->MultiCell(47.5, 5, $money($quotation->despesas), 0, 'L', false, 0, 112, 86, false);
+        $pdf->MultiCell(47.5, 5, number_format((float) $quotation->franquia, 2, ',', '.').' %', 0, 'L', false, 0, 160, 86, false);
 
         $coverages = array_filter([
             'Com Cobertura de Guerra e Greve' => $quotation->cobertura,
@@ -153,6 +153,7 @@ class QuotationPdf
         $pdf->SetTextColor(0);
         $pdf->MultiCell(190, 5, 'O SEGURO DEVERÁ SER CONTRATADO ANTES DO INÍCIO DO RISCO.', 0, 'L', false, 1, 10, '', true);
         $this->text($pdf, QuotationPdfClauses::GENERAL);
+        $pdf->Ln(3.3);
 
         $this->makeRoom($pdf, 70);
         $pdf->SetTextColor(252, 3, 3);

@@ -84,7 +84,8 @@ imediatamente ao remetente, respondendo o e-mail e em seguida apague-a. Agradece
         $sums = [];
         $iof = [];
 
-        foreach ($items as $item) {
+        // As moedas entram no somatório na ordem das seções do PDF, como no legado.
+        foreach ($items->sortBy(fn (CotacaoImpoAereoItem $item) => array_search($item->tipo_despesa, ['o', 'f', 'd'], true)) as $item) {
             $symbol = (string) $item->saleCurrency?->symbol;
             $sums[$symbol] = ($sums[$symbol] ?? 0) + max($this->sale($item, $factor, $freight), (float) $item->venda_minimo);
 
@@ -182,6 +183,7 @@ imediatamente ao remetente, respondendo o e-mail e em seguida apague-a. Agradece
         $pdf->SetFont('Helvetica', '', 7);
         $this->color($pdf, self::BLACK);
 
+        // Os valores não refazem a altura da célula (reseth), como no legado: é o que os desce para baixo do rótulo.
         foreach ([
             [95, $quotation->cliente?->nome, 15, 37],
             [47.5, $quotation->fatura, 110, 37],
@@ -194,7 +196,7 @@ imediatamente ao remetente, respondendo o e-mail e em seguida apague-a. Agradece
             [47.5, $quotation->transit_time, 62.5, 67],
             [95, $quotation->validade?->format('d/m/Y'), 110, 67],
         ] as [$width, $text, $x, $y]) {
-            $pdf->MultiCell($width, 5, (string) $text, 0, 'L', false, 0, $x, $y);
+            $pdf->MultiCell($width, 5, (string) $text, 0, 'L', false, 0, $x, $y, false);
         }
 
         $pdf->SetDrawColor(...self::RED);
@@ -212,9 +214,9 @@ imediatamente ao remetente, respondendo o e-mail e em seguida apague-a. Agradece
         }
 
         $this->color($pdf, self::BLACK);
-        $pdf->MultiCell(47.5, 5, $number($quotation->peso), 0, 'L', false, 0, 15, 75);
-        $pdf->MultiCell(47.5, 5, $number($quotation->fatorPeso()), 0, 'L', false, 0, 62.5, 75);
-        $pdf->MultiCell(95, 5, $number($quotation->volume), 0, 'L', false, 0, 110, 75);
+        $pdf->MultiCell(47.5, 5, $number($quotation->peso), 0, 'L', false, 0, 15, 75, false);
+        $pdf->MultiCell(47.5, 5, $number($quotation->fatorPeso()), 0, 'L', false, 0, 62.5, 75, false);
+        $pdf->MultiCell(95, 5, $number($quotation->volume), 0, 'L', false, 0, 110, 75, false);
         $pdf->Ln();
     }
 
@@ -252,7 +254,7 @@ imediatamente ao remetente, respondendo o e-mail e em seguida apague-a. Agradece
         $this->room($pdf, 15);
         $this->section($pdf, 'Frete Aéreo');
         $pdf->MultiCell(62.5, 10, '', 'T', 'L', false, 0, 10, $pdf->GetY(), false);
-        $this->header($pdf, $width, 'VALOR W/M OU BL');
+        $this->header($pdf, $width, 'VALOR W/M OU BL', reset: true);
 
         foreach ($data['freight'] as $row) {
             $this->room($pdf, 5);
@@ -372,13 +374,13 @@ imediatamente ao remetente, respondendo o e-mail e em seguida apague-a. Agradece
     /**
      * @param  list<string>  $extra
      */
-    private function header(TCPDF $pdf, float $width, string $unit, array $extra = []): void
+    private function header(TCPDF $pdf, float $width, string $unit, array $extra = [], bool $reset = false): void
     {
         $y = $pdf->GetY();
         $this->color($pdf, self::RED);
 
         foreach ([$unit, 'VALOR TOTAL', 'VALOR MÍNIMO', ...$extra] as $position => $title) {
-            $pdf->MultiCell($width, 5, $title, 'LT', 'C', true, 0, 72.5 + $position * $width, $y, false);
+            $pdf->MultiCell($width, 5, $title, 'LT', 'C', true, 0, 72.5 + $position * $width, $y, $reset);
         }
 
         $pdf->SetFont('Helvetica', '', 7);

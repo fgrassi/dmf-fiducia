@@ -119,6 +119,15 @@ class AirQuotationTest extends TestCase
         $this->assertEqualsWithDelta(590.0, app(QuotationPdf::class)->data($quotation)['sums']['USD'], 0.001);
     }
 
+    public function test_the_currencies_are_summed_in_the_order_of_the_pdf_sections(): void
+    {
+        $quotation = $this->quotation();
+        app(SaveItem::class)($quotation, $this->item(['valor_venda' => 10, 'tipo_despesa' => 'd']));
+        app(SaveItem::class)($quotation, $this->item(['valor_venda' => 5, 'tipo_despesa' => 'o', 'moeda_venda_id' => self::EUR]));
+
+        $this->assertSame(['EUR', 'USD'], array_keys(app(QuotationPdf::class)->data($quotation)['sums']));
+    }
+
     public function test_the_pdf_moves_rows_that_do_not_fit_to_a_new_page(): void
     {
         $quotation = $this->quotation(['observacao' => 'Carga empilhável']);
