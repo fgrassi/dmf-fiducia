@@ -10,6 +10,7 @@ use App\Models\Embarque;
 use App\Models\EmbEmbarqueFile;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -33,8 +34,9 @@ class FreightInvoiceTest extends TestCase
         DB::table('tipo_container')->insert(['tipo_container_id' => 1, 'nome' => '40HC']);
         DB::table('embarque')->insert([
             'embarque_id' => 10, 'booking' => 'BKG/10', 'impor_expor' => 'e', 'tipo_embarque' => 'm', 'flag_fi' => 1, 'recebedor_freight_invoice' => 'd',
-            'pessoa_id_cliente' => 1, 'pessoa_id_pagador' => 2, 'saida_efetiva' => '2026-11-01', 'master_bl' => 'MBL1', 'bl_direto' => 1,
+            'cliente_id' => 3, 'pessoa_id_cliente' => 1, 'pessoa_id_pagador' => 2, 'saida_efetiva' => '2026-11-01', 'master_bl' => 'MBL1', 'bl_direto' => 1,
         ]);
+        DB::table('pessoa')->insert(['pessoa_id' => 3, 'nome' => 'CLIENTE FINAL']);
         DB::table('mercadoria')->insert(['embarque_id' => 10, 'quantidade' => 2, 'tipo_container_id' => 1]);
         foreach ([[1, 1500, 'f', 1], [2, 50, 'f', null], [2, 999, 'p', null]] as [$expense, $rate, $billing, $equipment]) {
             DB::table('fin_expenses_values')->insert(['ref_expense' => $expense, 'ref_embarque' => 10, 'selling_rate' => $rate, 'ref_currency_sr' => 2, 'ref_equipment' => $equipment, 'billing' => $billing]);
@@ -94,6 +96,7 @@ class FreightInvoiceTest extends TestCase
 
         $this->assertSame(['[PREPAID ABROAD] Freight Invoice BKG/10'], $this->sentSubjects()->all());
         $this->assertSame(1, (int) $control->fresh()->flag_fi_dmf);
+        $this->assertStringContainsString('cliente CLIENTE FINAL', Mail::mailer('array')->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getHtmlBody());
 
         try {
             app(SendFreightInvoice::class)($link, 'Ana', null);

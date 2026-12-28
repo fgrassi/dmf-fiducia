@@ -35,7 +35,7 @@ class SendFreightInvoice
             throw new DomainException('O arquivo da Freight Invoice não foi encontrado.');
         }
 
-        $client = (string) DB::table('pessoa')->where('pessoa_id', $booking->pessoa_id_cliente)->value('nome');
+        $client = (string) DB::table('pessoa')->where('pessoa_id', $booking->cliente_id)->value('nome');
 
         Mail::html(
             '<p>Segue em anexo a Freight Invoice referente a reserva '.e($booking->booking).', cliente '.e($client).'</p>',

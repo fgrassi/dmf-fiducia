@@ -110,7 +110,7 @@ class MatrixChangeNotice
             : ['porto_origem_id', 'saida_prevista'];
 
         return DB::table('embarque as e')
-            ->leftJoin('pessoa as p', 'p.pessoa_id', '=', 'e.pessoa_id_cliente')
+            ->leftJoin('pessoa as p', 'p.pessoa_id', '=', 'e.cliente_id')
             ->where('e.armador_id', $carrierId)
             ->where("e.{$portColumn}", $portId)
             ->where("e.{$dateColumn}", '>=', $fromDate)

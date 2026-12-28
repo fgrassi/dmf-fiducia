@@ -112,7 +112,8 @@ class AddMatrixExpensesTest extends TestCase
             'tipo_embarque' => 'm',
             'finalizado' => $finalized,
             'booking' => $booking,
-            'pessoa_id_cliente' => $client,
+            'cliente_id' => $client,
+            'pessoa_id_cliente' => DB::table('pessoa')->insertGetId(['nome' => 'Exportadora Ltda']),
         ]);
         DB::table('mercadoria')->insert(['embarque_id' => $id, 'tipo_container_id' => 10]);
         DB::table('fin_expenses_values')->insert(['ref_embarque' => $id, 'ref_expense' => $this->expense]);
