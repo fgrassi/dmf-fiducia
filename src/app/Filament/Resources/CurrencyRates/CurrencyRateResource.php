@@ -4,7 +4,7 @@ namespace App\Filament\Resources\CurrencyRates;
 
 use App\Actions\CurrencyRates\SaveRateValue;
 use App\Filament\Actions\RateValueAction;
-use App\Filament\Pages\DailyRates;
+use App\Filament\Pages\Financeiro\Consultas\DailyRates;
 use App\Filament\Resources\CarrierPaymentRates\CarrierPaymentRateResource;
 use App\Filament\Resources\CarrierRates\CarrierRateResource;
 use App\Filament\Resources\CurrencyRates\Pages\ManageCurrencyRates;

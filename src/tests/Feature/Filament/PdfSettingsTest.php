@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\PdfSettings;
+use App\Filament\Pages\Configuracoes\PdfSettings;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

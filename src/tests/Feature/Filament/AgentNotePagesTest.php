@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\AgentNoteControl;
-use App\Filament\Pages\AgentNoteSearch;
+use App\Filament\Pages\Financeiro\AgentNoteControl;
+use App\Filament\Pages\Financeiro\Consultas\AgentNoteSearch;
 use App\Models\AgenteBanco;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;

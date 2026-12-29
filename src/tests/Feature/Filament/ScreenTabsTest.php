@@ -2,16 +2,16 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\ArrivalConfirmations;
-use App\Filament\Pages\DailyRates;
-use App\Filament\Pages\DepartureConfirmations;
-use App\Filament\Pages\ExportTrackingControl;
-use App\Filament\Pages\FavoriteBookings;
-use App\Filament\Pages\ImportTrackingControl;
-use App\Filament\Pages\PriorityBookings;
-use App\Filament\Pages\TakerCheck;
-use App\Filament\Pages\TransitTimeByCarrier;
-use App\Filament\Pages\TransitTimeByPort;
+use App\Filament\Pages\Configuracoes\TakerCheck;
+use App\Filament\Pages\Financeiro\Consultas\DailyRates;
+use App\Filament\Pages\Relatorios\ArrivalConfirmations;
+use App\Filament\Pages\Relatorios\DepartureConfirmations;
+use App\Filament\Pages\Relatorios\TransitTimeByCarrier;
+use App\Filament\Pages\Relatorios\TransitTimeByPort;
+use App\Filament\Pages\Reserva\ExportTrackingControl;
+use App\Filament\Pages\Reserva\FavoriteBookings;
+use App\Filament\Pages\Reserva\ImportTrackingControl;
+use App\Filament\Pages\Reserva\PriorityBookings;
 use App\Filament\Resources\AccountingCovers\AccountingCoverResource;
 use App\Filament\Resources\CarrierPaymentRates\CarrierPaymentRateResource;
 use App\Filament\Resources\CarrierRates\CarrierRateResource;

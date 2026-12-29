@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\CoverResultReport;
+use App\Filament\Pages\Financeiro\Relatorios\CoverResultReport;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Livewire\Birthdays;
 use App\Filament\Livewire\ReportSectionTable;
-use App\Filament\Pages\DailyMovement;
+use App\Filament\Pages\Relatorios\DailyMovement;
 use App\Filament\Resources\Charges\Pages\ListCharges;
 use App\Filament\Resources\Embarques\EmbarqueResource;
 use App\Filament\Resources\Embarques\Pages\ListEmbarques;

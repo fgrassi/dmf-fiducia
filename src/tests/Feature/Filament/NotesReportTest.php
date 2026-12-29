@@ -3,7 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Actions\Financeiro\ExportNotesReport;
-use App\Filament\Pages\NotesReport;
+use App\Filament\Pages\Financeiro\Relatorios\NotesReport;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\IOFactory;

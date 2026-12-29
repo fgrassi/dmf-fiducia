@@ -7,7 +7,7 @@ use App\Actions\Notices\NoticeTable;
 use App\Actions\Notices\RenderNoticeEmail;
 use App\Actions\Notices\SendNoticeMail;
 use App\Enums\Notice;
-use App\Filament\Pages\TakerCheck;
+use App\Filament\Pages\Configuracoes\TakerCheck;
 use Illuminate\Support\HtmlString;
 
 /**

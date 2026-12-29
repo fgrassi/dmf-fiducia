@@ -3,8 +3,8 @@
 namespace App\Filament\Resources\Embarques;
 
 use App\Actions\Booking\UpdateBooking;
-use App\Filament\Pages\FavoriteBookings;
-use App\Filament\Pages\PriorityBookings;
+use App\Filament\Pages\Reserva\FavoriteBookings;
+use App\Filament\Pages\Reserva\PriorityBookings;
 use App\Filament\Resources\Embarques\Pages\CreateEmbarque;
 use App\Filament\Resources\Embarques\Pages\EditEmbarque;
 use App\Filament\Resources\Embarques\Pages\ListEmbarques;

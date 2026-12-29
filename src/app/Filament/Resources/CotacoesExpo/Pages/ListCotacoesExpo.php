@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\CotacoesExpo\Pages;
 
-use App\Filament\Pages\ExportQuotationPerformance;
+use App\Filament\Pages\Reserva\ExportQuotationPerformance;
 use App\Filament\Resources\CotacoesExpo\CotacaoExpoResource;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;

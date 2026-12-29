@@ -3,7 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Actions\Financeiro\SiscoservPaymentsReport;
-use App\Filament\Pages\SiscoservPayments;
+use App\Filament\Pages\Financeiro\Consultas\SiscoservPayments;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsCharges;

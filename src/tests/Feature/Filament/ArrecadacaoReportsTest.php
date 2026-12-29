@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\CertificateCorrections;
-use App\Filament\Pages\IofRevenue;
+use App\Filament\Pages\Financeiro\Relatorios\CertificateCorrections;
+use App\Filament\Pages\Financeiro\Relatorios\IofRevenue;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

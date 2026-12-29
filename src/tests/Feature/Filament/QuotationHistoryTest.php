@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Livewire\QuotationHistoryChart;
 use App\Filament\Livewire\ReportSectionTable;
-use App\Filament\Pages\QuotationHistory;
+use App\Filament\Pages\Relatorios\QuotationHistory;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

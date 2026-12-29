@@ -2,15 +2,15 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\ArrivalConfirmations;
-use App\Filament\Pages\BookingsBySeller;
-use App\Filament\Pages\BookingsReportPage;
-use App\Filament\Pages\DailyMovement;
-use App\Filament\Pages\DepartureConfirmations;
-use App\Filament\Pages\LocalCharges;
-use App\Filament\Pages\NegotiatedRates;
-use App\Filament\Pages\TransitTimeByCarrier;
-use App\Filament\Pages\TransitTimeByPort;
+use App\Filament\Pages\Relatorios\ArrivalConfirmations;
+use App\Filament\Pages\Relatorios\BookingsBySeller;
+use App\Filament\Pages\Relatorios\BookingsReportPage;
+use App\Filament\Pages\Relatorios\DailyMovement;
+use App\Filament\Pages\Relatorios\DepartureConfirmations;
+use App\Filament\Pages\Relatorios\LocalCharges;
+use App\Filament\Pages\Relatorios\NegotiatedRates;
+use App\Filament\Pages\Relatorios\TransitTimeByCarrier;
+use App\Filament\Pages\Relatorios\TransitTimeByPort;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;

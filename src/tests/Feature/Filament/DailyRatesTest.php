@@ -3,7 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Actions\Financeiro\DailyRatesReport;
-use App\Filament\Pages\DailyRates;
+use App\Filament\Pages\Financeiro\Consultas\DailyRates;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

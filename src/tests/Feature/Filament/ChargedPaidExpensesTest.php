@@ -3,7 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Livewire\ReportSectionTable;
-use App\Filament\Pages\ChargedPaidExpenses;
+use App\Filament\Pages\Financeiro\Despesas\ChargedPaidExpenses;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

@@ -3,7 +3,7 @@
 namespace App\Filament\Livewire;
 
 use App\Actions\Reports\QuotationHistoryChartData;
-use App\Filament\Pages\QuotationHistory;
+use App\Filament\Pages\Relatorios\QuotationHistory;
 use Filament\Widgets\ChartWidget;
 use Livewire\Attributes\Locked;
 

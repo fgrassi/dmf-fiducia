@@ -3,7 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Livewire\FasaSectionTable;
-use App\Filament\Pages\FasaProcessSheet;
+use App\Filament\Pages\Financeiro\Relatorios\FasaProcessSheet;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

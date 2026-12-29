@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Actions\Financeiro\ClientShipmentCostsPdf;
 use App\Actions\Financeiro\ClientShipmentCostsReport;
-use App\Filament\Pages\ClientPayments;
+use App\Filament\Pages\Financeiro\Consultas\ClientPayments;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsCharges;

@@ -3,7 +3,7 @@
 namespace App\Filament\Livewire;
 
 use App\Actions\CotacaoExpo\PerformanceReport;
-use App\Filament\Pages\ExportQuotationPerformance;
+use App\Filament\Pages\Reserva\ExportQuotationPerformance;
 use App\Models\CotacaoExpo;
 use Filament\Widgets\ChartWidget;
 use Livewire\Attributes\Locked;

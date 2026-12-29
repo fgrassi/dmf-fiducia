@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\ExportTrackingControl;
-use App\Filament\Pages\ImportTrackingControl;
+use App\Filament\Pages\Reserva\ExportTrackingControl;
+use App\Filament\Pages\Reserva\ImportTrackingControl;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Actions\Financeiro\ArrivalForecastReport;
 use App\Filament\Livewire\ReportSectionTable;
-use App\Filament\Pages\ArrivalForecast;
+use App\Filament\Pages\Financeiro\Relatorios\ArrivalForecast;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

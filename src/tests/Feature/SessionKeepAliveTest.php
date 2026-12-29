@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\AccountingReports;
+use App\Filament\Pages\Financeiro\Relatorios\AccountingReports;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\LegacySchema;

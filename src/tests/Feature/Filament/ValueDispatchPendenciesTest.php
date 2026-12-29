@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Actions\Booking\GenerateValueDispatchPendency;
 use App\Actions\Reports\ValueDispatchPendenciesReport;
-use App\Filament\Pages\ValueDispatchPendencies;
+use App\Filament\Pages\Relatorios\ValueDispatchPendencies;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

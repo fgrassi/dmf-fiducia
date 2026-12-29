@@ -5,7 +5,7 @@ namespace Tests\Feature\Filament;
 use App\Actions\Financeiro\ExportInvoiceCoverFileReport;
 use App\Actions\Financeiro\InvoiceCoverFileReport;
 use App\Filament\Livewire\ReportSectionTable;
-use App\Filament\Pages\InvoiceCoverFile;
+use App\Filament\Pages\Financeiro\Relatorios\InvoiceCoverFile;
 use App\Models\User;
 use DomainException;
 use Illuminate\Support\Facades\DB;

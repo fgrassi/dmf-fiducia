@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Livewire\ReportSectionTable;
+use App\Filament\Pages\Relatorios\DailyMovement;
 use App\Filament\Support\DashboardPeriod;
 use App\Filament\Widgets\BookingsByModal;
 use App\Filament\Widgets\BookingsPerMonth;

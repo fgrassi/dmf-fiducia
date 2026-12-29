@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\SpecialInstructions;
+use App\Filament\Pages\Relatorios\SpecialInstructions;
 use App\Models\Embarque;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;

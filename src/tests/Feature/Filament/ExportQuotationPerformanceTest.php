@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Livewire\ExportPerformanceChart;
 use App\Filament\Livewire\ReportSectionTable;
-use App\Filament\Pages\ExportQuotationPerformance;
+use App\Filament\Pages\Reserva\ExportQuotationPerformance;
 use App\Filament\Resources\CotacoesExpo\Pages\ListCotacoesExpo;
 use App\Models\CotacaoExpo;
 use App\Models\User;

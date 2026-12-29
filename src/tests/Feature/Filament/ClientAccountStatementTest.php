@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Actions\Financeiro\ClientAccountStatement as ClientAccountStatementReport;
 use App\Actions\Financeiro\ExportClientAccountStatement;
-use App\Filament\Pages\ClientAccountStatement;
+use App\Filament\Pages\Financeiro\Relatorios\ClientAccountStatement;
 use App\Models\User;
 use Carbon\Carbon;
 use DomainException;

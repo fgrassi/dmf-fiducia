@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\PriorityBookings;
+use App\Filament\Pages\Reserva\PriorityBookings;
 use App\Filament\Resources\Couriers\Pages\ListCouriers;
 use App\Filament\Resources\ExpenseCategories\Pages\ManageExpenseCategories;
 use App\Models\Armador;

@@ -3,7 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Actions\Reports\PreAdviseExceptions;
-use App\Filament\Pages\PreAdviseExceptionsPage;
+use App\Filament\Pages\Relatorios\PreAdviseExceptionsPage;
 use App\Models\Embarque;
 use App\Models\User;
 use DomainException;

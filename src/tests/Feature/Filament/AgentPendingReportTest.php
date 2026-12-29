@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Actions\AgentNotes\AgentPendingStatement;
 use App\Actions\AgentNotes\AgentPendingSummary;
-use App\Filament\Pages\AgentPendingReport;
+use App\Filament\Pages\Financeiro\Relatorios\AgentPendingReport;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;

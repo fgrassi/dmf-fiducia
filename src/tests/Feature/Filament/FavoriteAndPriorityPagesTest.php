@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\FavoriteBookings;
-use App\Filament\Pages\PriorityBookings;
+use App\Filament\Pages\Reserva\FavoriteBookings;
+use App\Filament\Pages\Reserva\PriorityBookings;
 use App\Filament\Resources\Embarques\Pages\ViewEmbarque;
 use App\Models\Embarque;
 use App\Models\User;

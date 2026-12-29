@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\CountryMovement;
+use App\Filament\Pages\Relatorios\CountryMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

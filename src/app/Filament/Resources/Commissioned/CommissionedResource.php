@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Commissioned;
 
-use App\Filament\Pages\ShippingCommissions;
+use App\Filament\Pages\Financeiro\Relatorios\ShippingCommissions;
 use App\Filament\Resources\Commissioned\Pages\ManageCommissioned;
 use App\Models\ComissaoEmbarqueResponsavel;
 use BackedEnum;

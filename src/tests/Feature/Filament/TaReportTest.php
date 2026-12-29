@@ -5,7 +5,7 @@ namespace Tests\Feature\Filament;
 use App\Actions\Financeiro\ExportTaReport;
 use App\Actions\Financeiro\GiveTaPayment;
 use App\Actions\Financeiro\TaReport as TaReportQuery;
-use App\Filament\Pages\TaReport;
+use App\Filament\Pages\Financeiro\Relatorios\TaReport;
 use DomainException;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;

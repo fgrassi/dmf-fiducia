@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Actions\Reports\PendingNotesPdf;
 use App\Actions\Reports\PendingNotesReport;
-use App\Filament\Pages\PendingNotes;
+use App\Filament\Pages\Relatorios\PendingNotes;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

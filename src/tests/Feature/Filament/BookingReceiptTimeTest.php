@@ -6,7 +6,7 @@ use App\Actions\Financeiro\BookingReceiptTimeReport;
 use App\Actions\Financeiro\ExportBookingReceiptTime;
 use App\Filament\Livewire\BookingReceiptTimeList;
 use App\Filament\Livewire\BookingReceiptTimeSummary;
-use App\Filament\Pages\BookingReceiptTime;
+use App\Filament\Pages\Financeiro\Relatorios\BookingReceiptTime;
 use App\Models\User;
 use DomainException;
 use Illuminate\Support\Facades\DB;

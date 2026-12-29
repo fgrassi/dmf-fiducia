@@ -4,7 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Actions\Reports\MailCostsPdf;
 use App\Actions\Reports\MailCostsReport;
-use App\Filament\Pages\MailCosts;
+use App\Filament\Pages\Relatorios\MailCosts;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;

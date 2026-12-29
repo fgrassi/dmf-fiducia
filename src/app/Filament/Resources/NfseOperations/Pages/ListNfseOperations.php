@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\NfseOperations\Pages;
 
-use App\Filament\Pages\NfseSettings;
+use App\Filament\Pages\Configuracoes\NfseSettings;
 use App\Filament\Resources\NfseOperations\NfseOperationResource;
 use Filament\Resources\Pages\ListRecords;
 
