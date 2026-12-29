@@ -3,7 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Actions\ShipCover\ShipCoverPdf;
-use App\Filament\Pages\ShipCovers;
+use App\Filament\Pages\Cadastros\ShipCovers;
 use App\Models\Embarque;
 use App\Models\Navio;
 use App\Models\Porto;

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Pages\Cadastros;
 
 use App\Actions\ShipCover\ShipCoverPdf;
 use App\Filament\Clusters\Ships;
