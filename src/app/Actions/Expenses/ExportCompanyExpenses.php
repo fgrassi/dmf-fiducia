@@ -54,7 +54,7 @@ class ExportCompanyExpenses
             (string) $expense->observacao,
             Despesa::EXPENSE_TYPES[$expense->tipo_despesa] ?? '',
             Despesa::STATUSES[$expense->status] ?? '',
-        ])->all()]);
+        ])->all()], nullValue: '', strictNullComparison: true);
 
         $last = count(self::HEADERS);
         $lastLetter = $sheet->getHighestColumn();

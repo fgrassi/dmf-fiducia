@@ -53,7 +53,7 @@ class ExportQuotationHistoryReport
         $summary->fromArray([
             [...$groupHeaders, 'Moeda', 'Quantidade', 'Minimo', 'Maximo', 'Media'],
             ...array_map(fn (array $row) => [...$row['dimensoes'], $row['moeda'], $row['quantidade'], round($row['minimo'], 2), round($row['maximo'], 2), $row['media']], $report['resumo']),
-        ]);
+        ], nullValue: '', strictNullComparison: true);
 
         $first = count($groupHeaders) + 4;
         $summary->getStyle([$first, 2, $first + 2, count($report['resumo']) + 1])->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
@@ -71,7 +71,7 @@ class ExportQuotationHistoryReport
                     $row['cotacao_id'].(filled($row['referencia']) ? " - {$row['referencia']}" : ''), $date($row['data_cadastro']), $date($row['validade']),
                     $row['cliente'], $row['origem'], $row['destino'], $row['despesa_nome'], $row['equipamento'], $row['moeda_venda'], $row['valor'],
                 ], $report['rows']),
-            ]);
+            ], nullValue: '', strictNullComparison: true);
             $this->finish($list, count(self::LIST_HEADERS));
         }
 
@@ -84,7 +84,7 @@ class ExportQuotationHistoryReport
     private function addChart(Worksheet $summary, array $chart, int $column): void
     {
         $data = $summary->getParent()->createSheet()->setTitle('Grafico');
-        $data->fromArray([['Categoria', ...array_column($chart['series'], 'name')], ...array_map(fn (string $category, int $index) => [$category, ...array_map(fn (array $series) => $series['values'][$index] === null ? null : round($series['values'][$index], 2), $chart['series'])], $chart['categories'], array_keys($chart['categories']))]);
+        $data->fromArray([['Categoria', ...array_column($chart['series'], 'name')], ...array_map(fn (string $category, int $index) => [$category, ...array_map(fn (array $series) => $series['values'][$index] === null ? null : round($series['values'][$index], 2), $chart['series'])], $chart['categories'], array_keys($chart['categories']))], nullValue: '', strictNullComparison: true);
         $this->finish($data, count($chart['series']) + 1);
 
         $points = count($chart['categories']);

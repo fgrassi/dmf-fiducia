@@ -41,7 +41,7 @@ class ExportBookingReceiptTime
             $line++;
 
             foreach ($report['grupos'] as $group) {
-                $sheet->fromArray([$group['label'], $group['count'], $group['media'] ?? '-'], null, "A{$line}");
+                $sheet->fromArray([$group['label'], $group['count'], $group['media'] ?? '-'], '', "A{$line}", strictNullComparison: true);
                 $line++;
             }
 
@@ -70,7 +70,7 @@ class ExportBookingReceiptTime
             ['Média geral (dias)', $medias['geral']['media'] ?? '-'],
             ['Média IMPO (dias)', $medias['impo']['media'] ?? '-', 'Qtd: '.$medias['impo']['count']],
             ['Média EXPO (dias)', $medias['expo']['media'] ?? '-', 'Qtd: '.$medias['expo']['count']],
-        ], null, 'A'.($line + 1));
+        ], '', 'A'.($line + 1), strictNullComparison: true);
 
         foreach (range(1, $last) as $column) {
             $sheet->getColumnDimensionByColumn($column)->setAutoSize(true);
@@ -103,7 +103,7 @@ class ExportBookingReceiptTime
                 $this->date($row['data_topo']),
                 $this->date($row['primeira_baixa']),
                 $row['dias'] ?? '',
-            ], null, "A{$line}");
+            ], '', "A{$line}", strictNullComparison: true);
             $line++;
         }
 

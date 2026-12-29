@@ -97,6 +97,9 @@ class QuotationHistoryReportTest extends TestCase
         $this->assertSame(1, $summaryOnly->getSheetCount());
         $this->assertSame(['Equipamento', 'Moeda', 'Quantidade', 'Minimo', 'Maximo', 'Media'], $both->getSheetByName('Resumo')->rangeToArray('A1:F1')[0]);
         $this->assertSame('1 - REF-1', $both->getSheetByName('Listagem')->getCell('A2')->getValue());
+        $list = $both->getSheetByName('Listagem');
+        $values = array_map(fn (int $line) => $list->getCell("J{$line}")->getValue(), range(2, $list->getHighestRow()));
+        $this->assertNotContains(null, $values, 'venda zerada aparece como zero');
         $this->assertSame(5, $both->getSheetByName('Listagem')->getHighestRow());
     }
 

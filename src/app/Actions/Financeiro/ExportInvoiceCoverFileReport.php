@@ -46,7 +46,7 @@ class ExportInvoiceCoverFileReport
             ['Sem arquivo', $summary['nenhum']],
             ['Outro no mesmo mês', $summary['mesmo_mes']],
             ['Custo em aberto', $summary['custo_em_aberto']],
-        ], null, 'A1');
+        ], '', 'A1', strictNullComparison: true);
         $sheet->getStyle('B8')->getNumberFormat()->setFormatCode(self::CURRENCY);
         $sheet->getColumnDimension('A')->setAutoSize(true);
         $sheet->getColumnDimension('B')->setAutoSize(true);
@@ -75,7 +75,7 @@ class ExportInvoiceCoverFileReport
             $row['data_nf'], $row['numero_nf'], $row['valor_nf'], $row['booking'],
             ...($withFile ? [$row['arquivo_nome']] : []),
             ...($withCost ? [$row['custo_em_aberto']] : []),
-        ], $rows), null, 'A2');
+        ], $rows), '', 'A2', strictNullComparison: true);
 
         $last = count($rows) + 1;
         $sheet->getStyle([3, 2, 3, $last + 1])->getNumberFormat()->setFormatCode(self::CURRENCY);

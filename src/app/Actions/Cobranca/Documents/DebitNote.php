@@ -109,7 +109,7 @@ class DebitNote
 
             foreach (DB::table('container as c')->leftJoin('tipo_container as t', 't.tipo_container_id', '=', 'c.tipo_container_id')
                 ->where('c.bl_id', $bl->bl_id)->get(['c.*', 't.nome as tipo']) as $c) {
-                $sheet->fromArray(['1 - '.$c->tipo, $c->numero, number_format($this->details->containerFactor($c), 4, ',', '.')], null, 'A'.++$x);
+                $sheet->fromArray(['1 - '.$c->tipo, $c->numero, number_format($this->details->containerFactor($c), 4, ',', '.')], '', 'A'.++$x, strictNullComparison: true);
                 $sheet->getStyle("B{$x}")->applyFromArray($left);
             }
         } else {
@@ -117,7 +117,7 @@ class DebitNote
 
             foreach (DB::table('mercadoria as m')->leftJoin('tipo_container as t', 't.tipo_container_id', '=', 'm.tipo_container_id')
                 ->where('m.embarque_id', $e->embarque_id)->get(['t.nome as tipo', 'm.quantidade']) as $m) {
-                $sheet->fromArray([$m->tipo, $m->quantidade], null, 'A'.++$x);
+                $sheet->fromArray([$m->tipo, $m->quantidade], '', 'A'.++$x, strictNullComparison: true);
             }
         }
 
@@ -133,7 +133,7 @@ class DebitNote
             $raw = $item['raw'];
             $label = $raw['value'] > 0 && $raw['service'] ? 'Serviço de '.$item['expense'] : $item['expense'];
 
-            $sheet->fromArray([$label, $raw['rate'], $raw['unit'], $raw['index']], null, 'A'.++$x);
+            $sheet->fromArray([$label, $raw['rate'], $raw['unit'], $raw['index']], '', 'A'.++$x, strictNullComparison: true);
             $sheet->getStyle("A{$x}")->getAlignment()->setWrapText(true);
             $sheet->getStyle("B{$x}:D{$x}")->applyFromArray($left);
             $sheet->getStyle("B{$x}")->getNumberFormat()->setFormatCode(self::RATE);

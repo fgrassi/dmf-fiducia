@@ -31,7 +31,7 @@ class ExportClientBoletos
 
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet()->setTitle('Prazos Negociados');
-        $sheet->fromArray([self::HEADERS, ...$rows->values()->all()]);
+        $sheet->fromArray([self::HEADERS, ...$rows->values()->all()], nullValue: '', strictNullComparison: true);
         $sheet->getStyle('A1:I1')->getFont()->setBold(true);
 
         foreach (range('A', 'I') as $column) {

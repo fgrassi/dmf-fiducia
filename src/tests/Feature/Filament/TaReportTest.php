@@ -237,6 +237,8 @@ class TaReportTest extends TestCase
         $this->assertSame('Valor TA R$', $sheet->getCell('O1')->getValue());
         $this->assertSame('BKG-A', $sheet->getCell('B2')->getValue());
         $this->assertSame('03/11/2026', $sheet->getCell('G2')->getValue());
+        $this->assertSame(0.0, (float) $sheet->getCell('M2')->getValue());
+        $this->assertNotNull($sheet->getCell('M2')->getValue(), 'zero é zero, não célula vazia');
         $this->assertSame('Total', $sheet->getCell('A4')->getValue());
         $this->assertEquals(200, $sheet->getCell('I4')->getValue());
     }

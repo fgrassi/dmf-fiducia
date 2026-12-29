@@ -202,7 +202,7 @@ class AgentPendingStatement
                     $note->house_bl,
                     $value,
                     $note->shipper,
-                ], null, "A{$row}");
+                ], '', "A{$row}", strictNullComparison: true);
                 $sheet->getStyle("E{$row}")->getNumberFormat()->setFormatCode($note->symbol === '€' ? self::EUR : self::USD);
                 $sheet->getStyle("A{$row}:F{$row}")->applyFromArray($center + [
                     'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => self::RED]]],

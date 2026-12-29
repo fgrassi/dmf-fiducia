@@ -97,7 +97,7 @@ class ExportClientAccountStatement
         ];
 
         $sheet->setTitle('Info');
-        $sheet->fromArray($lines, null, 'A1');
+        $sheet->fromArray($lines, '', 'A1', strictNullComparison: true);
         $sheet->getStyle('B9:B11')->getNumberFormat()->setFormatCode(self::CURRENCY);
         $sheet->getStyle('B9:B11')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         $sheet->getStyle('A1')->getFont()->setBold(true);
@@ -119,7 +119,7 @@ class ExportClientAccountStatement
         $sheet->setTitle($title);
         $sheet->fromArray($headers, null, 'A1');
         $sheet->getStyle([1, 1, count($headers), 1])->getFont()->setBold(true);
-        $sheet->fromArray($rows, null, 'A2');
+        $sheet->fromArray($rows, '', 'A2', strictNullComparison: true);
 
         if ($rows !== []) {
             $total = count($rows) + 2;

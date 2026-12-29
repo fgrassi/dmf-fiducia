@@ -39,7 +39,7 @@ class ExportChargedPaidReport
 
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet()->setTitle('Cobradas x pagas');
-        $sheet->fromArray([self::HEADERS, ...$rows->all()]);
+        $sheet->fromArray([self::HEADERS, ...$rows->all()], nullValue: '', strictNullComparison: true);
 
         if ($rows->isNotEmpty()) {
             $total = $rows->count() + 2;

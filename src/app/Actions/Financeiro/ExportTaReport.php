@@ -37,7 +37,7 @@ class ExportTaReport
                 $row['shipper'], $row['booking'], $row['fatura'], $row['origem'], $row['destino'],
                 $this->date($row['etd']), $this->date($row['saida_efetiva']), $row['qtd_container'], $row['total_ta'],
                 $row['recebido'], $row['embarque_pago'], $row['taxa_pagamento'], $row['valor_pago'], $row['saldo'], $row['valor_ta_rs'],
-            ], null, "A{$line}");
+            ], '', "A{$line}", strictNullComparison: true);
 
             if (filled($row['saida_efetiva'])) {
                 $sheet->getStyle("A{$line}:O{$line}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('B4E1B5');

@@ -130,6 +130,7 @@ class ClientAccountStatementTest extends TestCase
         $this->assertSame(['Info', 'Statement', 'Invoices', 'Payments'], $book->getSheetNames());
         $this->assertSame('NF-77', $book->getSheetByName('Statement')->getCell('B2')->getValue());
         $this->assertEquals(1000, $book->getSheetByName('Statement')->getCell('I3')->getValue());
+        $this->assertNotNull($book->getSheetByName('Statement')->getCell('J2')->getValue(), 'zero é zero, não célula vazia');
         $this->assertSame('Cliente Sete', $book->getSheetByName('Info')->getCell('B2')->getValue());
     }
 
