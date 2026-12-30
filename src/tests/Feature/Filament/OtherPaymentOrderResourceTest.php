@@ -132,6 +132,8 @@ class OtherPaymentOrderResourceTest extends TestCase
 
         $component->callAction(TestAction::make('taxa')->table($item), ['rate' => 6])->assertNotified('Valor do item: R$ 120,00');
         $component->callAction(TestAction::make('valorUnitario')->table($item), ['unit' => 110])->assertNotified('Valor do item: R$ 1.320,00');
+        $component->callAction(TestAction::make('indice')->table($item), ['index' => '2,5'])->assertHasFormErrors(['index']);
+        $component->unmountAction();
         $component->callAction(TestAction::make('indice')->table($item), ['index' => 3])->assertNotified('Valor do item: R$ 1.980,00');
         $component->callAction(TestAction::make('alternar')->table($item))->assertNotified('Despesa desligada.');
 
@@ -156,7 +158,8 @@ class OtherPaymentOrderResourceTest extends TestCase
 
         Livewire::test(ViewOtherPaymentOrder::class, ['record' => $order->getKey()])
             ->callAction('recalcular', ['rates' => [2 => '5.5'], 'reset' => true, 'parties' => [5 => ['id' => null, 'name' => 'Despachante Sul', 'cnpj' => '1', 'bank' => 'Banco X']]])
-            ->assertNotified('Instrução de pagamento atualizada com sucesso');
+            ->assertNotified('Instrução de pagamento atualizada com sucesso')
+            ->assertDispatched('ordem-recalculada');
     }
 
     public function test_recalculate_requires_the_bank_data_and_the_rate_and_shows_the_closed_order_message(): void

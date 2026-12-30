@@ -10,12 +10,14 @@ use App\Models\OrdemPagamentoItem;
 use App\Services\Cobranca\ChargeDetails;
 use DomainException;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\On;
 
 /**
  * Resumo da ordem (executeShow do legado): uma linha por despesa da reserva, com os valores do último item da despesa
@@ -28,6 +30,10 @@ class ItemsRelationManager extends RelationManager
     protected static ?string $title = 'Resumo';
 
     private const ENABLED = 1;
+
+    /** Sem isto a tabela mostra os valores de antes do "Recalcular despesas" da página. */
+    #[On('ordem-recalculada')]
+    public function atualizar(): void {}
 
     public function isReadOnly(): bool
     {
@@ -129,7 +135,8 @@ class ItemsRelationManager extends RelationManager
                     ->modalWidth('sm')
                     ->modalHeading('Informe o novo índice')
                     ->fillForm(fn (OrdemPagamentoItem $record) => ['index' => $record->indice])
-                    ->schema([DecimalInput::make('index')->label('Índice')->required()])
+                    // Coluna inteira: "2,5" era calculado como 2,5 e gravado como 3, e o recálculo passava a usar 3.
+                    ->schema([TextInput::make('index')->label('Índice')->inputMode('numeric')->rule('integer')->required()])
                     ->action(function (array $data, OrdemPagamentoItem $record) {
                         $item = app(EditOtherOrderItem::class)->index($record, (float) $data['index']);
                         Notification::make()->title('Valor do item: R$ '.number_format((float) $item->item_value, 2, ',', '.'))->success()->send();

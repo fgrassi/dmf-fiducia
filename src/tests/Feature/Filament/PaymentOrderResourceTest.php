@@ -114,6 +114,7 @@ class PaymentOrderResourceTest extends TestCase
         Livewire::test(ViewPaymentOrder::class, ['record' => $order->getKey()])
             ->callAction('recalcular')
             ->assertNotified('Cobrança recalculada com sucesso!')
+            ->assertDispatched('ordem-recalculada')
             ->callAction('excluir')
             ->assertRedirect(PaymentOrderResource::getUrl());
 

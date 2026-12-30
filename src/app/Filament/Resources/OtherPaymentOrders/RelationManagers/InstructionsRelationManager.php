@@ -18,6 +18,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\On;
 
 /**
  * Instruções de Pagamento da ordem (showSuccess do legado): uma por parte, com valor, IOF e total, o PDF e a exclusão.
@@ -30,6 +31,10 @@ class InstructionsRelationManager extends RelationManager
     protected static ?string $title = 'Instruções de Pagamento';
 
     protected static ?string $recordTitleAttribute = 'instrucao_pagamento_outros_id';
+
+    /** Sem isto a tabela mostra os valores de antes do "Recalcular despesas" da página. */
+    #[On('ordem-recalculada')]
+    public function atualizar(): void {}
 
     public function isReadOnly(): bool
     {

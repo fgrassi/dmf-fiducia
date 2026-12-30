@@ -34,6 +34,7 @@ class ViewPaymentOrder extends ViewRecord
                     $this->run(function () use ($record, &$total) {
                         $total = app(RecalculatePaymentOrder::class)($record);
                     }, $action);
+                    $this->dispatch('ordem-recalculada');
                     Notification::make()->title('Cobrança recalculada com sucesso!')->body('Total: R$ '.number_format($total, 2, ',', '.'))->success()->send();
                 }),
             Action::make('codigoIdentificador')

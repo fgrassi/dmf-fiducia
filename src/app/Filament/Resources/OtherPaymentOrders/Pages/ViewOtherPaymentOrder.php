@@ -52,6 +52,7 @@ class ViewOtherPaymentOrder extends ViewRecord
                         $action->halt();
                     }
 
+                    $this->dispatch('ordem-recalculada');
                     Notification::make()->title($result['message'])->status($result['status'] === 'OK' ? 'success' : 'warning')->send();
                 }),
             Action::make('excluir')

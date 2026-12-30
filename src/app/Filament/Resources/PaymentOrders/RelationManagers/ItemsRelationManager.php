@@ -16,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\On;
 
 /**
  * Resumo da ordem (executeShow do legado): uma linha por despesa da reserva, com o total dos itens ligados. Taxa, moeda e
@@ -28,6 +29,10 @@ class ItemsRelationManager extends RelationManager
     protected static ?string $title = 'Resumo';
 
     private const DISABLED = 0;
+
+    /** Sem isto a tabela mostra os valores de antes do "Recalcular despesas" da página. */
+    #[On('ordem-recalculada')]
+    public function atualizar(): void {}
 
     public function isReadOnly(): bool
     {
