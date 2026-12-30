@@ -111,8 +111,9 @@ class ItemsRelationManager extends RelationManager
                 TextColumn::make('control')
                     ->label('Controle')
                     ->badge()
-                    ->formatStateUsing(fn ($state) => $state !== null && (int) $state === self::DISABLED ? 'OFF' : 'ON')
-                    ->color(fn ($state) => $state !== null && (int) $state === self::DISABLED ? 'gray' : 'success'),
+                    // Sem linha em _disabled o campo é nulo, e o Filament não formata valor vazio.
+                    ->state(fn (FinPaymentOrderItem $record) => $record->control !== null && (int) $record->control === self::DISABLED ? 'OFF' : 'ON')
+                    ->color(fn (string $state) => $state === 'OFF' ? 'gray' : 'success'),
             ])
             ->recordActions([
                 Action::make('taxa')
