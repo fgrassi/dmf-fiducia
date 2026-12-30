@@ -6,6 +6,7 @@ use App\Actions\Booking\Creation\RegisterFinalDestination;
 use App\Actions\CotacaoExpo\QuotationAttributes;
 use App\Actions\CotacaoExpo\QuotationWarnings;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueForm;
+use App\Filament\Support\DecimalInput;
 use App\Models\Armador;
 use App\Models\CotacaoExpo;
 use App\Models\Pessoa;
@@ -281,9 +282,8 @@ class CotacaoExpoForm
 
     private static function measure(string $name, string $label): TextInput
     {
-        return TextInput::make($name)
+        return DecimalInput::make($name)
             ->label($label)
-            ->numeric()
             ->minValue(0)
             ->maxValue(999999);
     }

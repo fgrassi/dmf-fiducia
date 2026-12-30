@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Ships;
 use App\Filament\Actions\MergeRecordsAction;
 use App\Filament\Clusters\Ships;
 use App\Filament\Resources\Ships\Pages\ManageShips;
+use App\Filament\Support\DecimalInput;
 use App\Models\Navio;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -49,10 +50,9 @@ class ShipResource extends Resource
                     ->label('Nome')
                     ->required()
                     ->maxLength(255),
-                TextInput::make('tamanho')
+                DecimalInput::make('tamanho')
                     ->label('Tamanho')
                     ->required()
-                    ->numeric()
                     ->minValue(0),
             ]);
     }

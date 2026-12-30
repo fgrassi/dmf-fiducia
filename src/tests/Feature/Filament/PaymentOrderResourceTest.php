@@ -75,7 +75,7 @@ class PaymentOrderResourceTest extends TestCase
         $item = $this->item($order, $expense, 100, 5, 500);
         $component = Livewire::test(ItemsRelationManager::class, ['ownerRecord' => $order, 'pageClass' => ViewPaymentOrder::class]);
 
-        $component->callAction(TestAction::make('taxa')->table($item), ['rate' => 5.5])->assertNotified('Valor do item: R$ 550,00');
+        $component->callAction(TestAction::make('taxa')->table($item), ['rate' => '5,5'])->assertNotified('Valor do item: R$ 550,00');
         $component->callAction(TestAction::make('valorUnitario')->table($item), ['unit' => 200])->assertNotified('Valor do item: R$ 1.100,00');
         $component->callAction(TestAction::make('alternar')->table($item))->assertNotified('Despesa desligada.');
 

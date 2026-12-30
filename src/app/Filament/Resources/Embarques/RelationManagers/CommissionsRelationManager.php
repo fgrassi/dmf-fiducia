@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Embarques\RelationManagers;
 use App\Actions\Comissoes\AddCommission;
 use App\Actions\Comissoes\RemoveCommission;
 use App\Actions\Comissoes\ShippingCommissionsReport;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\ComissaoEmbarque;
 use Filament\Actions\CreateAction;
@@ -70,10 +71,9 @@ class CommissionsRelationManager extends RelationManager
                             ->label('Moeda')
                             ->required()
                             ->options(fn () => CmnCurrency::query()->orderBy('name')->get()->mapWithKeys(fn (CmnCurrency $c) => [$c->id => "{$c->symbol} - {$c->name}"])),
-                        TextInput::make('valor_unitario')
+                        DecimalInput::make('valor_unitario')
                             ->label('Valor unitário')
-                            ->required()
-                            ->numeric(),
+                            ->required(),
                     ]),
             ]);
     }

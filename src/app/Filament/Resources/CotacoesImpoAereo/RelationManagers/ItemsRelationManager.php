@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CotacoesImpoAereo\RelationManagers;
 use App\Actions\CotacaoImpo\SellAtCost;
 use App\Actions\CotacaoImpoAereo\SaveItem;
 use App\Filament\Resources\BrokerExpenses\BrokerExpenseResource;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\CotacaoImpoAereoItem;
 use App\Models\CotacaoImpoItem;
@@ -218,9 +219,8 @@ class ItemsRelationManager extends RelationManager
 
     private static function amount(string $name, string $label): TextInput
     {
-        return TextInput::make($name)
+        return DecimalInput::make($name)
             ->label($label)
-            ->numeric()
             ->minValue(0)
             ->maxValue(99999999);
     }

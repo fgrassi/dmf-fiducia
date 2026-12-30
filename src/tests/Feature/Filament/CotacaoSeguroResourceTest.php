@@ -33,7 +33,7 @@ class CotacaoSeguroResourceTest extends TestCase
         $page = Livewire::test(CreateCotacaoSeguro::class)
             ->fillForm($this->filled())
             ->callAction(TestAction::make('calculadora')->schemaComponent('valores', schema: 'form'), ['fob' => 10000, 'frete' => 2000])
-            ->assertSchemaStateSet(['despesas' => 1200.0, 'cobertura' => null, 'cobertura_despesa' => 41.88, 'custo_seguro' => 11.88])
+            ->assertSchemaStateSet(['despesas' => '1200', 'cobertura' => null, 'cobertura_despesa' => '41,88', 'custo_seguro' => '11,88'])
             ->call('create')
             ->assertHasNoFormErrors();
 

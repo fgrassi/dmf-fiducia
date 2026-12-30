@@ -7,6 +7,7 @@ use App\Actions\VariedExpenses\DeleteVariedExpense;
 use App\Actions\VariedExpenses\SaveVariedExpense;
 use App\Enums\OperationType;
 use App\Filament\Resources\VariedExpenses\Pages\ManageVariedExpenses;
+use App\Filament\Support\DecimalInput;
 use App\Filament\Support\OperationBadge;
 use App\Models\CmnCurrency;
 use App\Models\Embarque;
@@ -131,10 +132,9 @@ class VariedExpenseResource extends Resource
                     ->label('Moeda')
                     ->required()
                     ->options(fn () => CmnCurrency::query()->orderBy('name')->get()->mapWithKeys(fn (CmnCurrency $currency) => [$currency->id => "{$currency->symbol} - {$currency->name}"])),
-                TextInput::make('valor')
+                DecimalInput::make('valor')
                     ->label('Valor')
-                    ->required()
-                    ->numeric(),
+                    ->required(),
                 FileUpload::make('note_file')
                     ->label('Arquivo da Nota')
                     ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])

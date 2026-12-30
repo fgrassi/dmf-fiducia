@@ -6,6 +6,7 @@ use App\Actions\AccountingCovers\ArchiveCovers;
 use App\Actions\AccountingCovers\CoverPdf;
 use App\Actions\AccountingCovers\DeleteCover;
 use App\Actions\AccountingCovers\UpdateCover;
+use App\Filament\Support\DecimalInput;
 use App\Models\CapaProcesso;
 use App\Models\CapaProcessoArquivo;
 use App\Models\CmnCurrency;
@@ -143,18 +144,14 @@ class AccountingCoversTable
                             ->label('Moeda')
                             ->options(fn () => CmnCurrency::orderBy('name')->pluck('name', 'id')->all())
                             ->required(),
-                        TextInput::make('custo_financeiro')
-                            ->label('Custo Financeiro')
-                            ->numeric(),
-                        TextInput::make('receitas')
-                            ->label('Receitas')
-                            ->numeric(),
-                        TextInput::make('comissoes')
-                            ->label('Comissão')
-                            ->numeric(),
-                        TextInput::make('valor_cotacao')
-                            ->label('Valor Cotação')
-                            ->numeric(),
+                        DecimalInput::make('custo_financeiro')
+                            ->label('Custo Financeiro'),
+                        DecimalInput::make('receitas')
+                            ->label('Receitas'),
+                        DecimalInput::make('comissoes')
+                            ->label('Comissão'),
+                        DecimalInput::make('valor_cotacao')
+                            ->label('Valor Cotação'),
                         DatePicker::make('payment_date')
                             ->label('Data'),
                     ])

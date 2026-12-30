@@ -3,12 +3,12 @@
 namespace App\Filament\Resources\Agents\Schemas;
 
 use App\Actions\AgentDirectory\SaveCourierCost;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\Pessoa;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -131,9 +131,8 @@ class AgentInfolist
                 Select::make('currency')
                     ->label('Moeda')
                     ->options(fn () => CmnCurrency::orderBy('name')->pluck('symbol', 'id')),
-                TextInput::make('value')
+                DecimalInput::make('value')
                     ->label('Valor')
-                    ->numeric()
                     ->step(0.01),
             ])
             ->action(fn (Pessoa $record, array $data) => app(SaveCourierCost::class)(

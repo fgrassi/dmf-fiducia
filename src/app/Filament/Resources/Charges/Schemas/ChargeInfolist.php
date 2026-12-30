@@ -20,6 +20,7 @@ use App\Actions\Cobranca\Receipts\DeleteReceipts;
 use App\Actions\Cobranca\Receipts\SendBoletoReceipt;
 use App\Actions\Cobranca\Settlement\BoletoSettlement;
 use App\Enums\Cobranca\ChargeStatus;
+use App\Filament\Support\DecimalInput;
 use App\Models\Escritorio;
 use App\Models\FinCharges;
 use App\Models\FinChargesBoletoSicredi;
@@ -500,19 +501,17 @@ class ChargeInfolist
                             ->label('Vencimento')
                             ->required()
                             ->minDate(today()->addDay()),
-                        TextInput::make('valor')
+                        DecimalInput::make('valor')
                             ->label('Valor')
                             ->prefix('R$')
-                            ->numeric()
                             ->required(),
-                        TextInput::make('desconto')
+                        DecimalInput::make('desconto')
                             ->label('Desconto')
                             ->prefix('R$')
-                            ->numeric()
                             ->live(onBlur: true),
                         DatePicker::make('data_desconto')
                             ->label('Desconto válido até')
-                            ->required(fn (Get $get) => (float) $get('desconto') > 0),
+                            ->required(fn (Get $get) => DecimalInput::toFloat($get('desconto')) > 0),
                     ])
                     ->action(function (array $data, Action $action) use ($boleto, $run) {
                         $result = null;

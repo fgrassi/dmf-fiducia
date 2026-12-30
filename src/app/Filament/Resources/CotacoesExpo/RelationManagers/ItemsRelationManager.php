@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CotacoesExpo\RelationManagers;
 
 use App\Actions\CotacaoExpo\SaveItem;
 use App\Actions\CotacaoExpo\SellAtCost;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\CotacaoExpoItem;
 use App\Models\FinExpenses;
@@ -226,9 +227,8 @@ class ItemsRelationManager extends RelationManager
 
     private static function amount(string $name, string $label): TextInput
     {
-        return TextInput::make($name)
+        return DecimalInput::make($name)
             ->label($label)
-            ->numeric()
             ->minValue(0)
             ->maxValue(99999999);
     }

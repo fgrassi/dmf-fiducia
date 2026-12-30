@@ -8,6 +8,7 @@ use App\Filament\Pages\Financeiro\Consultas\DailyRates;
 use App\Filament\Resources\CarrierPaymentRates\CarrierPaymentRateResource;
 use App\Filament\Resources\CarrierRates\CarrierRateResource;
 use App\Filament\Resources\CurrencyRates\Pages\ManageCurrencyRates;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\FinCurrenciesRates;
 use BackedEnum;
@@ -74,9 +75,8 @@ class CurrencyRateResource extends Resource
                         ->when($record, fn ($query) => $query->whereKeyNot($record->getKey()))
                         ->orderBy('name')
                         ->pluck('name', 'id')),
-                TextInput::make('fator')
-                    ->label('Fator (%)')
-                    ->numeric(),
+                DecimalInput::make('fator')
+                    ->label('Fator (%)'),
             ]);
     }
 

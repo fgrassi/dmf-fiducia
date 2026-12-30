@@ -5,6 +5,7 @@ namespace App\Filament\Resources\BrokerExpenses;
 use App\Actions\Brokers\SaveBrokerExpense;
 use App\Filament\Resources\BrokerExpenses\Pages\ManageBrokerExpenses;
 use App\Filament\Resources\ExpenseMatrix\ExpenseMatrixResource;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\FinExpenses;
 use App\Models\MatrizDespesaDespachante;
@@ -13,7 +14,6 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -80,9 +80,8 @@ class BrokerExpenseResource extends Resource
                 Select::make('ref_equipamento')
                     ->label('Equipamento')
                     ->options(fn () => TipoContainer::orderBy('nome')->pluck('nome', 'tipo_container_id')),
-                TextInput::make('expense_value')
+                DecimalInput::make('expense_value')
                     ->label('Valor Padrão')
-                    ->numeric()
                     ->required(),
                 Select::make('type')
                     ->label('Tipo de reserva')

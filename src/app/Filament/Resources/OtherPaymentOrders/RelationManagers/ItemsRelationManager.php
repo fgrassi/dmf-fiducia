@@ -5,11 +5,11 @@ namespace App\Filament\Resources\OtherPaymentOrders\RelationManagers;
 use App\Actions\PaymentOrders\EditPaymentIof;
 use App\Actions\PaymentOrders\Other\EditOtherOrderItem;
 use App\Actions\PaymentOrders\Other\RemoveOtherOrderItem;
+use App\Filament\Support\DecimalInput;
 use App\Models\OrdemPagamentoItem;
 use App\Services\Cobranca\ChargeDetails;
 use DomainException;
 use Filament\Actions\Action;
-use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -41,7 +41,7 @@ class ItemsRelationManager extends RelationManager
             ->modalHeading('Alterar Despesas Financeiras/IOF')
             ->modalWidth('sm')
             ->fillForm(fn () => ['iof' => $this->getOwnerRecord()->valor_iof])
-            ->schema([TextInput::make('iof')->label('Despesas Financeiras/IOF (R$)')->numeric()->minValue(0)->required()])
+            ->schema([DecimalInput::make('iof')->label('Despesas Financeiras/IOF (R$)')->minValue(0)->required()])
             ->action(function (array $data, Action $action) {
                 try {
                     app(EditPaymentIof::class)->order($this->getOwnerRecord(), (float) $data['iof'], auth()->id());
@@ -118,7 +118,7 @@ class ItemsRelationManager extends RelationManager
                     ->modalWidth('sm')
                     ->modalHeading('Informe o novo valor da taxa')
                     ->fillForm(fn (OrdemPagamentoItem $record) => ['rate' => $record->current_rate_value])
-                    ->schema([TextInput::make('rate')->label('Taxa')->numeric()->required()])
+                    ->schema([DecimalInput::make('rate')->label('Taxa')->required()])
                     ->action(function (array $data, OrdemPagamentoItem $record) {
                         $item = app(EditOtherOrderItem::class)->rate($record, (float) $data['rate']);
                         Notification::make()->title('Valor do item: R$ '.number_format((float) $item->item_value, 2, ',', '.'))->success()->send();
@@ -129,7 +129,7 @@ class ItemsRelationManager extends RelationManager
                     ->modalWidth('sm')
                     ->modalHeading('Informe o novo índice')
                     ->fillForm(fn (OrdemPagamentoItem $record) => ['index' => $record->indice])
-                    ->schema([TextInput::make('index')->label('Índice')->numeric()->required()])
+                    ->schema([DecimalInput::make('index')->label('Índice')->required()])
                     ->action(function (array $data, OrdemPagamentoItem $record) {
                         $item = app(EditOtherOrderItem::class)->index($record, (float) $data['index']);
                         Notification::make()->title('Valor do item: R$ '.number_format((float) $item->item_value, 2, ',', '.'))->success()->send();
@@ -140,7 +140,7 @@ class ItemsRelationManager extends RelationManager
                     ->modalWidth('sm')
                     ->modalHeading('Informe o valor unitário atualizado')
                     ->fillForm(fn (OrdemPagamentoItem $record) => ['unit' => $record->unitary_value])
-                    ->schema([TextInput::make('unit')->label('Valor unitário')->numeric()->required()])
+                    ->schema([DecimalInput::make('unit')->label('Valor unitário')->required()])
                     ->action(function (array $data, OrdemPagamentoItem $record) {
                         $item = app(EditOtherOrderItem::class)->unitValue($record, (float) $data['unit']);
                         Notification::make()->title('Valor do item: R$ '.number_format((float) $item->item_value, 2, ',', '.'))->success()->send();

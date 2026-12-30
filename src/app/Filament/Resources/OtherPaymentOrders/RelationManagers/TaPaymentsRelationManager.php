@@ -3,11 +3,11 @@
 namespace App\Filament\Resources\OtherPaymentOrders\RelationManagers;
 
 use App\Actions\PaymentOrders\Other\EditTaPayment;
+use App\Filament\Support\DecimalInput;
 use App\Models\TaBaixa;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\Summarizers\Sum;
@@ -83,8 +83,8 @@ class TaPaymentsRelationManager extends RelationManager
                         'date' => $record->data_pagamento?->toDateString(),
                     ])
                     ->schema([
-                        TextInput::make('rate')->label('Taxa')->numeric()->minValue(0.0001)->required(),
-                        TextInput::make('paid')->label('Valor pago (R$)')->numeric()->minValue(0.01)->required(),
+                        DecimalInput::make('rate')->label('Taxa')->minValue(0.0001)->required(),
+                        DecimalInput::make('paid')->label('Valor pago (R$)')->minValue(0.01)->required(),
                         DatePicker::make('date')->label('Data de pagamento')->required(),
                     ])
                     ->action(function (array $data, TaBaixa $record, Action $action) {

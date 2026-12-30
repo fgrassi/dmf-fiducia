@@ -5,11 +5,11 @@ namespace App\Filament\Resources\OtherPaymentOrders\RelationManagers;
 use App\Actions\PaymentOrders\EditPaymentIof;
 use App\Actions\PaymentOrders\Other\DeleteOtherPaymentInstruction;
 use App\Actions\PaymentOrders\Other\OtherPaymentInstructionPdf;
+use App\Filament\Support\DecimalInput;
 use App\Models\InstrucaoPagamentoOutros;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
-use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\Summarizers\Summarizer;
@@ -78,7 +78,7 @@ class InstructionsRelationManager extends RelationManager
                     ->icon('heroicon-o-pencil-square')
                     ->modalWidth('sm')
                     ->fillForm(fn (InstrucaoPagamentoOutros $record) => ['iof' => $record->valor_iof])
-                    ->schema([TextInput::make('iof')->label('IOF (R$)')->numeric()->minValue(0)->required()])
+                    ->schema([DecimalInput::make('iof')->label('IOF (R$)')->minValue(0)->required()])
                     ->action(function (array $data, InstrucaoPagamentoOutros $record, Action $action) {
                         try {
                             app(EditPaymentIof::class)->instruction($record, (float) $data['iof'], auth()->id());

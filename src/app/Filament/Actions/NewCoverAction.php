@@ -4,6 +4,7 @@ namespace App\Filament\Actions;
 
 use App\Actions\AccountingCovers\CreateCover;
 use App\Actions\AccountingCovers\ListPendingCoverValues;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\Embarque;
 use DomainException;
@@ -55,13 +56,11 @@ class NewCoverAction
                     ->label('Moeda')
                     ->options(fn () => CmnCurrency::orderBy('name')->pluck('name', 'id')->all())
                     ->required(),
-                TextInput::make('commission')
+                DecimalInput::make('commission')
                     ->label('Comissão')
-                    ->numeric()
                     ->default(0),
-                TextInput::make('rate')
+                DecimalInput::make('rate')
                     ->label('Valor Cotação')
-                    ->numeric()
                     ->default(0),
                 Toggle::make('select_all')
                     ->label('Todos')
@@ -113,9 +112,8 @@ class NewCoverAction
                     ->label('Despesa')
                     ->disabled()
                     ->dehydrated(false),
-                TextInput::make('value')
+                DecimalInput::make('value')
                     ->label('Valor')
-                    ->numeric()
                     ->live(onBlur: true)
                     ->disabled(! $editable)
                     ->required($editable),
@@ -154,7 +152,7 @@ class NewCoverAction
      */
     private static function total(Get $get, array $sum, array $subtract = []): float
     {
-        $total = fn (array $names) => collect($names)->sum(fn (string $name) => collect($get($name) ?? [])->sum(fn (array $row) => (float) ($row['value'] ?? 0)));
+        $total = fn (array $names) => collect($names)->sum(fn (string $name) => collect($get($name) ?? [])->sum(fn (array $row) => DecimalInput::toFloat($row['value'] ?? 0)));
 
         return $total(array_diff($sum, $subtract)) - $total($subtract);
     }

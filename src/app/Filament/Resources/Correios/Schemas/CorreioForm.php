@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Correios\Schemas;
 
+use App\Filament\Support\DecimalInput;
 use App\Models\ControleCorreio;
 use App\Models\Embarque;
 use App\Models\Estado;
@@ -40,9 +41,8 @@ class CorreioForm
                 ->default('n')
                 ->selectablePlaceholder(false)
                 ->required(),
-            TextInput::make('valor')
+            DecimalInput::make('valor')
                 ->label('Valor')
-                ->numeric()
                 ->minValue(0),
         ];
     }

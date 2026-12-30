@@ -6,6 +6,7 @@ use App\Actions\Comissoes\ChangeCommissionType;
 use App\Actions\Comissoes\ExportShippingCommissionsReport;
 use App\Actions\Comissoes\PayCommission;
 use App\Actions\Comissoes\ShippingCommissionsReport;
+use App\Filament\Support\DecimalInput;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -193,13 +194,11 @@ class ShippingCommissions extends Page implements HasTable
             ->modalHeading('Adicionar novo pagamento')
             ->modalWidth('md')
             ->schema([
-                TextInput::make('valor_total')
+                DecimalInput::make('valor_total')
                     ->label('Valor total')
-                    ->required()
-                    ->numeric(),
-                TextInput::make('taxa')
-                    ->label('Taxa')
-                    ->numeric(),
+                    ->required(),
+                DecimalInput::make('taxa')
+                    ->label('Taxa'),
                 DatePicker::make('data_pagamento')
                     ->label('Data do pagamento')
                     ->required()

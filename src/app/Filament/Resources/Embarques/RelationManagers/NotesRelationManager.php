@@ -11,13 +11,13 @@ use App\Actions\Booking\Notes\SendNote;
 use App\Actions\Booking\Notes\ToggleNoteNeed;
 use App\Actions\Booking\Notes\UpdateNote;
 use App\Enums\NoteType;
+use App\Filament\Support\DecimalInput;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Grid;
@@ -53,19 +53,17 @@ abstract class NotesRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         $debit = $this->type() === NoteType::Debit;
-        $money = fn (string $name, string $label) => TextInput::make($name)
+        $money = fn (string $name, string $label) => DecimalInput::make($name)
             ->label($label)
-            ->numeric()
             ->step(0.01);
 
         return $schema
             ->components([
                 Grid::make(3)
                     ->schema([
-                        TextInput::make('dolar_rate')
+                        DecimalInput::make('dolar_rate')
                             ->label('Cotação da moeda')
                             ->required()
-                            ->numeric()
                             ->step(0.0001),
                         $money('due_to_dmf', 'Due to DMF')
                             ->required(),
@@ -186,15 +184,13 @@ abstract class NotesRelationManager extends RelationManager
                     ->modalHeading('Converter nota para EURO')
                     ->modalDescription('Não será possível desfazer esta operação. O PDF é gerado de novo.')
                     ->schema(fn (Model $record) => [
-                        TextInput::make('euro_rate')
+                        DecimalInput::make('euro_rate')
                             ->label('Cotação do EURO')
                             ->required()
-                            ->numeric()
                             ->step(0.0001),
-                        TextInput::make('factor')
+                        DecimalInput::make('factor')
                             ->label('Fator de conversão')
                             ->required()
-                            ->numeric()
                             ->step(0.0001)
                             ->default($record->fator_conversao ?: null),
                     ])

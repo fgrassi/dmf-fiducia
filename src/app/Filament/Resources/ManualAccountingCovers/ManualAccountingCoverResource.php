@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ManualAccountingCovers;
 
 use App\Filament\Resources\ManualAccountingCovers\Pages\ListManualAccountingCovers;
 use App\Filament\Resources\ManualAccountingCovers\Tables\ManualAccountingCoversTable;
+use App\Filament\Support\DecimalInput;
 use App\Models\CapaProcessoManual;
 use App\Models\CmnCurrency;
 use App\Models\FinExpenses;
@@ -54,9 +55,8 @@ class ManualAccountingCoverResource extends Resource
                     ->label('Moeda')
                     ->options($currencies)
                     ->required(),
-                TextInput::make('valor_cotacao')
+                DecimalInput::make('valor_cotacao')
                     ->label('Valor Cotação')
-                    ->numeric()
                     ->default(0),
                 DatePicker::make('payment_date')
                     ->label('Data de Pagamento')
@@ -64,9 +64,8 @@ class ManualAccountingCoverResource extends Resource
                 Select::make('moeda_usd_eur')
                     ->label('Moeda do Lucro USD/EUR')
                     ->options($currencies),
-                TextInput::make('valor_usd_eur')
+                DecimalInput::make('valor_usd_eur')
                     ->label('Lucro USD/EUR')
-                    ->numeric()
                     ->default(0),
                 Select::make('ref_expense')
                     ->label('Despesa')
@@ -79,17 +78,15 @@ class ManualAccountingCoverResource extends Resource
                     ->label('Moeda Compra')
                     ->options($currencies)
                     ->required(),
-                TextInput::make('buying_rate')
+                DecimalInput::make('buying_rate')
                     ->label('Valor Compra')
-                    ->numeric()
                     ->default(0),
                 Select::make('ref_currency_sr')
                     ->label('Moeda Venda')
                     ->options($currencies)
                     ->required(),
-                TextInput::make('selling_rate')
+                DecimalInput::make('selling_rate')
                     ->label('Valor Venda')
-                    ->numeric()
                     ->default(0),
             ]);
     }

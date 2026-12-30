@@ -3,6 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Actions\CurrencyRates\SaveRateValue;
+use App\Filament\Support\DecimalInput;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -55,9 +56,8 @@ class RateValueAction
 
     private static function rateInput(): TextInput
     {
-        return TextInput::make('rate')
+        return DecimalInput::make('rate')
             ->label('Valor')
-            ->numeric()
             ->required();
     }
 

@@ -7,6 +7,7 @@ use App\Actions\CotacaoXls\CarrierNotes;
 use App\Actions\CotacaoXls\ImportMatrices;
 use App\Actions\CotacaoXls\SaveRoute;
 use App\Filament\Resources\CotacoesXls\CotacaoXlsResource;
+use App\Filament\Support\DecimalInput;
 use App\Models\Armador;
 use App\Models\CmnCurrency;
 use App\Models\CotacaoXlsItem;
@@ -195,13 +196,11 @@ class RoutesRelationManager extends RelationManager
                         ->label('Moeda')
                         ->required()
                         ->options(fn () => CmnCurrency::query()->orderBy('name')->pluck('symbol', 'id')),
-                    TextInput::make('valor')
+                    DecimalInput::make('valor')
                         ->label('Valor')
-                        ->numeric()
                         ->step(0.01),
-                    TextInput::make('profit')
+                    DecimalInput::make('profit')
                         ->label('Profit')
-                        ->numeric()
                         ->step(0.01),
                 ])
                 ->action(fn (CotacaoXlsItem $record, array $data) => self::freight($record, $equipment)?->update([

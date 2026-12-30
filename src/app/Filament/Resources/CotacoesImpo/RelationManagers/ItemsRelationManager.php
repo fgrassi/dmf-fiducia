@@ -6,6 +6,7 @@ use App\Actions\CotacaoImpo\ImportMatrixValues;
 use App\Actions\CotacaoImpo\ItemChecks;
 use App\Actions\CotacaoImpo\SaveItem;
 use App\Actions\CotacaoImpo\SellAtCost;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\CotacaoImpoItem;
 use App\Models\FinExpenses;
@@ -295,9 +296,8 @@ class ItemsRelationManager extends RelationManager
 
     private static function amount(string $name, string $label): TextInput
     {
-        return TextInput::make($name)
+        return DecimalInput::make($name)
             ->label($label)
-            ->numeric()
             ->minValue(0)
             ->maxValue(99999999);
     }

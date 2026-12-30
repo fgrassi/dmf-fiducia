@@ -17,6 +17,7 @@ use App\Actions\Cobranca\Generation\GenerateManualCharge;
 use App\Actions\PaymentOrders\Generation\GeneratePaymentOrders;
 use App\Actions\PaymentOrders\Other\GenerateOtherPaymentOrders;
 use App\Enums\NoteType;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\FinExpenses;
 use App\Models\FinExpensesValues;
@@ -31,7 +32,6 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -172,38 +172,32 @@ class ExpensesRelationManager extends RelationManager
                             ->disabled($costLocked)
                             ->required()
                             ->options($currencies),
-                        TextInput::make('buying_rate')
+                        DecimalInput::make('buying_rate')
                             ->label('Custo')
                             ->disabled($costLocked)
-                            ->required()
-                            ->numeric(),
-                        TextInput::make('br_min')
+                            ->required(),
+                        DecimalInput::make('br_min')
                             ->label('Custo Mínimo')
-                            ->disabled($costLocked)
-                            ->numeric(),
+                            ->disabled($costLocked),
                         Select::make('ref_currency_sr')
                             ->label('Moeda Venda')
                             ->required(fn (Get $get) => ! $airImport && ! $hidden($get))
                             ->disabled($saleOff)
                             ->options($currencies),
-                        TextInput::make('selling_rate')
+                        DecimalInput::make('selling_rate')
                             ->label('Venda')
                             ->required(fn (Get $get) => ! $airImport && ! $hidden($get))
-                            ->disabled($saleOff)
-                            ->numeric(),
-                        TextInput::make('sr_min')
+                            ->disabled($saleOff),
+                        DecimalInput::make('sr_min')
                             ->label('Venda Mínima')
-                            ->disabled($saleOff)
-                            ->numeric(),
-                        TextInput::make('selling_rate_perc')
+                            ->disabled($saleOff),
+                        DecimalInput::make('selling_rate_perc')
                             ->label('Venda (%)')
                             ->disabled($saleOff)
-                            ->numeric()
                             ->visible($booking->tipo_embarque === 'a'),
-                        TextInput::make('profit')
+                        DecimalInput::make('profit')
                             ->label('Profit')
                             ->disabled($saleOff)
-                            ->numeric()
                             ->visible($booking->tipo_embarque === 'a'),
                     ]),
                 Grid::make(3)

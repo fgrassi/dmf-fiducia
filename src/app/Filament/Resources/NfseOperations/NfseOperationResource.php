@@ -6,6 +6,7 @@ use App\Filament\Resources\NfseOperations\Pages\CreateNfseOperation;
 use App\Filament\Resources\NfseOperations\Pages\EditNfseOperation;
 use App\Filament\Resources\NfseOperations\Pages\ListNfseOperations;
 use App\Filament\Resources\NfseOperations\RelationManagers\ExpenseLinksRelationManager;
+use App\Filament\Support\DecimalInput;
 use App\Filament\Support\OperationBadge;
 use App\Models\ConfigNfseOperacao;
 use Filament\Actions\Action;
@@ -78,9 +79,8 @@ class NfseOperationResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        $percent = fn (string $name, string $label) => TextInput::make($name)
+        $percent = fn (string $name, string $label) => DecimalInput::make($name)
             ->label($label)
-            ->numeric()
             ->step('any')
             ->suffix('%');
 

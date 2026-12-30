@@ -11,6 +11,7 @@ use App\Actions\Booking\Creation\SaveInsuranceData;
 use App\Actions\Booking\Creation\TransitTimeCheck;
 use App\Actions\Booking\UpdateBooking;
 use App\Actions\Companies\SaveCompany;
+use App\Filament\Support\DecimalInput;
 use App\Filament\Support\ReportFields;
 use App\Models\Container;
 use App\Models\Embarque;
@@ -232,13 +233,11 @@ class EmbarqueForm
                 TextInput::make('observacaoint')
                     ->label('Freight status'),
                 ...($this->mode === 'a' && ! $export ? [
-                    TextInput::make('peso_cotacao')
+                    DecimalInput::make('peso_cotacao')
                         ->label('Peso cotação')
-                        ->numeric()
                         ->default(0),
-                    TextInput::make('volume_cotacao')
+                    DecimalInput::make('volume_cotacao')
                         ->label('Volume cotação')
-                        ->numeric()
                         ->default(0),
                 ] : []),
                 Textarea::make('invoice')
@@ -377,9 +376,8 @@ class EmbarqueForm
                         ->options($currencies)
                         ->default(1)
                         ->selectablePlaceholder(false),
-                    TextInput::make("seguro.{$amount}")
+                    DecimalInput::make("seguro.{$amount}")
                         ->label($labels[$amount])
-                        ->numeric()
                         ->default(0),
                 ])->all(),
             ]);
@@ -908,9 +906,8 @@ class EmbarqueForm
         $maritime = $this->mode === 'm';
         $measures = $this->mode !== 'm' || ! $import;
         $isNew = fn (Get $get): bool => blank($get('mercadoria_id'));
-        $number = fn (string $name, string $label) => TextInput::make($name)
-            ->label($label)
-            ->numeric();
+        $number = fn (string $name, string $label) => DecimalInput::make($name)
+            ->label($label);
 
         return Section::make('Mercadoria')
             ->schema([

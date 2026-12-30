@@ -7,6 +7,7 @@ use App\Actions\PaymentOrders\Other\DeleteOtherPaymentOrder;
 use App\Actions\PaymentOrders\Other\OtherOrderParties;
 use App\Actions\PaymentOrders\Other\RecalculateOtherPaymentOrder;
 use App\Filament\Resources\OtherPaymentOrders\OtherPaymentOrderResource;
+use App\Filament\Support\DecimalInput;
 use App\Models\FinPaymentOrder;
 use App\Models\OrdemPagamento;
 use DomainException;
@@ -139,9 +140,8 @@ class ViewOtherPaymentOrder extends ViewRecord
             ->get(['c.id', 'c.name', 'c.symbol']);
 
         foreach ($currencies as $currency) {
-            $blocks[] = TextInput::make("rates.{$currency->id}")
+            $blocks[] = DecimalInput::make("rates.{$currency->id}")
                 ->label("{$currency->name} ({$currency->symbol})")
-                ->numeric()
                 ->required();
         }
 

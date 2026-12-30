@@ -9,6 +9,7 @@ use App\Filament\Resources\CotacoesImpoAereo\Pages\EditCotacaoImpoAereo;
 use App\Filament\Resources\CotacoesImpoAereo\Pages\ListCotacoesImpoAereo;
 use App\Filament\Resources\CotacoesImpoAereo\RelationManagers\ItemsRelationManager;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueForm;
+use App\Filament\Support\DecimalInput;
 use App\Models\CotacaoImpoAereo;
 use App\Models\Pessoa;
 use App\Models\Porto;
@@ -113,7 +114,7 @@ class CotacaoImpoAereoResource extends Resource
                             ->required(),
                         self::measure('peso', 'Peso (kg)'),
                         self::measure('volume', 'Volume (m³)'),
-                        Text::make(fn (Get $get) => 'Fator: '.number_format(CotacaoImpoAereo::weightFactor((float) $get('peso'), (float) $get('volume')), 3, ',', '.')),
+                        Text::make(fn (Get $get) => 'Fator: '.number_format(CotacaoImpoAereo::weightFactor(DecimalInput::toFloat($get('peso')), DecimalInput::toFloat($get('volume'))), 3, ',', '.')),
                         Select::make('mostra_somatorio_iof')
                             ->label('Mostrar somatório IOF')
                             ->options(self::YES_NO)
@@ -261,9 +262,8 @@ class CotacaoImpoAereoResource extends Resource
 
     private static function measure(string $name, string $label): TextInput
     {
-        return TextInput::make($name)
+        return DecimalInput::make($name)
             ->label($label)
-            ->numeric()
             ->minValue(0)
             ->maxValue(99999999)
             ->live(onBlur: true);

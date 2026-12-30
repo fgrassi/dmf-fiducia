@@ -5,6 +5,7 @@ namespace App\Filament\Resources\AgentDirectory\Tables;
 use App\Actions\AgentDirectory\SaveDirectoryAgent;
 use App\Filament\Resources\AgentDirectory\AgentDirectoryResource;
 use App\Filament\Resources\Agents\AgentResource;
+use App\Filament\Support\DecimalInput;
 use App\Models\AgentePais;
 use App\Models\Pais;
 use Filament\Actions\Action;
@@ -130,9 +131,8 @@ class DirectoryAgentsTable
                     ->placeholder('Não Definido'),
                 Toggle::make('restricao_exw')
                     ->label('Restrição EXW'),
-                TextInput::make('valor_restricao_exw')
+                DecimalInput::make('valor_restricao_exw')
                     ->label('Valor Restrição')
-                    ->numeric()
                     ->step(0.01),
                 Toggle::make('usar_bl_agente')
                     ->label('Usar BL do Agente')

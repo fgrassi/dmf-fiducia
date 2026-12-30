@@ -3,13 +3,13 @@
 namespace App\Filament\Resources\DefaultRates;
 
 use App\Filament\Resources\DefaultRates\Pages\ManageDefaultRates;
+use App\Filament\Support\DecimalInput;
 use App\Models\FinCurrenciesRates;
 use App\Models\FinDefaultRates;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -49,9 +49,8 @@ class DefaultRateResource extends Resource
                     ->label('Cotação')
                     ->options(fn () => FinCurrenciesRates::with('currency')->orderBy('name')->get()->pluck('label', 'id'))
                     ->required(),
-                TextInput::make('default_tax')
+                DecimalInput::make('default_tax')
                     ->label('Taxa Padrão (%)')
-                    ->numeric()
                     ->required(),
             ]);
     }

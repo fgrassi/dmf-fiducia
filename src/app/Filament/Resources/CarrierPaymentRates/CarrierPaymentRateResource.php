@@ -6,6 +6,7 @@ use App\Actions\CurrencyRates\SaveRateValue;
 use App\Filament\Actions\RateValueAction;
 use App\Filament\Resources\CarrierPaymentRates\Pages\ManageCarrierPaymentRates;
 use App\Filament\Resources\CurrencyRates\CurrencyRateResource;
+use App\Filament\Support\DecimalInput;
 use App\Models\Armador;
 use App\Models\CmnCurrency;
 use App\Models\FinCurrenciesRates;
@@ -14,7 +15,6 @@ use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -73,9 +73,8 @@ class CarrierPaymentRateResource extends Resource
                 Select::make('fin_currencies_rates_id')
                     ->label('Cotação')
                     ->options(fn () => FinCurrenciesRates::orderBy('name')->pluck('name', 'id')),
-                TextInput::make('fator')
-                    ->label('Fator (%)')
-                    ->numeric(),
+                DecimalInput::make('fator')
+                    ->label('Fator (%)'),
             ]);
     }
 

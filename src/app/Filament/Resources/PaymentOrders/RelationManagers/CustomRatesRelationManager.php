@@ -4,6 +4,7 @@ namespace App\Filament\Resources\PaymentOrders\RelationManagers;
 
 use App\Actions\PaymentOrders\DeleteOrderCustomRate;
 use App\Actions\PaymentOrders\SaveOrderCustomRate;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\FinCustomPaymentOrderCurrencyRate;
 use App\Services\Cobranca\ChargeDetails;
@@ -12,7 +13,6 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -47,10 +47,9 @@ class CustomRatesRelationManager extends RelationManager
                     ->label('Despesa')
                     ->placeholder('Toda a moeda')
                     ->options(fn () => $this->expenseOptions()),
-                TextInput::make('custom_rate')
+                DecimalInput::make('custom_rate')
                     ->label('Valor Negociado')
                     ->required()
-                    ->numeric()
                     ->minValue(0.0001),
                 Textarea::make('note')
                     ->label('Observações'),

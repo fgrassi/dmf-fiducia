@@ -8,6 +8,7 @@ use App\Actions\Expenses\DuplicateExpense;
 use App\Actions\Expenses\ManageExpenseFiles;
 use App\Actions\Expenses\SaveExpense;
 use App\Filament\Resources\CompanyExpenses\Pages\ManageCompanyExpenses;
+use App\Filament\Support\DecimalInput;
 use App\Models\CategoriaDespesa;
 use App\Models\CentroCusto;
 use App\Models\CmnBanks;
@@ -86,10 +87,9 @@ class CompanyExpenseResource extends Resource
                 Select::make('empresa')
                     ->label('Empresa')
                     ->options(Despesa::COMPANIES),
-                TextInput::make('valor')
+                DecimalInput::make('valor')
                     ->label('Valor')
-                    ->required()
-                    ->numeric(),
+                    ->required(),
                 Select::make('moeda_id')
                     ->label('Moeda')
                     ->options(fn () => self::currencies()),
@@ -228,7 +228,7 @@ class CompanyExpenseResource extends Resource
                     ->schema([
                         Grid::make(3)->schema([
                             TextInput::make('descricao')->label('Descrição'),
-                            TextInput::make('valor')->label('Valor')->numeric(),
+                            DecimalInput::make('valor')->label('Valor'),
                             TextInput::make('nota_fiscal')->label('Nota Fiscal'),
                             TextInput::make('observacao')->label('Observação'),
                             DatePicker::make('prevista_de')->label('Data prevista de'),
@@ -406,12 +406,12 @@ class CompanyExpenseResource extends Resource
                     Select::make('tipo_pagamento')->label('Tipo de Pagamento')->options(Despesa::PAYMENT_TYPES)->required(),
                     Select::make('banco_id')->label('Banco')->options(fn () => self::banks()),
                     TextInput::make('nota_fiscal')->label('Nota Fiscal')->maxLength(50),
-                    TextInput::make('juros')->label('Juros')->numeric(),
-                    TextInput::make('multa')->label('Multa')->numeric(),
-                    TextInput::make('desconto')->label('Desconto')->numeric(),
+                    DecimalInput::make('juros')->label('Juros'),
+                    DecimalInput::make('multa')->label('Multa'),
+                    DecimalInput::make('desconto')->label('Desconto'),
                     Select::make('moeda_id')->label('Moeda')->options(fn () => self::currencies()),
-                    TextInput::make('taxa')->label('Taxa')->numeric(),
-                    TextInput::make('valor')->label('Valor')->numeric()->required(),
+                    DecimalInput::make('taxa')->label('Taxa'),
+                    DecimalInput::make('valor')->label('Valor')->required(),
                 ]),
             ])
             ->action(function (array $data, Despesa $record, ConfirmExpensePayment $confirm) {

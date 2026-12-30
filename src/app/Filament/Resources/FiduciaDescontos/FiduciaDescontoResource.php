@@ -3,13 +3,13 @@
 namespace App\Filament\Resources\FiduciaDescontos;
 
 use App\Filament\Resources\FiduciaDescontos\Pages\ManageFiduciaDescontos;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\FiduciaDesconto;
 use App\Models\Pessoa;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -67,10 +67,9 @@ class FiduciaDescontoResource extends Resource
                     ->label('Moeda')
                     ->required()
                     ->options(fn () => CmnCurrency::orderBy('name')->pluck('name', 'id')->all()),
-                TextInput::make('valor')
+                DecimalInput::make('valor')
                     ->label('Valor')
                     ->required()
-                    ->numeric()
                     ->minValue(0),
             ]);
     }

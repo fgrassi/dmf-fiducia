@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ExpenseMatrix;
 
 use App\Actions\Carriers\UpdateMatrixExpense;
 use App\Filament\Resources\ExpenseMatrix\Pages\ManageExpenseMatrix;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\FinExpenses;
 use App\Models\FinExpensesMatrix;
@@ -12,7 +13,6 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -116,20 +116,16 @@ class ExpenseMatrixResource extends Resource
                     ->label('Tipo de cobrança')
                     ->options(self::BILLINGS)
                     ->required(),
-                TextInput::make('expense_value')
+                DecimalInput::make('expense_value')
                     ->label('Valor Padrão')
-                    ->numeric()
                     ->required(),
-                TextInput::make('imo_value')
-                    ->label('Valor IMO')
-                    ->numeric(),
-                TextInput::make('compra_minimo')
+                DecimalInput::make('imo_value')
+                    ->label('Valor IMO'),
+                DecimalInput::make('compra_minimo')
                     ->label('Custo Mínimo')
-                    ->numeric()
                     ->disabled(fn (?FinExpensesMatrix $record) => $record && $record->expense?->ref_unity != 3),
-                TextInput::make('venda_minimo')
+                DecimalInput::make('venda_minimo')
                     ->label('Venda Mínima')
-                    ->numeric()
                     ->disabled(fn (?FinExpensesMatrix $record) => $record && $record->expense?->ref_unity != 3),
                 Select::make('pais_origem_id')
                     ->label('País de Origem')

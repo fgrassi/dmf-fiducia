@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Companies\Schemas;
 
 use App\Actions\Companies\LookupCompanyCnpj;
 use App\Filament\Actions\SearchCityAction;
+use App\Filament\Support\DecimalInput;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
@@ -155,9 +156,8 @@ class CompanyForm
                 Section::make('Comercial')
                     ->columns(2)
                     ->schema([
-                        TextInput::make('per_desc')
-                            ->label('Percentual de desconto')
-                            ->numeric(),
+                        DecimalInput::make('per_desc')
+                            ->label('Percentual de desconto'),
                         Select::make('ctt_agente')
                             ->label('Mostrar contato do agente na origem')
                             ->options(self::YES_NO_INT)

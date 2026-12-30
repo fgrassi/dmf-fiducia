@@ -2,13 +2,13 @@
 
 namespace App\Filament\Resources\Carriers\RelationManagers;
 
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\DepositoGarantia;
 use App\Models\TipoContainer;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -35,9 +35,8 @@ class GuaranteeDepositsRelationManager extends RelationManager
                     ->options(fn () => TipoContainer::orderBy('nome')->pluck('nome', 'tipo_container_id'))
                     ->searchable()
                     ->required(),
-                TextInput::make('valor')
+                DecimalInput::make('valor')
                     ->label('Valor')
-                    ->numeric()
                     ->required(),
                 Select::make('ref_currency')
                     ->label('Moeda')

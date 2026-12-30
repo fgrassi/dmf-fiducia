@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Expenses;
 
 use App\Filament\Resources\Expenses\Pages\ManageExpenses;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\FinExpenses;
 use App\Models\FinExpensesUnity;
@@ -68,13 +69,11 @@ class ExpenseResource extends Resource
                 Select::make('ref_currency')
                     ->label('Moeda (LCL)')
                     ->options(fn () => CmnCurrency::orderBy('name')->pluck('name', 'id')),
-                TextInput::make('min_value')
+                DecimalInput::make('min_value')
                     ->label('Valor Mínimo (LCL)')
-                    ->numeric()
                     ->minValue(0),
-                TextInput::make('min_value_br')
+                DecimalInput::make('min_value_br')
                     ->label('Valor Mínimo Compra (LCL)')
-                    ->numeric()
                     ->minValue(0),
             ]);
     }

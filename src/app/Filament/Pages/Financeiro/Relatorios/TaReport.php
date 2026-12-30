@@ -6,6 +6,7 @@ use App\Actions\Financeiro\ExportTaReport;
 use App\Actions\Financeiro\GiveTaPayment;
 use App\Actions\Financeiro\TaReport as TaReportQuery;
 use App\Filament\Resources\OtherPaymentOrders\OtherPaymentOrderResource;
+use App\Filament\Support\DecimalInput;
 use App\Models\Pessoa;
 use App\Services\Cobranca\ChargeDetails;
 use App\Services\LegacyMath;
@@ -235,18 +236,17 @@ class TaReport extends Page implements HasTable
                         ];
                     })
                     ->schema([
-                        TextInput::make('taxa')
+                        DecimalInput::make('taxa')
                             ->label('Nova taxa de câmbio')
-                            ->numeric()
                             ->required()
                             ->minValue(0.0001)
                             ->live(onBlur: true)
                             ->afterStateUpdated(function (Get $get, Set $set, $state) {
-                                if ((float) $state <= 0) {
+                                if (($rate = DecimalInput::toFloat($state)) <= 0) {
                                     return;
                                 }
 
-                                collect($get('pagamentos'))->each(fn (array $item, string $key) => $set("pagamentos.{$key}.valor_pago", LegacyMath::round((float) $item['saldo'] * (float) $state, 2)));
+                                collect($get('pagamentos'))->each(fn (array $item, string $key) => $set("pagamentos.{$key}.valor_pago", DecimalInput::format(LegacyMath::round((float) $item['saldo'] * $rate, 2))));
                             }),
                         Repeater::make('pagamentos')
                             ->label('Reservas')
@@ -265,9 +265,8 @@ class TaReport extends Page implements HasTable
                                             ->label('Saldo (TA)')
                                             ->disabled()
                                             ->dehydrated(false),
-                                        TextInput::make('valor_pago')
+                                        DecimalInput::make('valor_pago')
                                             ->label('Valor pago (R$)')
-                                            ->numeric()
                                             ->required()
                                             ->minValue(0.01),
                                     ]),

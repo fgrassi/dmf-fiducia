@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CompanyRates;
 
 use App\Filament\Resources\CompanyRates\Pages\ManageCompanyRates;
+use App\Filament\Support\DecimalInput;
 use App\Models\FinCompaniesRates;
 use App\Models\FinCurrenciesRates;
 use App\Models\Pessoa;
@@ -10,7 +11,6 @@ use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -62,9 +62,8 @@ class CompanyRateResource extends Resource
                     ->label('Cotação')
                     ->options(fn () => FinCurrenciesRates::with('currency')->orderBy('name')->get()->pluck('label', 'id'))
                     ->required(),
-                TextInput::make('tax')
+                DecimalInput::make('tax')
                     ->label('Taxa (%)')
-                    ->numeric()
                     ->required(),
             ]);
     }

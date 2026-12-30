@@ -9,6 +9,7 @@ use App\Filament\Resources\CotacoesSeguro\Pages\CreateCotacaoSeguro;
 use App\Filament\Resources\CotacoesSeguro\Pages\EditCotacaoSeguro;
 use App\Filament\Resources\CotacoesSeguro\Pages\ListCotacoesSeguro;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueForm;
+use App\Filament\Support\DecimalInput;
 use App\Models\CmnCurrency;
 use App\Models\CotacaoSeguro;
 use App\Models\Pessoa;
@@ -187,12 +188,12 @@ class CotacaoSeguroResource extends Resource
     private static function calculator(): Action
     {
         $result = fn (callable $get) => app(InsuranceCalculator::class)(
-            (float) $get('fob'),
-            (float) $get('frete'),
+            DecimalInput::toFloat($get('fob')),
+            DecimalInput::toFloat($get('frete')),
             (bool) $get('incluir_despesas'),
-            (float) $get('custo_pct'),
-            (float) $get('venda_pct'),
-            (float) $get('profit_minimo'),
+            DecimalInput::toFloat($get('custo_pct')),
+            DecimalInput::toFloat($get('venda_pct')),
+            DecimalInput::toFloat($get('profit_minimo')),
         );
 
         return Action::make('calculadora')
@@ -202,8 +203,8 @@ class CotacaoSeguroResource extends Resource
             ->modalWidth('lg')
             ->modalSubmitActionLabel('Aplicar')
             ->fillForm(fn (Get $get) => [
-                'fob' => $get('valor_fob'),
-                'frete' => $get('valor_frete'),
+                'fob' => DecimalInput::parse($get('valor_fob')),
+                'frete' => DecimalInput::parse($get('valor_frete')),
                 'custo_pct' => InsuranceCalculator::COST_RATE,
                 'venda_pct' => InsuranceCalculator::SALE_RATE,
                 'profit_minimo' => InsuranceCalculator::MIN_PROFIT,
@@ -237,12 +238,12 @@ class CotacaoSeguroResource extends Resource
             ])
             ->action(function (array $data, Set $set) use ($result) {
                 $values = $result(fn (string $key) => $data[$key] ?? null);
-                $set('valor_fob', $data['fob']);
-                $set('valor_frete', $data['frete']);
-                $set('despesas', $values['despesas']);
-                $set('cobertura', $data['incluir_despesas'] ? null : $values['venda']);
-                $set('cobertura_despesa', $data['incluir_despesas'] ? $values['venda'] : null);
-                $set('custo_seguro', $values['custo']);
+                $set('valor_fob', DecimalInput::format($data['fob']));
+                $set('valor_frete', DecimalInput::format($data['frete']));
+                $set('despesas', DecimalInput::format($values['despesas']));
+                $set('cobertura', $data['incluir_despesas'] ? null : DecimalInput::format($values['venda']));
+                $set('cobertura_despesa', $data['incluir_despesas'] ? DecimalInput::format($values['venda']) : null);
+                $set('custo_seguro', DecimalInput::format($values['custo']));
             });
     }
 
@@ -297,9 +298,8 @@ class CotacaoSeguroResource extends Resource
 
     private static function money(string $name, string $label): TextInput
     {
-        return TextInput::make($name)
+        return DecimalInput::make($name)
             ->label($label)
-            ->numeric()
             ->minValue(0);
     }
 

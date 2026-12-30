@@ -42,14 +42,17 @@ class QuotationPrefill
             'contacts.cliente' => $this->parties->defaultContacts($q->pessoa_id, $operation),
         ];
 
+        // O formulário recebe por $set: um decimal em texto ("1.500") seria lido como milhar pelo DecimalInput.
+        $number = fn (mixed $value) => $value === null ? null : (float) $value;
+
         // seguro/criaSeguroCotacao (legado): além das partes e da rota, a observação e os valores, todos na moeda da cotação.
         if ($mode === 's') {
             return [
                 ...$fields,
                 'observacaoint' => $q->observacao,
-                'seguro.valor_fatura' => $q->valor_fob,
-                'seguro.valor_frete' => $q->valor_frete,
-                'seguro.despesas' => $q->despesas,
+                'seguro.valor_fatura' => $number($q->valor_fob),
+                'seguro.valor_frete' => $number($q->valor_frete),
+                'seguro.despesas' => $number($q->despesas),
                 ...collect(SaveInsuranceData::AMOUNTS)->mapWithKeys(fn (string $currency) => ["seguro.{$currency}" => $q->moeda_id])->all(),
             ];
         }
@@ -84,8 +87,8 @@ class QuotationPrefill
                 'via' => $q->rota,
                 'data_validade' => $q->validade,
                 'invoice' => $q->fatura,
-                'peso_cotacao' => $q->peso,
-                'volume_cotacao' => $q->volume,
+                'peso_cotacao' => $number($q->peso),
+                'volume_cotacao' => $number($q->volume),
             ];
         }
 

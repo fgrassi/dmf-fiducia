@@ -6,6 +6,7 @@ use App\Actions\PersonExpenses\SavePersonExpense;
 use App\Actions\PersonExpenses\UpdatePersonExpenseValue;
 use App\Filament\Resources\BrokerExpenses\BrokerExpenseResource;
 use App\Filament\Resources\PersonExpenses\Pages\ManagePersonExpenses;
+use App\Filament\Support\DecimalInput;
 use App\Filament\Support\ReportFields;
 use App\Models\CmnCurrency;
 use App\Models\FinExpenses;
@@ -105,19 +106,16 @@ class PersonExpenseResource extends Resource
                     ->label('Moeda Venda (S/R)')
                     ->options(fn () => CmnCurrency::orderBy('name')->pluck('symbol', 'id'))
                     ->required(),
-                TextInput::make('expense_value')
+                DecimalInput::make('expense_value')
                     ->label('Valor de Venda (S/R)')
-                    ->numeric()
                     ->required(),
-                TextInput::make('min_value')
-                    ->label('Valor mínimo (S/R)')
-                    ->numeric(),
+                DecimalInput::make('min_value')
+                    ->label('Valor mínimo (S/R)'),
                 Select::make('moeda_compra_id')
                     ->label('Moeda Compra (B/R)')
                     ->options(fn () => CmnCurrency::orderBy('name')->pluck('symbol', 'id')),
-                TextInput::make('valor_compra')
-                    ->label('Valor de Compra (B/R)')
-                    ->numeric(),
+                DecimalInput::make('valor_compra')
+                    ->label('Valor de Compra (B/R)'),
                 DatePicker::make('due_from')
                     ->label('Validade (a partir de)')
                     ->required(),

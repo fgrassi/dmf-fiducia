@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CotacoesImpo\Schemas;
 
 use App\Actions\CotacaoImpo\QuotationWarnings;
 use App\Filament\Resources\Embarques\Schemas\EmbarqueForm;
+use App\Filament\Support\DecimalInput;
 use App\Filament\Support\ReportFields;
 use App\Models\Armador;
 use App\Models\CotacaoImpo;
@@ -289,9 +290,8 @@ class CotacaoImpoForm
 
     private static function measure(string $name, string $label): TextInput
     {
-        return TextInput::make($name)
+        return DecimalInput::make($name)
             ->label($label)
-            ->numeric()
             ->minValue(0)
             ->maxValue(999999);
     }

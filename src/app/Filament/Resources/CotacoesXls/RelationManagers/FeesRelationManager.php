@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CotacoesXls\RelationManagers;
 
 use App\Actions\CotacaoXls\TariffFees;
+use App\Filament\Support\DecimalInput;
 use App\Models\Armador;
 use App\Models\CmnCurrency;
 use App\Models\CotacaoXlsArmadorDespesa;
@@ -11,7 +12,6 @@ use App\Models\Porto;
 use App\Models\TipoContainer;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -66,13 +66,11 @@ class FeesRelationManager extends RelationManager
                             Select::make('moeda_id')
                                 ->label('Moeda')
                                 ->options($currencies),
-                            TextInput::make('valor')
+                            DecimalInput::make('valor')
                                 ->label('Valor')
-                                ->numeric()
                                 ->step(0.01),
-                            TextInput::make('profit')
+                            DecimalInput::make('profit')
                                 ->label('Profit')
-                                ->numeric()
                                 ->step(0.01),
                         ])
                         ->action(fn (CotacaoXlsArmadorDespesa $record, array $data) => $cell($record)->fill($data)->save()));
