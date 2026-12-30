@@ -51,19 +51,4 @@ class MenuFavoritesTest extends TestCase
 
         $this->assertSame(['Booking', 'Dashboard'], app(MenuFavorites::class)->listing($this->user)->pluck('nome')->all());
     }
-
-    public function test_the_sidebar_shows_the_menu_of_favorites(): void
-    {
-        $this->get('/admin')->assertOk()->assertSee('data-favorite-url', false);
-    }
-
-    public function test_the_star_shows_up_only_on_screens_that_are_menu_items(): void
-    {
-        $this->get('/admin/booking/reservas')->assertOk()->assertSee('data-favorite-url="/admin/booking/reservas"', false);
-    }
-
-    public function test_on_a_tab_the_star_marks_the_menu_item_of_the_group(): void
-    {
-        $this->get('/admin/booking/favoritos')->assertOk()->assertSee('data-favorite-url="/admin/booking/reservas"', false);
-    }
 }

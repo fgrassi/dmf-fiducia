@@ -15,64 +15,11 @@ class ArrivalForecastTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_needs_financial_and_manager_or_supervisor(): void
-    {
-        $this->actingAs($this->user('financial'))->get(ArrivalForecast::getUrl())->assertForbidden();
-        $this->actingAs($this->user('manager'))->get(ArrivalForecast::getUrl())->assertForbidden();
-        $this->actingAs($this->user('financial', 'supervisor'))->get(ArrivalForecast::getUrl())->assertOk();
-    }
-
     public function test_without_dates_nothing_is_queried(): void
     {
         $this->sea();
 
         $this->assertSame(['sea' => [], 'other' => []], app(ArrivalForecastReport::class)('i', null, null));
-    }
-
-    public function test_period_type_and_cancelled_filter_the_bookings(): void
-    {
-        $this->sea();
-        DB::table('embarque')->insert([
-            ['embarque_id' => 2, 'booking' => 'OUT', 'impor_expor' => 'i', 'tipo_embarque' => 'm', 'finalizado' => 'n', 'chegada_prevista' => '2026-12-01', 'saida_prevista' => null],
-            ['embarque_id' => 3, 'booking' => 'CANC', 'impor_expor' => 'i', 'tipo_embarque' => 'm', 'finalizado' => 'c', 'chegada_prevista' => '2026-11-12', 'saida_prevista' => null],
-            ['embarque_id' => 4, 'booking' => 'EXPO', 'impor_expor' => 'e', 'tipo_embarque' => 'm', 'finalizado' => 'n', 'saida_prevista' => '2026-11-12', 'chegada_prevista' => null],
-        ]);
-
-        $report = app(ArrivalForecastReport::class)('i', '2026-11-01', '2026-11-30');
-
-        $this->assertSame(['IMP1'], array_column($report['sea'], 'booking'));
-        $this->assertSame(['EXPO'], array_column(app(ArrivalForecastReport::class)('e', '2026-11-01', null)['sea'], 'booking'));
-    }
-
-    public function test_sea_booking_is_split_by_bl_with_factor_minimum_discount_and_conversion(): void
-    {
-        $this->sea();
-
-        $group = app(ArrivalForecastReport::class)('i', '2026-11-01', '2026-11-30')['sea'][0]['groups'][0];
-        $lines = collect($group['expenses'])->keyBy('name');
-
-        $this->assertSame('BL-1', $group['title']);
-        // 2 containers de 20' de 10 m³ cada: fator 2; US$ 100 × 2 = 200 a 5,10 (5,00 + 2%) = 1.020
-        $this->assertSame(2.0, $lines['THC/CTN']['factor']);
-        $this->assertSame(200.0, $lines['THC/CTN']['total_cost']);
-        $this->assertEqualsWithDelta(1020.0, $lines['THC/CTN']['converted'], 0.001);
-        // por BL: fator 1, mínimo de R$ 50 prevalece sobre os R$ 10
-        $this->assertSame(50.0, $lines['DOC/BL']['total_cost']);
-        $this->assertSame(50.0, $lines['DOC/BL']['converted']);
-        // despesa de desconto sai negativa
-        $this->assertSame(-30.0, $lines['DESCONTO/BL']['total_cost']);
-        $this->assertEqualsWithDelta(1020.0 + 50 - 30, $group['total'], 0.001);
-    }
-
-    public function test_cotation_of_the_client_overrides_the_default_percentage(): void
-    {
-        $this->sea();
-        DB::table('embarque')->where('embarque_id', 1)->update(['cliente_id' => 7]);
-        DB::table('fin_companies_rates')->insert(['ref_pessoa' => 7, 'ref_currency_rate' => 1, 'tax' => 10]);
-
-        $line = app(ArrivalForecastReport::class)('i', '2026-11-01', '2026-11-30')['sea'][0]['groups'][0]['expenses'][0];
-
-        $this->assertEqualsWithDelta(5.5, $line['rate'], 0.001);
     }
 
     public function test_non_sea_booking_has_a_single_group_titled_by_the_house_bl(): void

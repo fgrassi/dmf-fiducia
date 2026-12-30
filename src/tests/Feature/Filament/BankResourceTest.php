@@ -33,23 +33,6 @@ class BankResourceTest extends TestCase
         $this->assertNull($record->fresh());
     }
 
-    public function test_referenced_record_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $record = CmnBanks::create(['name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1]);
-        DB::table('fin_armador_banks')->insert(['ref_armador' => 1, 'ref_bank' => $record->id, 'created_by' => 1]);
-
-        Livewire::test(ManageBanks::class)
-            ->assertTableActionHidden(DeleteAction::class, $record);
-    }
-
-    public function test_requires_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageBanks::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));

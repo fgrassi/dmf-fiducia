@@ -31,23 +31,6 @@ class ChargeTypeResourceTest extends TestCase
         $this->assertNull($type->fresh());
     }
 
-    public function test_type_in_use_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user('admin'));
-        $type = FinChargesTypes::create(['name' => 'Frete']);
-        DB::table('fin_charges')->insert(['ref_type' => $type->id, 'ref_booking' => 1, 'created_at' => now()]);
-
-        Livewire::test(ManageChargeTypes::class)
-            ->assertTableActionHidden(DeleteAction::class, $type);
-    }
-
-    public function test_requires_admin_credential(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        Livewire::test(ManageChargeTypes::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));

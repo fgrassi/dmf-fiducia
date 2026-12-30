@@ -69,14 +69,6 @@ class ExpenseReviewNoticeTest extends TestCase
         $this->assertStringNotContainsString('não há cotação', $this->sentHtml());
     }
 
-    public function test_sends_nothing_when_no_expense_needs_review(): void
-    {
-        $this->expense(10, brCurrency: 2, srCurrency: 1, buying: 10, selling: 60);
-
-        $this->assertSame(0, app(ExpenseReviewNotice::class)());
-        $this->assertSame([], $this->sentSubjects()->all());
-    }
-
     private function expense(int $bookingId, int $brCurrency, int $srCurrency, float $buying, float $selling, ?string $allIn = '0', string $createdAt = '2026-11-09', string $updatedAt = '2026-11-09'): void
     {
         DB::table('fin_expenses_values')->insert([

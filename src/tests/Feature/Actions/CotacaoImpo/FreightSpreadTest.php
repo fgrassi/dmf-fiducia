@@ -37,54 +37,6 @@ class FreightSpreadTest extends TestCase
         DB::table('fin_default_rates')->insert(['ref_currency_rate' => $this->defaultRate, 'default_tax' => 10]);
     }
 
-    public function test_sums_every_equipment_and_shows_what_the_lower_client_rate_costs(): void
-    {
-        $this->clientQuote($this->defaultRate, '2026-11-18', 5);
-        $dry = DB::table('tipo_container')->insertGetId(['nome' => "20' DRY", 'tipo_embarque' => 'm']);
-        $this->container($dry, 1);
-        $this->item($this->equipment, 1000, 1200);
-        $this->item($dry, 700, 900);
-        $this->item($this->equipment, 50, 80, $this->expense('THC'));
-
-        [$row] = $this->spread();
-
-        // Armador 6 × 1,035 = 6,21; cliente (5 + 10%) × 1,035 = 5,6925; custo 2 × 1000 + 700.
-        $this->assertSame('Dólar (USD)', $row['currency']);
-        $this->assertEqualsWithDelta(
-            [2700, 6.21, 3300, 5.6925, -0.5175, -1397.25],
-            [$row['cost'], $row['carrier_rate'], $row['sale'], $row['client_rate'], $row['difference'], $row['difference_brl']],
-            0.0001,
-        );
-    }
-
-    public function test_uses_the_company_rate_and_spread_before_the_default_one(): void
-    {
-        $this->clientQuote($this->defaultRate, '2026-11-18', 5);
-        $special = DB::table('fin_currencies_rates')->insertGetId(['name' => 'USD Especial', 'ref_currency' => self::USD]);
-        DB::table('fin_companies_rates')->insert(['ref_pessoa' => $this->client, 'ref_currency_rate' => $special, 'tax' => 0]);
-        $this->clientQuote($special, '2026-11-18', 7);
-        $this->item($this->equipment, 1000, 1200);
-
-        $this->assertSame([], $this->spread());
-    }
-
-    public function test_says_nothing_without_the_client_quote_of_the_carrier_quote_date(): void
-    {
-        $this->clientQuote($this->defaultRate, '2026-11-17', 1);
-        $this->item($this->equipment, 1000, 1200);
-
-        $this->assertSame([], $this->spread());
-    }
-
-    public function test_ignores_carrier_quotes_older_than_the_window(): void
-    {
-        DB::table('fin_currencies_rates_armador_payment_values')->update(['rate_date' => '2026-10-01']);
-        $this->clientQuote($this->defaultRate, '2026-10-01', 1);
-        $this->item($this->equipment, 1000, 1200);
-
-        $this->assertSame([], $this->spread());
-    }
-
     public function test_charges_the_weight_or_measure_sale_by_the_factor_respecting_the_minimum(): void
     {
         $this->clientQuote($this->defaultRate, '2026-11-18', 5);

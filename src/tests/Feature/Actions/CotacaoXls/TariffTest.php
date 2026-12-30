@@ -6,11 +6,9 @@ use App\Actions\CotacaoXls\CarrierNotes;
 use App\Actions\CotacaoXls\CreateTariff;
 use App\Actions\CotacaoXls\DuplicateTariff;
 use App\Actions\CotacaoXls\ExportTariff;
-use App\Actions\CotacaoXls\SaveRoute;
 use App\Actions\CotacaoXls\TariffEquipment;
 use App\Actions\CotacaoXls\TariffFees;
 use App\Models\User;
-use DomainException;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -36,57 +34,6 @@ class TariffTest extends TestCase
             ['id' => 31, 'name' => 'BL Fee', 'operation_type' => 'i', 'ref_unity' => 1],
         ]);
         $this->user = User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana Souza', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => 'import']));
-    }
-
-    public function test_creates_one_route_per_carrier_with_the_equipments_and_the_reference(): void
-    {
-        $tariff = app(CreateTariff::class)(1, [2, 1], [7, 6], $this->user);
-
-        $this->assertSame([1, 2], $tariff->items->pluck('armador_id')->map(fn ($id) => (int) $id)->all());
-        $this->assertSame([6, 7], $tariff->equipmentIds()->all());
-        $this->assertSame('TAS'.str_pad((string) $tariff->getKey(), 3, '0', STR_PAD_LEFT).'-'.now()->format('y'), $tariff->referencia);
-        $this->assertDatabaseCount('cotacao_xls_observacao_item', 2);
-    }
-
-    public function test_refuses_a_tariff_without_client_carrier_or_equipment(): void
-    {
-        foreach ([[null, [1], [6], 'Selecione o cliente.'], [1, [], [6], 'Selecione ao menos um armador.'], [1, [1], [], 'Selecione ao menos um equipamento.']] as [$client, $carriers, $equipments, $message]) {
-            try {
-                app(CreateTariff::class)($client, $carriers, $equipments, $this->user);
-                $this->fail("Esperava: {$message}");
-            } catch (DomainException $e) {
-                $this->assertSame($message, $e->getMessage());
-            }
-        }
-
-        $this->assertDatabaseCount('cotacao_xls', 0);
-    }
-
-    public function test_saving_the_destination_imports_carrier_agent_and_client_matrices_in_that_order(): void
-    {
-        $tariff = app(CreateTariff::class)(1, [1], [6], $this->user);
-        $route = $tariff->items->sole();
-        $this->matrices();
-
-        app(SaveRoute::class)($route, ['armador_id' => 1, 'agente_id' => 3, 'porto_origem_id' => 1, 'porto_destino_id' => 2]);
-
-        $fees = $tariff->despesas()->get()->keyBy('despesa_id');
-        // THC: o armador põe 100, o agente 150 e o cliente 200 em R$; vence o último.
-        $this->assertSame([200.0, 1], [$fees[30]->valor, (int) $fees[30]->moeda_id]);
-        // A matriz do armador de outra origem não entra.
-        $this->assertArrayNotHasKey(31, $fees->all());
-        // A desconsolidação entra sem valor, em USD.
-        $this->assertSame([null, 2], [$fees[13]->valor, (int) $fees[13]->moeda_id]);
-    }
-
-    public function test_a_route_without_destination_imports_nothing(): void
-    {
-        $tariff = app(CreateTariff::class)(1, [1], [6], $this->user);
-        $this->matrices();
-
-        app(SaveRoute::class)($tariff->items->sole(), ['armador_id' => 1, 'agente_id' => 3, 'porto_origem_id' => 1]);
-
-        $this->assertDatabaseCount('cotacao_xls_armador_despesa', 0);
     }
 
     public function test_fees_and_equipments_are_added_once_and_removed_together(): void

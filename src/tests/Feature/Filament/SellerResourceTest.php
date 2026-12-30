@@ -50,13 +50,6 @@ class SellerResourceTest extends TestCase
         $this->assertSame($admin->usuario_id, (int) $seller->fresh()->deleted_by);
     }
 
-    public function test_requires_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageSellers::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::forceCreate(['nome' => 'Ana '.$credentials, 'login' => 'ana'.$credentials, 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]);

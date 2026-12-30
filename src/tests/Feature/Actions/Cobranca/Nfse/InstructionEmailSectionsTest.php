@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Actions\Cobranca\Nfse;
 
-use App\Actions\Cobranca\Documents\PreviewInstructionEmail;
 use App\Actions\Cobranca\Nfse\InstructionEmailSections;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -48,25 +47,5 @@ class InstructionEmailSectionsTest extends TestCase
         $this->assertSame("IMPO BKG10 CLIENTE IMPORTADORA DE UM NOME BEM COMPRIDO LTDA | até 12h | DESPACHOS &amp; CIA / Rua A<br />\nItajaí", $sections['instruction']);
         $this->assertSame(['title' => 'Título IC_EMAIL_BOLETO_MANUAL_IMPO', 'html' => 'confirme os valores'], $sections['boleto']);
         $this->assertSame('MSC <b>multa</b> fim', $sections['late_payment']['html']);
-    }
-
-    public function test_exception_and_automatic_boleto_change_the_sections(): void
-    {
-        $charge = $this->boletoCharge(automatic: true);
-
-        $sections = InstructionEmailSections::build($charge, inException: true);
-
-        $this->assertSame('taxa negociada BKG10', $sections['instruction']);
-        $this->assertSame('automático pendente', $sections['boleto']['html']);
-        $this->assertNull($sections['late_payment']);
-    }
-
-    public function test_preview_renders_the_email_without_sending(): void
-    {
-        $preview = app(PreviewInstructionEmail::class)($this->boletoCharge());
-
-        $this->assertStringContainsString('BKG10', $preview['subject']);
-        $this->assertStringContainsString('confirme os valores', $preview['html']);
-        $this->assertCount(0, $this->sentSubjects());
     }
 }

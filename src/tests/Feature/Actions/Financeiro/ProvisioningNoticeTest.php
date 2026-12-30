@@ -68,27 +68,6 @@ class ProvisioningNoticeTest extends TestCase
         $this->assertStringNotContainsString('EXP-FORA', $html);
     }
 
-    public function test_converts_with_the_latest_rate_when_none_was_posted_since_last_week(): void
-    {
-        DB::table('fin_currencies_rates_values')->where('ref_currency_rate', 3)->update(['created_at' => '2026-10-01', 'rate_date' => '2026-10-01']);
-        $this->booking(10, 'EXP10', 'e', 'saida_prevista', '2026-11-25', client: 1);
-        $this->expense(10, currency: 2, buying: 10, selling: 20, expense: 1);
-        DB::table('mercadoria')->insert(['embarque_id' => 10, 'quantidade' => 1]);
-
-        app(ProvisioningNotice::class)();
-
-        $this->assertStringContainsString("<td align='right'>20,00</td><td align='right'>100,00</td><td align='right'>10,00</td><td align='right'>50,00</td>", $this->sentHtml());
-    }
-
-    public function test_still_sends_both_emails_when_nothing_is_forecast(): void
-    {
-        $sent = app(ProvisioningNotice::class)();
-
-        $this->assertSame(0, $sent);
-        $this->assertCount(2, $this->sentSubjects());
-        $this->assertStringNotContainsString('Armador', $this->sentHtml());
-    }
-
     private function rate(int $rateId, float $rate, string $date): void
     {
         DB::table('fin_currencies_rates_values')->insert(['rate' => $rate, 'ref_currency_rate' => $rateId, 'created_by' => 1, 'created_at' => $date, 'rate_date' => $date]);

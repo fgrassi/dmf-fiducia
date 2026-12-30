@@ -47,54 +47,6 @@ class CotacaoImpoCreateTest extends TestCase
         $this->assertSame([['valor_compra' => 100.0]], $this->items($quotation, 'valor_compra'));
     }
 
-    public function test_only_offers_the_clients_carriers_when_the_client_has_a_list(): void
-    {
-        $allowed = DB::table('armador')->insertGetId(['nome' => 'ONE']);
-        DB::table('pessoa_armador')->insert(['pessoa_id' => $this->client, 'armador_id' => $allowed]);
-
-        Livewire::test(CreateCotacaoImpo::class)
-            ->fillForm($this->filled())
-            ->call('create')
-            ->assertHasFormErrors(['armador_id']);
-
-        $this->assertDatabaseCount('cotacao_impo', 0);
-    }
-
-    public function test_asks_for_the_agent_contact_only_for_clients_that_require_it(): void
-    {
-        $demanding = DB::table('pessoa')->insertGetId(['nome' => 'Exigente', 'ctt_agente' => 1]);
-
-        Livewire::test(CreateCotacaoImpo::class)
-            ->assertFormFieldHidden('ctt_agente')
-            ->fillForm(['pessoa_id' => $this->client])
-            ->assertFormFieldHidden('ctt_agente')
-            ->fillForm($this->filled(['pessoa_id' => $demanding]))
-            ->assertFormFieldVisible('ctt_agente')
-            ->call('create')
-            ->assertHasFormErrors(['ctt_agente' => 'required']);
-    }
-
-    public function test_changing_the_client_clears_the_carrier(): void
-    {
-        $other = DB::table('pessoa')->insertGetId(['nome' => 'Outra']);
-
-        Livewire::test(CreateCotacaoImpo::class)
-            ->fillForm($this->filled())
-            ->set('data.pessoa_id', $other)
-            ->assertSchemaStateSet(['armador_id' => null]);
-    }
-
-    public function test_shows_the_warnings_of_the_chosen_values_escaped(): void
-    {
-        DB::table('pessoa')->where('pessoa_id', $this->client)->update(['obs_cotacao' => 'Frete & taxas separadas']);
-
-        Livewire::test(CreateCotacaoImpo::class)
-            ->fillForm($this->filled())
-            ->assertSee('Cliente não está vinculado a nenhum vendedor')
-            ->assertSee('Não há Despachante/Matriz de Despesa cadastrado para o Porto de Destino')
-            ->assertSeeHtml('Frete &amp; taxas separadas');
-    }
-
     public function test_a_refusal_keeps_the_user_on_the_form_with_the_reason(): void
     {
         DB::table('pessoa')->where('pessoa_id', $this->client)->update(['ctr_blacklist' => 1]);

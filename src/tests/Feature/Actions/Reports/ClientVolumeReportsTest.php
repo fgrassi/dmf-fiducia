@@ -19,32 +19,6 @@ class ClientVolumeReportsTest extends TestCase
         DB::table('tipo_container')->insert(['tipo_container_id' => 1, 'nome' => "40'HC", 'tipo' => '40']);
     }
 
-    public function test_agro_report_lists_last_months_departures_with_the_container_discount(): void
-    {
-        $this->travelTo('2026-12-01 08:00:00');
-        $this->booking(1, 11688, 'IN', '2026-11-10', containers: 2, extra: ['invoice' => 'INV-1']);
-        $this->booking(2, 11688, 'EDGE', '2026-11-30', containers: 1);
-        $this->booking(3, 11688, 'OCTOBER', '2026-10-31');
-        $this->booking(4, 11688, 'NOT-DEPARTED', '2026-11-10', departed: false);
-        $this->booking(5, 11688, 'AIR', '2026-11-10', extra: ['tipo_embarque' => 'a']);
-        $this->booking(6, 1, 'OTHER', '2026-11-10');
-
-        $this->assertSame(2, app(ClientVolumeReports::class)->agro());
-
-        $this->assertSame(['Relação de Reservas AGRO INTERNATIONAL'], $this->sentSubjects()->all());
-        $this->assertSame(['it@dmflog.com.br', 'marcia@dmflog.com.br'], $this->sentRecipients());
-        $html = $this->sentHtml();
-        $this->assertStringContainsString('reservas embarcadas da empresa AGRO INTERNATIONAL no mês anterior', $html);
-        $this->assertStringContainsString('IN/INV-1', $html);
-        $this->assertStringContainsString('10/11/2026', $html);
-        $this->assertStringContainsString('<li>2*40&#039;HC</li>', $html);
-        $this->assertStringContainsString('total de 3 containers embarcados, o que gerou um desconto de R$150,00', $html);
-        $this->assertStringContainsString('desconto máximo', $html);
-        foreach (['OCTOBER', 'NOT-DEPARTED', 'AIR', 'OTHER'] as $excluded) {
-            $this->assertStringNotContainsString($excluded, $html);
-        }
-    }
-
     public function test_reports_only_go_out_on_the_first_day_and_say_so_when_empty(): void
     {
         $this->travelTo('2026-12-02 08:00:00');

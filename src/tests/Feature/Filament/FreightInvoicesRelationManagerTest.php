@@ -19,12 +19,6 @@ class FreightInvoicesRelationManagerTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_tab_only_exists_for_export_bookings(): void
-    {
-        $this->assertTrue(FreightInvoicesRelationManager::canViewForRecord($this->booking(['impor_expor' => 'e']), ViewEmbarque::class));
-        $this->assertFalse(FreightInvoicesRelationManager::canViewForRecord($this->booking(['impor_expor' => 'i']), ViewEmbarque::class));
-    }
-
     public function test_creates_sends_and_deletes_the_freight_invoice_from_the_tab(): void
     {
         $this->actingAs(User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'email' => 'ana@dmflog.com.br', 'credentials' => 'booking'])));

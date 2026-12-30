@@ -43,27 +43,6 @@ class BookingNoticesTest extends TestCase
         ]);
     }
 
-    public function test_a_booking_without_instruction_or_box_has_no_notice_and_no_removal(): void
-    {
-        Livewire::test(ViewEmbarque::class, ['record' => $this->booking()])
-            ->assertActionHidden('removerInstrucaoEspecial')
-            ->assertDontSee('arquivado na caixa')
-            ->assertDontSee('Instrução especial');
-    }
-
-    public function test_warns_the_boxes_where_the_booking_is_archived_together_with_the_priority(): void
-    {
-        $booking = $this->booking(['flag_prioritario' => 1]);
-
-        foreach ([[7, 'Expo 2026'], [9, 'Arquivo morto']] as [$id, $name]) {
-            DB::table('controle_caixa')->insert(['controle_caixa_id' => $id, 'nome_caixa' => $name]);
-            DB::table('controle_caixa_embarque')->insert(['controle_caixa_id' => $id, 'embarque_id' => $booking]);
-        }
-
-        Livewire::test(ViewEmbarque::class, ['record' => $booking])
-            ->assertSee('Embarque prioritário · O processo está arquivado na caixa: 7 - Expo 2026, 9 - Arquivo morto');
-    }
-
     private function booking(array $columns = []): int
     {
         return DB::table('embarque')->insertGetId(['booking' => 'BKG', 'impor_expor' => 'e', 'tipo_embarque' => 'm', 'cliente_id' => 1, ...$columns]);

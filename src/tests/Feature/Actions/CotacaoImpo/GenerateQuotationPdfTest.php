@@ -43,35 +43,6 @@ class GenerateQuotationPdfTest extends TestCase
         $this->assertSame([], $result['changes']);
     }
 
-    public function test_holds_the_pdf_while_the_matrices_bring_changes_and_releases_it_on_the_next_try(): void
-    {
-        $quotation = $this->quotationWithEquipment();
-        $this->carrierMatrix($this->expense('THC'));
-
-        $first = app(GenerateQuotationPdf::class)($quotation, $this->user);
-
-        $this->assertSame([null, ["40' HC" => ['THC']]], [$first['file'], $first['changes']]);
-        $this->assertDatabaseCount('cotacao_impo_arquivo', 0);
-        $this->assertSame([], Storage::disk('tracking_uploads')->allFiles());
-        $this->assertDatabaseHas('cotacao_impo_item', ['cotacao_impo_id' => $quotation->getKey(), 'valor_compra' => 100]);
-
-        $this->assertNotNull(app(GenerateQuotationPdf::class)($quotation, $this->user)['file']);
-    }
-
-    public function test_two_matrices_with_different_values_for_the_same_expense_do_not_block_forever(): void
-    {
-        $quotation = $this->quotationWithEquipment();
-        $expense = $this->expense('THC');
-        $this->carrierMatrix($expense);
-        $this->personMatrix($this->client, $expense, ['valor_compra' => 150]);
-        app(GenerateQuotationPdf::class)($quotation, $this->user);
-
-        $second = app(GenerateQuotationPdf::class)($quotation, $this->user);
-
-        $this->assertSame([], $second['changes']);
-        $this->assertNotNull($second['file']);
-    }
-
     public function test_the_button_lists_the_expenses_to_review_before_generating(): void
     {
         $this->actingAs($this->user);

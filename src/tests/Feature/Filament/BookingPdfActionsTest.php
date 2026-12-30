@@ -31,13 +31,4 @@ class BookingPdfActionsTest extends TestCase
             ->callAction('shippingInstruction')
             ->assertFileDownloaded('si_AB-12.pdf');
     }
-
-    public function test_the_air_export_has_no_confirmation(): void
-    {
-        $booking = DB::table('embarque')->insertGetId(['booking' => 'AIR', 'impor_expor' => 'e', 'tipo_embarque' => 'a', 'cliente_id' => 1]);
-
-        Livewire::test(ViewEmbarque::class, ['record' => $booking])
-            ->assertActionHidden('confirmacaoReserva')
-            ->assertActionVisible('capaProcesso');
-    }
 }

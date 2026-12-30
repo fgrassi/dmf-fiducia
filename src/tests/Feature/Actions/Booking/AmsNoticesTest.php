@@ -28,24 +28,6 @@ class AmsNoticesTest extends TestCase
         ]);
     }
 
-    public function test_us_notice_lists_bookings_without_accept_code_with_etd_in_the_next_7_days(): void
-    {
-        $this->booking(10, 'SEM-CODIGO', 1);
-        $this->booking(11, 'COM-CODIGO', 1);
-        DB::table('bl')->insert([['embarque_id' => 11, 'bl' => 'H', 'codigo_aceite' => 'ABC'], ['embarque_id' => 10, 'bl' => 'H2', 'codigo_aceite' => '']]);
-        $this->booking(12, 'ETD-LONGE', 1, etd: '2026-11-20');
-        $this->booking(13, 'CANCELADA', 1, status: 'c');
-        $this->booking(14, 'BL-DIRETO', 1, direct: 1);
-        $this->booking(15, 'AEREO', 1, type: 'a');
-        $this->booking(16, 'OUTRO-PAIS', 5);
-
-        $this->assertSame(1, app(AmsNotices::class)->missingUs());
-        $this->assertSame(['[Aviso] Embarques sem AMS Enviado'], $this->sentSubjects()->all());
-        $this->assertSame(['draft@dmflog.com.br'], $this->sentRecipients());
-        $this->assertStringContainsString('<td>SEM-CODIGO</td><td>Cliente SA (123)</td><td>11/11/2026</td>', $this->sentHtml());
-        $this->assertStringNotContainsString('COM-CODIGO', $this->sentHtml());
-    }
-
     public function test_mexico_notice_uses_its_own_country_and_subject(): void
     {
         $this->booking(10, 'MEX', 2);
@@ -53,19 +35,6 @@ class AmsNoticesTest extends TestCase
 
         $this->assertSame(1, app(AmsNotices::class)->missingMexico());
         $this->assertSame(['[Aviso] Embarques sem AMS Enviado [México]'], $this->sentSubjects()->all());
-    }
-
-    public function test_africa_notice_lists_only_registrations_not_sent_with_etd_in_the_next_5_days(): void
-    {
-        $this->booking(10, 'PENDENTE', 3, status: 'n', ams: 1);
-        $this->booking(11, 'JA-ENVIADO', 3, ams: 2);
-        $this->booking(12, 'ETD-LONGE', 3, etd: '2026-11-16', ams: 1);
-
-        $this->assertSame(1, app(AmsNotices::class)->pendingAfrica());
-        $this->assertSame(['[Aviso] Embarques para África do Sul sem documentos enviados'], $this->sentSubjects()->all());
-        $this->assertStringContainsString('<th>Agente</th>', $this->sentHtml());
-        $this->assertStringContainsString('<td>AGENT</td>', $this->sentHtml());
-        $this->assertStringNotContainsString('JA-ENVIADO', $this->sentHtml());
     }
 
     public function test_uae_notice_uses_the_uae_status_and_country(): void

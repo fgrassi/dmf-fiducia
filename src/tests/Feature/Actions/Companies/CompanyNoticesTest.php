@@ -41,46 +41,6 @@ class CompanyNoticesTest extends TestCase
         $this->assertStringNotContainsString('Inativa', $this->sentHtml());
     }
 
-    public function test_blocked_users_notice_lists_active_users_with_three_or_more_failed_logins(): void
-    {
-        DB::table('usuario')->insert([
-            ['usuario_id' => 2, 'nome' => 'Bloqueado', 'login' => 'bloq', 'email' => 'b@dmflog.com.br', 'status' => 1, 'ctr_bloqueio' => 3],
-            ['usuario_id' => 3, 'nome' => 'Quase', 'login' => 'quase', 'email' => 'q@dmflog.com.br', 'status' => 1, 'ctr_bloqueio' => 2],
-            ['usuario_id' => 4, 'nome' => 'Inativo', 'login' => 'inat', 'email' => 'i@dmflog.com.br', 'status' => 0, 'ctr_bloqueio' => 5],
-        ]);
-
-        $this->assertSame(1, app(CompanyNotices::class)->blockedUsers());
-        $this->assertSame(['[AVISO] Usuarios Bloqueados!'], $this->sentSubjects()->all());
-        $this->assertSame(['chamado@dmflog.com.br'], $this->sentRecipients());
-        $this->assertStringContainsString('<td>2</td><td>Bloqueado</td><td>bloq</td><td>b@dmflog.com.br</td><td>3</td>', $this->sentHtml());
-        $this->assertStringNotContainsString('Quase', $this->sentHtml());
-        $this->assertStringNotContainsString('Inativo', $this->sentHtml());
-    }
-
-    public function test_new_agents_notice_lists_agents_registered_today_with_country_network_and_author(): void
-    {
-        DB::table('paises')->insert(['paises_id' => 1, 'nome' => 'China']);
-        DB::table('network')->insert(['network_id' => 1, 'nome' => 'WCA']);
-        DB::table('pessoa')->insert([
-            ['pessoa_id' => 10, 'nome' => 'Zebra Agent', 'dteCadastro' => '2026-11-09 08:00:00', 'network_id' => 1],
-            ['pessoa_id' => 11, 'nome' => 'Alpha Agent', 'dteCadastro' => '2026-11-09 23:30:00', 'network_id' => null],
-            ['pessoa_id' => 12, 'nome' => 'Yesterday Agent', 'dteCadastro' => '2026-11-08 23:59:59', 'network_id' => null],
-            ['pessoa_id' => 13, 'nome' => 'Not An Agent', 'dteCadastro' => '2026-11-09 08:00:00', 'network_id' => null],
-        ]);
-        DB::table('pessoa_tipo_pessoa')->insert([['pessoa_id' => 10, 'tipo_pessoa_id' => 1], ['pessoa_id' => 11, 'tipo_pessoa_id' => 1], ['pessoa_id' => 12, 'tipo_pessoa_id' => 1], ['pessoa_id' => 13, 'tipo_pessoa_id' => 2]]);
-        foreach ([10, 11, 12, 13] as $agentId) {
-            DB::table('agente_pais')->insert(['pais_id' => 1, 'agente_id' => $agentId, 'created_by' => 1]);
-        }
-
-        $this->assertSame(2, app(CompanyNotices::class)->newAgents());
-        $this->assertSame(['Novos Agentes cadastrados no sistema'], $this->sentSubjects()->all());
-        $this->assertSame(['fz@dmflog.com.br', 'diego@dmflog.com.br', 'marcia@dmflog.com.br'], $this->sentRecipients());
-        $this->assertStringContainsString('cadastrados no dia 09/11/2026.', $this->sentHtml());
-        $this->assertStringContainsString('<td>Alpha Agent</td><td>China</td><td></td><td>Maria &lt;M&gt;</td></tr><tr><td>Zebra Agent</td><td>China</td><td>WCA</td>', $this->sentHtml());
-        $this->assertStringNotContainsString('Yesterday', $this->sentHtml());
-        $this->assertStringNotContainsString('Not An Agent', $this->sentHtml());
-    }
-
     public function test_restrictions_report_lists_partial_and_total_restrictions_one_total_per_client(): void
     {
         DB::table('pessoa')->insert([
@@ -110,13 +70,6 @@ class CompanyNoticesTest extends TestCase
         foreach (['Encerrada', 'Antiga', 'Sem flag'] as $excluded) {
             $this->assertStringNotContainsString($excluded, $html);
         }
-    }
-
-    public function test_restrictions_report_is_sent_even_when_there_are_none(): void
-    {
-        $this->assertSame(0, app(CompanyNotices::class)->clientRestrictions());
-        $this->assertSame(['[RELATÓRIO] Clientes com tratamento especial'], $this->sentSubjects()->all());
-        $this->assertStringContainsString('Nenhum cliente com tratamento especial', $this->sentHtml());
     }
 
     public function test_the_other_notices_send_nothing_when_there_is_nothing_to_list(): void

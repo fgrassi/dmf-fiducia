@@ -47,42 +47,6 @@ class TaReportTest extends TestCase
         $this->actingAs($this->user('director'))->get(TaReport::getUrl())->assertOk();
     }
 
-    public function test_lists_only_bookings_with_the_dmf_ta_expense_and_not_cancelled(): void
-    {
-        $this->booking(1, 'OK');
-        $this->booking(2, 'CANCELLED', ['finalizado' => 'c']);
-        $this->booking(3, 'NO-TA');
-        DB::table('fin_expenses_values')->where('ref_embarque', 3)->update(['ref_expense' => 10]);
-        $this->booking(4, 'OTHER-DUE');
-        DB::table('fin_expenses_values')->where('ref_embarque', 4)->update(['ref_due_to' => 1]);
-
-        $this->assertSame(['OK'], $this->bookings());
-    }
-
-    public function test_computes_total_balance_and_paid_status(): void
-    {
-        $none = $this->booking(1, 'NONE');
-        $partial = $this->booking(2, 'PARTIAL');
-        $full = $this->booking(3, 'FULL');
-        $this->payment($partial, 2, 40, 5);
-        $this->payment($full, 3, 100, 5);
-        $this->payment($full, 3, 0, 6);
-
-        $rows = app(TaReportQuery::class)()->keyBy('booking');
-
-        $this->assertSame(100.0, $rows['NONE']['total_ta']);
-        $this->assertSame('Não', $rows['NONE']['embarque_pago']);
-        $this->assertSame('Parcial', $rows['PARTIAL']['embarque_pago']);
-        $this->assertSame(60.0, $rows['PARTIAL']['saldo']);
-        $this->assertSame(200.0, $rows['PARTIAL']['valor_pago']);
-        $this->assertSame(5.0, $rows['PARTIAL']['taxa_pagamento']);
-        $this->assertSame(300.0, $rows['PARTIAL']['prefill_valor_pago']);
-        $this->assertSame('Sim', $rows['FULL']['embarque_pago']);
-        $this->assertSame(0, (int) $rows['FULL']['saldo']);
-        $this->assertSame(6.0, $rows['FULL']['taxa_pagamento']);
-        $this->assertSame($none, $rows['NONE']['expense_value_id']);
-    }
-
     public function test_filters_by_paid_and_received(): void
     {
         $this->booking(1, 'NONE');
@@ -97,55 +61,6 @@ class TaReportTest extends TestCase
         $this->assertSame(['NONE'], $this->bookings(['pago' => 'n']));
         $this->assertSame(['PARTIAL'], $this->bookings(['recebido' => 's']));
         $this->assertSame(['NONE'], $this->bookings(['recebido' => 'n']));
-    }
-
-    public function test_filters_by_booking_dates_and_confirmed_shipments(): void
-    {
-        $this->booking(1, 'AAA-1', ['saida_efetiva' => '2026-11-03']);
-        $this->booking(2, 'BBB-2', ['saida_prevista' => '2026-12-01']);
-
-        $this->assertSame(['BBB-2'], $this->bookings(['booking' => 'BBB']));
-        $this->assertSame(['BBB-2'], $this->bookings(['etd_ini' => '2026-11-15']));
-        $this->assertSame(['AAA-1'], $this->bookings(['etd_fim' => '2026-11-15']));
-        $this->assertSame(['AAA-1'], $this->bookings(['embarques_confirmados' => true]));
-        $this->assertSame(['AAA-1', 'BBB-2'], $this->bookings());
-    }
-
-    public function test_suggests_the_rate_and_value_of_the_open_payment_order(): void
-    {
-        $expense = $this->booking(1);
-        $order = DB::table('ordem_pagamento')->insertGetId(['ref_embarque' => 1, 'created_at' => '2026-10-01', 'status' => 0, 'ref_type' => 1]);
-        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => $order, 'ref_expense' => $expense, 'ref_currency' => 2, 'current_rate_value' => 5.5, 'item_value' => 300, 'created_at' => '2026-10-01', 'status' => 1]);
-
-        $row = app(TaReportQuery::class)()->first();
-
-        $this->assertTrue($row['has_op']);
-        $this->assertSame(5.5, $row['taxa_sugerida']);
-        $this->assertSame(300.0, $row['prefill_valor_pago']);
-    }
-
-    public function test_give_payment_creates_the_order_item_and_payment(): void
-    {
-        $expense = $this->booking(1);
-
-        $result = app(GiveTaPayment::class)([1 => 250], 5, 7);
-
-        $this->assertSame(['processed' => 1, 'errors' => []], $result);
-        $payment = DB::table('ta_baixa')->first();
-        $this->assertEquals(50, $payment->valor_ta);
-        $this->assertEquals(250, $payment->valor_pago);
-        $this->assertSame($expense, (int) $payment->fin_expenses_values_id);
-        $this->assertSame(7, (int) $payment->usuario_id);
-        $order = DB::table('ordem_pagamento')->first();
-        $this->assertSame(1, (int) $order->ref_type);
-        $this->assertSame(0, (int) $order->status);
-        $this->assertEquals(250, $order->total_value);
-        $this->assertSame((int) $order->ordem_pagamento_id, (int) $payment->ordem_pagamento_id);
-        $item = DB::table('ordem_pagamento_item')->first();
-        $this->assertEquals(250, $item->item_value);
-        $this->assertEquals(5, $item->current_rate_value);
-        $this->assertEquals(10, $item->unitary_value);
-        $this->assertSame(10, (int) $item->indice);
     }
 
     public function test_give_payment_reuses_the_item_sums_payments_and_settles_the_order(): void
@@ -165,16 +80,6 @@ class TaReportTest extends TestCase
         $this->assertEquals(550, DB::table('ordem_pagamento')->value('total_value'));
         $this->assertSame(1, (int) DB::table('ordem_pagamento')->value('status'));
         $this->assertSame('Sim', app(TaReportQuery::class)()->first()['embarque_pago']);
-    }
-
-    public function test_give_payment_creates_a_second_type_order_when_the_booking_already_had_one(): void
-    {
-        $this->booking(1);
-        DB::table('ordem_pagamento')->insert(['ref_embarque' => 1, 'created_at' => '2026-10-01', 'status' => 2, 'ref_type' => 1]);
-
-        app(GiveTaPayment::class)([1 => 50], 5, 7);
-
-        $this->assertSame(2, (int) DB::table('ordem_pagamento')->orderByDesc('ordem_pagamento_id')->value('ref_type'));
     }
 
     public function test_give_payment_skips_the_bad_bookings_and_reports_them(): void

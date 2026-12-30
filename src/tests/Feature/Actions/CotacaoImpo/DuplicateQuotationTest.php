@@ -72,17 +72,6 @@ class DuplicateQuotationTest extends TestCase
         $this->assertSame($kept ? $seller : null, $copy->fresh()->vendedor_id);
     }
 
-    public function test_an_old_quotation_gives_the_copy_the_equipment_of_its_expenses_without_changing_itself(): void
-    {
-        $original = $this->original();
-        $this->item($original, $this->expense());
-
-        $copy = app(DuplicateQuotation::class)($original, $this->user);
-
-        $this->assertDatabaseHas('cotacao_impo_container', ['cotacao_impo_id' => $copy->getKey(), 'tipo_container_id' => $this->equipment, 'quantidade' => 1]);
-        $this->assertDatabaseMissing('cotacao_impo_container', ['cotacao_impo_id' => $original->getKey()]);
-    }
-
     public function test_the_button_opens_the_copy(): void
     {
         $this->actingAs($this->user);

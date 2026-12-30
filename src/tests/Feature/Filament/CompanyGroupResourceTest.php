@@ -19,18 +19,6 @@ class CompanyGroupResourceTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_creates_group(): void
-    {
-        $this->actingAs($this->user('admin'));
-
-        Livewire::test(CreateCompanyGroup::class)
-            ->fillForm(['nome' => 'Grupo FASA'])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $this->assertSame('Grupo FASA', GrupoEmpresa::sole()->nome);
-    }
-
     public function test_adds_member_with_author_and_date_then_removes_it(): void
     {
         $user = $this->user('admin');

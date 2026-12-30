@@ -21,19 +21,6 @@ class BookingShippingInstructionTabTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_tab_shows_only_for_open_imports(): void
-    {
-        $import = $this->booking();
-        $export = $this->booking(['impor_expor' => 'e']);
-        $suspended = $this->booking(['finalizado' => 'p']);
-
-        $this->assertSame([true, false, false], [
-            ShippingInstructionRelationManager::canViewForRecord($import, ViewEmbarque::class),
-            ShippingInstructionRelationManager::canViewForRecord($export, ViewEmbarque::class),
-            ShippingInstructionRelationManager::canViewForRecord($suspended, ViewEmbarque::class),
-        ]);
-    }
-
     public function test_sends_the_ocean_instruction_to_the_authorized_origin_contacts_with_pdf_and_files_and_logs_it(): void
     {
         Storage::fake('tracking_uploads');

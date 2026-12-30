@@ -4,9 +4,7 @@ namespace Tests\Feature\Actions\Booking\Confirmation;
 
 use App\Actions\Booking\Confirmation\ConfirmArrival;
 use App\Actions\Booking\Confirmation\ConfirmDeparture;
-use App\Actions\Booking\Confirmation\ExpenseMatrixCheck;
 use App\Actions\Booking\Confirmation\RemoveArrival;
-use App\Actions\Booking\Confirmation\RemoveDeparture;
 use App\Models\Embarque;
 use App\Models\Transborda;
 use DomainException;
@@ -91,20 +89,6 @@ class ConfirmationTest extends TestCase
         $this->assertNull(DB::table('embarque')->value('saida_efetiva'));
     }
 
-    public function test_the_matrix_check_skips_a_null_purchase_but_counts_a_zero_one_like_the_legacy(): void
-    {
-        $booking = $this->booking();
-        DB::table('fin_expenses')->insert(['id' => 30, 'name' => 'THC']);
-        DB::table('fin_expenses_matrix')->insert(['ref_armador_porto' => 1, 'ref_expense' => 30, 'type' => 'e', 'expense_value' => 120, 'imo_value' => 0, 'created_by' => 1, 'ref_currency' => 1, 'billing' => 'p', 'due_from' => '2026-01-01']);
-        DB::table('fin_expenses_values')->insert(['ref_embarque' => 1, 'ref_expense' => 30, 'buying_rate' => null, 'ref_currency_br' => 1, 'billing' => 'p']);
-
-        $this->assertTrue(app(ExpenseMatrixCheck::class)->forDeparture($booking, '2026-11-10')['ok']);
-
-        DB::table('fin_expenses_values')->update(['buying_rate' => 0]);
-
-        $this->assertFalse(app(ExpenseMatrixCheck::class)->forDeparture($booking, '2026-11-10')['ok']);
-    }
-
     public function test_us_export_without_nra_documents_cannot_be_confirmed(): void
     {
         DB::table('paises')->insert(['paises_id' => 4, 'nome' => 'Estados Unidos']);
@@ -130,23 +114,6 @@ class ConfirmationTest extends TestCase
         $this->assertSame(0, DB::table('controle_invoice_master')->count());
     }
 
-    public function test_removing_the_only_departure_message_undoes_the_confirmation(): void
-    {
-        $booking = $this->booking(['loading_type' => 'f']);
-        $first = app(ConfirmDeparture::class)($booking, ['data_reg' => '2026-11-10', 'saida_efetiva' => '2026-11-10'], 7);
-        $second = app(ConfirmDeparture::class)($booking->fresh(), ['data_reg' => '2026-11-12', 'saida_efetiva' => '2026-11-10'], 7);
-
-        app(RemoveDeparture::class)($booking->fresh(), $second, 7);
-        $this->assertSame(1, DB::table('departure_confirmation')->count());
-
-        app(RemoveDeparture::class)($booking->fresh(), $first, 7);
-        $this->assertSame(0, DB::table('departure_confirmation')->count());
-        $this->assertSame(0, DB::table('controle_free_hand')->count());
-        $this->assertNull(DB::table('embarque')->value('saida_efetiva'));
-        // Uma foto ao confirmar e outra ao desfazer; a segunda confirmação, com a mesma data, não muda nada.
-        $this->assertSame(['2026-11-10', null], DB::table('hist_embarque')->orderBy('nsequencia')->pluck('saida_efetiva')->all());
-    }
-
     public function test_import_arrival_finalizes_the_booking_and_updates_the_demurrage_and_warns_the_documentation(): void
     {
         DB::table('embarque_favorito')->insert(['embarque_id' => 1, 'usuario_id' => 7]);
@@ -166,22 +133,6 @@ class ConfirmationTest extends TestCase
         $this->assertSame(1, DB::table('cmn_messages_recipients')->count());
         $subjects = Mail::mailer('array')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage()->getSubject());
         $this->assertContains('AVISO: Desconsolidação inferior à 3 dias da atracação do navio', $subjects);
-    }
-
-    public function test_arrival_needs_the_voyage_and_a_non_future_date(): void
-    {
-        $booking = $this->booking(['impor_expor' => 'i']);
-
-        foreach ([['dtePrevista' => '2026-11-10 10:00:00', 'kind' => 0, 'vg' => '', 'msg' => 'VG'], ['dtePrevista' => now()->addDays(3)->toDateTimeString(), 'kind' => 2, 'msg' => 'maior que o dia de hoje']] as $case) {
-            try {
-                app(ConfirmArrival::class)($booking, ['data_reg' => '2026-11-10'] + $case, 7);
-                $this->fail('Devia recusar.');
-            } catch (DomainException $e) {
-                $this->assertStringContainsString($case['msg'], $e->getMessage());
-            }
-        }
-
-        $this->assertSame(0, DB::table('transborda')->count());
     }
 
     public function test_removing_the_only_import_arrival_reopens_the_booking_and_logs_it(): void

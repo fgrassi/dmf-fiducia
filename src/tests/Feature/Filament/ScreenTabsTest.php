@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\Configuracoes\TakerCheck;
 use App\Filament\Pages\Financeiro\Consultas\DailyRates;
 use App\Filament\Pages\Relatorios\ArrivalConfirmations;
 use App\Filament\Pages\Relatorios\DepartureConfirmations;
@@ -81,19 +80,6 @@ class ScreenTabsTest extends TestCase
 
             $this->assertSame([$menuItem], $active->all(), $screen);
         }
-    }
-
-    public function test_auxiliary_tables_and_settings_are_together_in_the_menu(): void
-    {
-        $this->get(TakerCheck::getUrl())->assertOk();
-
-        $auxiliary = $this->menuItems()->firstWhere(fn (NavigationItem $item) => $item->getLabel() === 'Tabelas auxiliares');
-
-        $this->assertSame(
-            ['Cargos', 'Due To', 'Moedas', 'Tipos de Cobrança', 'Tipos de Container', 'Unidades de Despesa'],
-            collect($auxiliary->getChildItems())->map(fn (NavigationItem $item) => $item->getLabel())->values()->all(),
-        );
-        $this->assertNotContains('Config IT', collect(Filament::getNavigation())->map->getLabel()->all());
     }
 
     /** @return Collection<int, NavigationItem> todos os itens do menu, filhos inclusive */

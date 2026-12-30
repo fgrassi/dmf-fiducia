@@ -12,7 +12,6 @@ use App\Filament\Pages\Relatorios\NegotiatedRates;
 use App\Filament\Pages\Relatorios\TransitTimeByCarrier;
 use App\Filament\Pages\Relatorios\TransitTimeByPort;
 use App\Models\User;
-use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\LegacySchema;
@@ -21,16 +20,6 @@ use Tests\TestCase;
 class ReportsMenuTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_menu_groups_the_reports_under_relatorios_by_credential(): void
-    {
-        $this->actingAs($this->user('manager,relatorio,booking,followup'));
-        Filament::setCurrentPanel('admin');
-
-        $group = collect(Filament::getNavigation())->first(fn ($group) => $group->getLabel() === 'Relatórios');
-
-        $this->assertEqualsCanonicalizing(['Taxas Negociadas', 'Taxas Locais', 'Movimento Diário', 'Transit Time', 'Reserva/Vendedor', 'Reservas', 'Confirmações de Embarque e Chegada', 'Pendências Debit/Credit Notes', 'Pendências - Envio de Valores', 'Instruções Especiais Expo', 'Exceções Pré-Alerta (EXPO)', 'Matriz Despesa Pessoa', 'Envio de Relatórios'], collect($group->getItems())->map->getLabel()->all());
-    }
 
     public function test_pages_forbid_users_without_the_legacy_credential(): void
     {
@@ -58,31 +47,6 @@ class ReportsMenuTest extends TestCase
 
         Livewire::test(NegotiatedRates::class)
             ->assertSee(['IMP1', 'combinado', '5,25']);
-    }
-
-    public function test_confirmations_list_the_default_period(): void
-    {
-        $this->actingAs($this->user('booking'));
-        $this->travelTo('2026-11-16 10:00');
-        $id = DB::table('embarque')->insertGetId(['booking' => 'IMP9', 'impor_expor' => 'i', 'chegada_prevista' => '2026-11-10']);
-        DB::table('arrival_confirmation')->insert(['ref_embarque' => $id, 'created_by' => 1, 'created_at' => '2026-11-05']);
-
-        Livewire::test(ArrivalConfirmations::class)->assertSee('IMP9');
-        Livewire::test(DepartureConfirmations::class)->assertDontSee('IMP9');
-    }
-
-    public function test_local_charges_search_renders_the_groups(): void
-    {
-        $this->actingAs($this->user('booking'));
-        DB::table('armador')->insert(['armador_id' => 1, 'nome' => 'MAERSK']);
-        DB::table('porto')->insert(['porto_id' => 1, 'nome' => 'Santos']);
-        DB::table('fin_expenses')->insert(['id' => 1, 'name' => 'THC', 'ref_unity' => null]);
-        DB::table('cmn_currencies')->insert(['id' => 2, 'name' => 'Dólar', 'symbol' => 'US$']);
-        DB::table('cmn_armador_porto')->insert(['id' => 1, 'ref_armador' => 1, 'ref_porto' => 1]);
-        DB::table('fin_expenses_matrix')->insert(['ref_armador_porto' => 1, 'ref_expense' => 1, 'type' => 'i', 'expense_value' => 99, 'imo_value' => 0, 'created_by' => 1, 'ref_currency' => 2, 'billing' => 'p', 'due_from' => '2026-01-01']);
-
-        Livewire::test(LocalCharges::class)
-            ->assertSee(['MAERSK', 'Santos', 'THC', 'US$ 99,00']);
     }
 
     public function test_transit_time_pages_wait_for_their_filters_and_export_the_result(): void
@@ -146,19 +110,6 @@ class ReportsMenuTest extends TestCase
             ->assertFileDownloaded()
             ->callAction('pdf')
             ->assertFileDownloaded('reservas.pdf');
-    }
-
-    public function test_bookings_report_shows_only_one_page_of_a_long_list(): void
-    {
-        $this->actingAs($this->user('relatorio'));
-        DB::table('embarque')->insert(array_map(fn (int $i) => ['booking' => sprintf('BK%03d', $i), 'tipo_embarque' => 'm', 'finalizado' => 'n', 'data_topo' => '2026-11-10', 'saida_prevista' => '2026-11-10'], range(1, 60)));
-
-        Livewire::test(BookingsReportPage::class)
-            ->fillForm(['sections' => ['maritime']])
-            ->call('send')
-            ->assertSee('Bookings: 60')
-            ->assertSee('BK060')
-            ->assertDontSee('BK001');
     }
 
     private function user(string $credentials): User

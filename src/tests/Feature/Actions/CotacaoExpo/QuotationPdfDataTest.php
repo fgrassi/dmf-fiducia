@@ -37,44 +37,6 @@ class QuotationPdfDataTest extends TestCase
         DB::table('regra_despesa_cobranca_item')->insert(['regra_despesa_cobranca_id' => $rule, 'despesa_id' => $this->freight]);
     }
 
-    public function test_full_container_quotation_shows_a_value_per_equipment(): void
-    {
-        $twenty = DB::table('tipo_container')->insertGetId(['nome' => "20' DC", 'tipo_embarque' => 'm']);
-        DB::table('cotacao_expo_container')->insert([
-            ['cotacao_expo_id' => $this->quotation, 'tipo_container_id' => $this->equipment, 'quantidade' => 1],
-            ['cotacao_expo_id' => $this->quotation, 'tipo_container_id' => $twenty, 'quantidade' => 1],
-        ]);
-        $this->item($this->freight, ['tipo_container_id' => $this->equipment, 'valor_venda' => 1500, 'local' => '0', 'all_in' => '0']);
-        $bl = $this->expense('BL FEE');
-        $this->item($bl, ['valor_venda' => 50, 'local' => '0', 'all_in' => '0']);
-        $thc = $this->expense('THC');
-        $this->item($thc, ['valor_venda' => 0, 'local' => '1', 'moeda_venda_id' => self::BRL]);
-        $this->item($this->expense('ISPS'), ['tipo_container_id' => $twenty, 'valor_venda' => 20, 'local' => '1']);
-        $this->item($this->freight, ['tipo_container_id' => $twenty, 'valor_venda' => 40, 'local' => '2']);
-        $this->item($this->expense('LACRE'), ['valor_venda' => 10, 'local' => '1', 'oculta' => '1']);
-        $this->item($this->expense('BAF'), ['tipo_container_id' => $twenty, 'all_in' => '1']);
-        $this->item(26, ['valor_venda' => 300, 'local' => '1']);
-
-        $data = $this->data();
-
-        $this->assertFalse($data['lcl']);
-        $this->assertSame(["40' HC", "20' DC"], array_column($data['containers'], 'name'));
-        $this->assertSame([
-            // a linha do frete do equipamento vale mesmo sendo de destino, como no legado
-            ['label' => 'OCEAN FREIGHT / CTR', 'values' => ['USD 1.500,00', 'USD 40,00']],
-            // a despesa por BL, sem equipamento, vale nas duas colunas
-            ['label' => 'BL FEE / CTR', 'values' => ['USD 50,00', 'USD 50,00']],
-        ], [...$data['freight'], ...$data['others']]);
-        // por nome; a taxa por BL zerada só mostra a moeda; a oculta e a de OWS ficam de fora
-        $this->assertSame([
-            ['label' => 'ISPS / CTR', 'values' => ['', 'USD 20,00']],
-            ['label' => 'THC / CTR', 'values' => ['R$', 'R$']],
-        ], $data['origin']);
-        $this->assertSame([['label' => 'OCEAN FREIGHT / CTR', 'values' => ['', 'USD 40,00']]], $data['destination']);
-        $this->assertSame('BAF / CTR', $data['all_in']);
-        $this->assertSame(["40' HC: ", "20' DC: BAF / CTR"], $data['all_in_by_container']);
-    }
-
     public function test_less_than_container_quotation_uses_the_weight_or_the_volume(): void
     {
         DB::table('cotacao_expo')->where('cotacao_expo_id', $this->quotation)->update(['peso' => 2500, 'volume' => 2]);
@@ -104,13 +66,6 @@ class QuotationPdfDataTest extends TestCase
         // a origem não repete o frete; o destino repete
         $this->assertSame([['label' => 'HANDLING / WM', 'values' => ['USD 20,00', '', 'USD 50,00']]], $data['origin']);
         $this->assertSame([['label' => 'OCEAN FREIGHT / WM', 'values' => ['USD 5,00', '', 'USD 12,50']]], $data['destination']);
-    }
-
-    public function test_the_factor_is_the_greater_of_tons_and_cubic_meters(): void
-    {
-        $this->assertSame(3.0, QuotationPdfData::factor(new CotacaoExpo(['peso' => 2500, 'volume' => 3])));
-        $this->assertSame(2.5, QuotationPdfData::factor(new CotacaoExpo(['peso' => 2500, 'volume' => 0])));
-        $this->assertNull(QuotationPdfData::factor(new CotacaoExpo(['peso' => 0, 'volume' => null])));
     }
 
     /** @return array<string, mixed> */

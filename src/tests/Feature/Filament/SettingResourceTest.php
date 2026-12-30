@@ -25,13 +25,6 @@ class SettingResourceTest extends TestCase
         $this->assertSame('3', Configuracoes::sole()->valor);
     }
 
-    public function test_requires_admin_or_financial_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageSettings::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));

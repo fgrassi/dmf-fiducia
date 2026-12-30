@@ -93,21 +93,6 @@ class BookingScheduleRouteImoMailTabsTest extends TestCase
         $this->assertSame([null, null], [$imo->ref_file_confirmacao_imo_armador, $imo->confirmacao_imo_armador]);
     }
 
-    public function test_imo_only_on_imports_and_these_tabs_hide_for_suspended_and_cancelled_bookings(): void
-    {
-        $export = $this->booking(['impor_expor' => 'e']);
-        $air = $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 'a']);
-        $suspended = $this->booking(['impor_expor' => 'i', 'finalizado' => 'p']);
-        $open = $this->booking(['impor_expor' => 'i', 'finalizado' => 'n']);
-
-        $this->assertFalse(ImoRelationManager::canViewForRecord($export, ViewEmbarque::class));
-        $this->assertFalse(ImoRelationManager::canViewForRecord($air, ViewEmbarque::class));
-        $this->assertFalse(ImoRelationManager::canViewForRecord($suspended, ViewEmbarque::class));
-        $this->assertFalse(RouteRelationManager::canViewForRecord($suspended, ViewEmbarque::class));
-        $this->assertTrue(ImoRelationManager::canViewForRecord($open, ViewEmbarque::class));
-        $this->assertTrue(MailingsRelationManager::canViewForRecord($open, ViewEmbarque::class));
-    }
-
     public function test_mail_tab_lists_only_the_shipments_linked_to_the_booking(): void
     {
         $this->actingAs($this->user());

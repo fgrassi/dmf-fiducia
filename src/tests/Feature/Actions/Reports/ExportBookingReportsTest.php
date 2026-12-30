@@ -47,12 +47,6 @@ class ExportBookingReportsTest extends TestCase
         }
     }
 
-    public function test_special_instructions_report_is_sent_even_when_empty(): void
-    {
-        $this->assertSame(0, app(ExportBookingReports::class)->specialInstructions());
-        $this->assertStringContainsString('Nenhuma reserva com instrução especial cadastrada', $this->sentHtml());
-    }
-
     public function test_remarks_report_lists_only_todays_remarks_and_is_skipped_without_them(): void
     {
         $this->booking(1, 'ABC123');

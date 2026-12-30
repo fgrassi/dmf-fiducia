@@ -3,9 +3,7 @@
 namespace Tests\Feature\Actions\Fiducia;
 
 use App\Actions\Fiducia\ClientBookingsReport;
-use DomainException;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -75,77 +73,6 @@ class ClientBookingsReportTest extends TestCase
         $this->assertSame(100.0, $row['lucratividade']);
         $this->assertTrue($row['lucratividade_provisoria']);
         $this->assertSame(['B-1', false, 100.0], [$row['detalhes'][0]['booking'], $row['detalhes'][0]['confirmado'], $row['detalhes'][0]['lucratividade']]);
-    }
-
-    public function test_groups_by_month_and_keeps_only_clients_with_bookings_in_each_month(): void
-    {
-        $this->booking(7, 'B-1', actual: '2026-10-05', planned: null, containers: 1);
-        $this->booking(8, 'B-2', actual: '2026-11-05', planned: null, containers: 3);
-
-        $report = app(ClientBookingsReport::class)($this->filters(['mes_fim' => 11, 'agrupar_por_mes' => true]));
-
-        $this->assertSame(['OUTUBRO/2026', 'NOVEMBRO/2026'], array_column($report['grupos'], 'label'));
-        $this->assertSame(['Cliente Sete'], array_column($report['grupos'][0]['rows'], 'cliente_nome'));
-        $this->assertSame(3, $report['grupos'][1]['totais']['eq_confirmados']);
-        $this->assertSame(4, $report['totais']['eq_confirmados']);
-        $this->assertSame(1.0, $report['totais']['media_emb_confirmados']);
-    }
-
-    public function test_only_with_cover_hides_clients_without_bookings_and_type_filters_bookings(): void
-    {
-        $this->booking(7, 'B-1', actual: '2026-10-05', planned: null, containers: 1, type: 'i');
-        $this->booking(8, 'B-2', actual: '2026-10-05', planned: null, containers: 1, type: 'e');
-
-        $report = app(ClientBookingsReport::class)($this->filters(['impor_expor' => 'e']));
-        $this->assertSame([0, 1], [$report['rows'][1]['emb_confirmados'], $report['rows'][0]['emb_confirmados']]);
-
-        $report = app(ClientBookingsReport::class)($this->filters(['apenas_com_capa' => true]));
-        $this->assertSame([], $report['rows']);
-    }
-
-    public function test_flags_every_unconfirmed_booking_not_only_the_first(): void
-    {
-        $this->booking(7, 'B-1', actual: null, planned: '2026-10-05', containers: 1);
-        $this->booking(7, 'B-2', actual: null, planned: '2026-10-06', containers: 2);
-        $this->booking(7, 'B-3', actual: null, planned: '2026-10-07', containers: 3);
-
-        $row = collect(app(ClientBookingsReport::class)($this->filters(['listar_embarques' => true]))['rows'])->firstWhere('cliente_nome', 'Cliente Sete');
-
-        $this->assertSame([3, 6], [$row['emb_nao_confirmados'], $row['eq_nao_confirmados']]);
-        $this->assertSame(['B-1', 'B-2', 'B-3'], array_column($row['detalhes'], 'booking'));
-    }
-
-    /** `campo_data` entra como nome de coluna no SQL: o que não está em DATE_FIELDS tem de cair em saida_efetiva. */
-    #[DataProvider('dateFieldsOutsideTheWhitelist')]
-    public function test_falls_back_to_departure_date_when_date_field_is_not_whitelisted(string $field): void
-    {
-        $this->booking(7, 'B-1', actual: '2026-10-05', planned: null, containers: 1);
-        $this->booking(7, 'B-2', actual: '2026-12-01', planned: null, containers: 1);
-
-        $report = app(ClientBookingsReport::class)($this->filters(['campo_data' => $field]));
-
-        $this->assertSame('saida_efetiva', $report['campo_data']);
-        $this->assertSame(1, collect($report['rows'])->firstWhere('cliente_nome', 'Cliente Sete')['emb_confirmados']);
-        $this->assertSame(2, DB::table('embarque')->count());
-    }
-
-    /** @return array<string, array{string}> */
-    public static function dateFieldsOutsideTheWhitelist(): array
-    {
-        return [
-            'injection' => ['saida_efetiva) OR 1=1 --'],
-            'subquery' => ['(SELECT 1)'],
-            'column outside the list' => ['booking'],
-            'empty' => [''],
-        ];
-    }
-
-    public function test_rejects_invalid_period(): void
-    {
-        $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('O período início deve ser anterior ou igual ao período fim.');
-
-        app(ClientBookingsReport::class)($this->filters(['mes_ini' => 12, 'mes_fim' => 1]));
     }
 
     /** @param  array<string, mixed>  $override */

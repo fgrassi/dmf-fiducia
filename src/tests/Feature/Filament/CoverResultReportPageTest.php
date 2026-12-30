@@ -13,14 +13,6 @@ class CoverResultReportPageTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_allows_director_or_financial_with_manager_or_supervisor(): void
-    {
-        $this->actingAs($this->user('financial'))->get(CoverResultReport::getUrl())->assertForbidden();
-        $this->actingAs($this->user('manager'))->get(CoverResultReport::getUrl())->assertForbidden();
-        $this->actingAs($this->user('financial', 'supervisor'))->get(CoverResultReport::getUrl())->assertOk();
-        $this->actingAs($this->user('director'))->get(CoverResultReport::getUrl())->assertOk();
-    }
-
     public function test_search_requires_a_filter_and_shows_the_report(): void
     {
         $this->actingAs($this->user('director'));

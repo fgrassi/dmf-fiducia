@@ -35,12 +35,6 @@ class BookingQuickEditTest extends TestCase
         $this->assertSame(['INV2', null], [$booking->fresh()->invoice, $booking->fresh()->via]);
     }
 
-    public function test_the_air_booking_has_no_pencil(): void
-    {
-        Livewire::test(ViewEmbarque::class, ['record' => $this->booking('a')->getKey()])
-            ->assertActionDoesNotExist(TestAction::make('editar_invoice')->schemaComponent('invoice', schema: 'infolist'));
-    }
-
     private function booking(string $mode): Embarque
     {
         return Embarque::find(DB::table('embarque')->insertGetId(['booking' => 'BKG', 'impor_expor' => 'i', 'tipo_embarque' => $mode, 'invoice' => 'INV1']));

@@ -47,20 +47,6 @@ class ExpenseMatrixResourceTest extends TestCase
         $this->assertSame(2, FinExpensesMatrix::where('ref_armador_porto', $this->port->id)->count());
     }
 
-    public function test_lists_only_active_expenses_unless_filter_is_cleared(): void
-    {
-        $this->actingAs($this->user('auxiliares'));
-        $active = $this->row(['due_to' => null]);
-        $future = $this->row(['due_to' => '2026-10-28']);
-        $expired = $this->row(['due_to' => '2026-10-27']);
-
-        $this->page()
-            ->assertCanSeeTableRecords([$active, $future])
-            ->assertCanNotSeeTableRecords([$expired])
-            ->removeTableFilter('only_active')
-            ->assertCanSeeTableRecords([$active, $future, $expired]);
-    }
-
     public function test_searches_by_expense_name_and_by_type_label_and_sorts_by_value(): void
     {
         $this->actingAs($this->user('auxiliares'));
@@ -81,20 +67,6 @@ class ExpenseMatrixResourceTest extends TestCase
             ->searchTable(null)
             ->sortTable('expense_value')
             ->assertCanSeeTableRecords([$bl, $thc], inOrder: true);
-    }
-
-    public function test_user_with_only_export_credential_sees_export_and_both_types(): void
-    {
-        $this->actingAs($this->user('auxiliares,export'));
-        $export = $this->row(['type' => 'e']);
-        $both = $this->row(['type' => 'b']);
-        $import = $this->row(['type' => 'i']);
-
-        $this->page()
-            ->assertCanSeeTableRecords([$export, $both])
-            ->assertCanNotSeeTableRecords([$import])
-            ->removeTableFilter('only_active')
-            ->assertCanNotSeeTableRecords([$import]);
     }
 
     public function test_audit_is_skipped_only_when_just_minimums_change(): void

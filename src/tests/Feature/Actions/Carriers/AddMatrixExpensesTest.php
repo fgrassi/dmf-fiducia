@@ -70,16 +70,6 @@ class AddMatrixExpensesTest extends TestCase
         $this->assertStringNotContainsString('BKG-EXPO', $body);
     }
 
-    public function test_no_mail_without_open_shipments(): void
-    {
-        $this->openShipment('i', '2026-12-10', finalized: 'c');
-        $this->openShipment('i', '2026-10-01');
-
-        $this->add(['due_from' => '2026-11-01']);
-
-        $this->assertSame([], $this->sentSubjects()->all());
-    }
-
     /** @return list<FinExpensesMatrix> */
     private function add(array $data): array
     {

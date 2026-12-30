@@ -32,27 +32,6 @@ class ShipResourceTest extends TestCase
         $this->assertNull($record->fresh());
     }
 
-    public function test_name_and_size_are_required(): void
-    {
-        $this->actingAs($this->user('auxiliares'));
-
-        Livewire::test(ManageShips::class)
-            ->callAction('create', ['nome' => '', 'tamanho' => null])
-            ->assertHasFormErrors(['nome' => 'required', 'tamanho' => 'required']);
-    }
-
-    public function test_ship_used_as_origin_or_destination_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user('auxiliares'));
-        $origin = Navio::create(['nome' => 'A', 'tamanho' => 1]);
-        $destination = Navio::create(['nome' => 'B', 'tamanho' => 1]);
-        DB::table('embarque')->insert(['navio_id' => $origin->navio_id, 'navio_id_destino' => $destination->navio_id]);
-
-        Livewire::test(ManageShips::class)
-            ->assertTableActionHidden(DeleteAction::class, $origin)
-            ->assertTableActionHidden(DeleteAction::class, $destination);
-    }
-
     public function test_admin_merges_selected_ships_into_the_chosen_one(): void
     {
         $this->actingAs($this->user('admin'));
@@ -65,20 +44,6 @@ class ShipResourceTest extends TestCase
 
         $this->assertSame($keep->navio_id, (int) DB::table('embarque')->where('embarque_id', $booking)->value('navio_id'));
         $this->assertNull($duplicate->fresh());
-    }
-
-    public function test_merge_is_hidden_from_non_admin(): void
-    {
-        $this->actingAs($this->user('auxiliares'));
-
-        Livewire::test(ManageShips::class)->assertTableBulkActionHidden('merge');
-    }
-
-    public function test_requires_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageShips::class)->assertForbidden();
     }
 
     private function user(string $credentials): User

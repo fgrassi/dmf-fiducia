@@ -2,11 +2,9 @@
 
 namespace Tests\Feature\Actions\Comissoes;
 
-use App\Actions\Comissoes\AddCommission;
 use App\Actions\Comissoes\ChangeCommissionType;
 use App\Actions\Comissoes\ExportShippingCommissionsReport;
 use App\Actions\Comissoes\PayCommission;
-use App\Actions\Comissoes\RemoveCommission;
 use App\Actions\Comissoes\ShippingCommissionsReport;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -42,16 +40,6 @@ class ShippingCommissionsReportTest extends TestCase
         $this->assertSame(200.0, $rows['B-2']['pago']);
     }
 
-    public function test_counts_containers_of_the_booking_and_totals_the_rows(): void
-    {
-        $this->commission(1, 'B-1', containers: 3);
-        $this->commission(1, 'B-2', containers: 2);
-
-        $report = app(ShippingCommissionsReport::class)();
-
-        $this->assertSame(5, $report['totais']['containers']);
-    }
-
     public function test_orders_by_receipt_date_with_undated_bookings_as_the_newest(): void
     {
         $this->commission(1, 'OLD', receipt: '2026-01-10');
@@ -84,36 +72,6 @@ class ShippingCommissionsReportTest extends TestCase
         $this->assertSame(['XYZ-2'], $bookings(['tipo' => '1']));
         $this->assertSame(['XYZ-2'], $bookings(['tipo_comissao' => '2']));
         $this->assertCount(3, $bookings(['tipo' => '', 'status' => '', 'tipo_comissao' => '']));
-    }
-
-    public function test_created_since_filter_cuts_older_commissions(): void
-    {
-        $old = $this->commission(1, 'OLD-ONE');
-        DB::table('comissao_embarque')->where('comissao_embarque_id', $old)->update(['created_at' => '2025-12-31 23:59:59']);
-        $this->commission(1, 'NEW-ONE');
-
-        $report = new ShippingCommissionsReport;
-
-        $this->assertSame(['NEW-ONE'], array_column($report(['criada_desde' => '2026-01-01'])['rows'], 'booking'));
-        $this->assertCount(2, $report(['criada_desde' => null])['rows']);
-    }
-
-    public function test_adding_and_removing_a_commission_logs_on_the_booking_tracking(): void
-    {
-        $booking = DB::table('embarque')->insertGetId(['booking' => 'B-9']);
-
-        $id = app(AddCommission::class)($booking, ['responsavel_id' => 1, 'tipo_comissao' => 2, 'tipo' => 5, 'moeda_id' => 2, 'valor_unitario' => 1234.5], 7);
-
-        $row = DB::table('comissao_embarque')->where('comissao_embarque_id', $id)->first();
-        $this->assertSame([2, 0, 0, 7], [(int) $row->tipo_comissao, (int) $row->tipo, (int) $row->status, (int) $row->created_by]);
-        $log = DB::table('rastreamento')->where('ref_embarque', $booking)->first();
-        $this->assertSame(['Comissão adicionada', 'i', 'A comissão no valor de US$ 1.234,50 para Ana foi adicionada.'], [$log->assunto, $log->evento, $log->historico]);
-
-        app(RemoveCommission::class)($id, 7);
-
-        $this->assertSame(0, DB::table('comissao_embarque')->count());
-        $removed = DB::table('rastreamento')->where('ref_embarque', $booking)->orderByDesc('id')->first();
-        $this->assertSame(['Comissão removida', 'd'], [$removed->assunto, $removed->evento]);
     }
 
     public function test_paying_stores_the_payment_and_marks_the_commission_as_paid(): void

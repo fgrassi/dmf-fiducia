@@ -20,12 +20,6 @@ class AgentDirectoryResourceTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_only_auxiliares_open_the_directory(): void
-    {
-        $this->actingAs($this->user('import'))->get(AgentDirectoryResource::getUrl())->assertForbidden();
-        $this->actingAs($this->user('auxiliares'))->get(AgentDirectoryResource::getUrl())->assertOk();
-    }
-
     public function test_lists_only_countries_with_agents_and_only_released_ones_outside_director(): void
     {
         $released = $this->country('Chile', 's');

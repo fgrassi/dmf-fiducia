@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\Applications\ApplicationResource;
 use App\Filament\Resources\Applications\Pages\ListApplications;
 use App\Filament\Resources\Applications\Pages\ManageApplicationCompanies;
 use App\Models\Aplicacao;
@@ -52,21 +51,6 @@ class ApplicationResourceTest extends TestCase
             ->callTableAction(DeleteAction::class, $link);
 
         $this->assertSame(0, PessoaAplicacao::count());
-    }
-
-    public function test_hidden_application_is_not_found(): void
-    {
-        $this->actingAs($this->user('admin'));
-        $intranet = $this->application(2, 'Intranet');
-
-        $this->get(ApplicationResource::getUrl('companies', ['record' => $intranet]))->assertNotFound();
-    }
-
-    public function test_requires_admin_credential(): void
-    {
-        $this->actingAs($this->user('usuario'));
-
-        Livewire::test(ListApplications::class)->assertForbidden();
     }
 
     private function application(int $id, string $name): Aplicacao

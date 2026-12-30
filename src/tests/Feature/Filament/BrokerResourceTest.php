@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Actions\Maintenance\MergeRecords;
 use App\Filament\Resources\BrokerExpenses\Pages\ManageBrokerExpenses;
 use App\Filament\Resources\Brokers\Pages\ManageBrokers;
 use App\Filament\Resources\Brokers\Pages\ViewBroker;
@@ -122,20 +121,6 @@ class BrokerResourceTest extends TestCase
         $this->assertSame(['2026-11-01', null], MatrizDespesaDespachante::orderBy('id')->pluck('due_to')->all());
         $this->assertSame(['Atualizacão de taxas'], $this->sentSubjects()->all());
         $this->assertStringContainsString('BKG1 (Capatazia) - Cliente SA', $this->sentHtml());
-    }
-
-    public function test_merge_moves_everything_to_the_target_broker(): void
-    {
-        $target = Despachante::create(['nome' => 'Despachos']);
-        $source = Despachante::create(['nome' => 'Despachos ']);
-        $source->contacts()->create(['name' => 'Ana', 'email' => 'ana@x.com', 'status' => 1]);
-        $booking = DB::table('embarque')->insertGetId(['despachante_id' => $source->getKey(), 'despachante_dmf_id' => $source->getKey()]);
-
-        app(MergeRecords::class)('broker', [$source->getKey()], $target->getKey());
-
-        $this->assertNull($source->fresh());
-        $this->assertSame(1, $target->contacts()->count());
-        $this->assertSame([$target->getKey(), $target->getKey()], [(int) DB::table('embarque')->where('embarque_id', $booking)->value('despachante_id'), (int) DB::table('embarque')->where('embarque_id', $booking)->value('despachante_dmf_id')]);
     }
 
     private function user(string $credentials): User

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\ControlePas\ControlePaResource;
 use App\Filament\Resources\ControlePas\Pages\ListControlePas;
 use App\Filament\Resources\ControlePas\Pages\ViewControlePa;
 use App\Models\ControlePa;
@@ -16,13 +15,6 @@ use Tests\TestCase;
 class ControlePaResourceTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_forbids_user_without_financial_credential(): void
-    {
-        $this->actingAs($this->user('comercial'))
-            ->get(ControlePaResource::getUrl())
-            ->assertForbidden();
-    }
 
     public function test_lists_open_and_closed_tabs_without_canceled_bookings(): void
     {

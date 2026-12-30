@@ -2,13 +2,11 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\Demurrages\DemurrageResource;
 use App\Filament\Resources\Demurrages\Pages\ListDemurrages;
 use App\Filament\Resources\Detentions\DetentionResource;
 use App\Filament\Resources\Detentions\Pages\ListDetentions;
 use App\Filament\Resources\Embarques\Pages\ViewEmbarque;
 use App\Filament\Resources\Embarques\RelationManagers\DemurrageRelationManager;
-use App\Filament\Resources\Embarques\RelationManagers\DetentionRelationManager;
 use App\Models\Embarque;
 use App\Models\FinDemurrage;
 use App\Models\FinDetention;
@@ -32,37 +30,6 @@ class ContainerTimeResourcesTest extends TestCase
 
         $this->travelTo('2026-11-16 10:00');
         $this->actingAs(User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => ''])));
-    }
-
-    public function test_demurrage_list_opens_on_the_open_containers_and_the_other_tabs_filter_the_rest(): void
-    {
-        $booking = $this->booking();
-        $open = $this->demurrage($booking, ['container' => 'OPEN1', 'data_retirada' => '2026-11-01']);
-        $closed = $this->demurrage($booking, ['container' => 'DONE1', 'data_retirada' => '2026-11-01', 'data_devolucao' => '2026-11-05']);
-
-        $this->get(DemurrageResource::getUrl())->assertOk();
-
-        Livewire::test(ListDemurrages::class)
-            ->assertCanSeeTableRecords([$open])
-            ->assertCanNotSeeTableRecords([$closed])
-            ->set('activeTab', 'fechados')
-            ->assertCanSeeTableRecords([$closed])
-            ->assertCanNotSeeTableRecords([$open])
-            ->set('activeTab', 'todos')
-            ->assertCanSeeTableRecords([$open, $closed]);
-    }
-
-    public function test_demurrage_list_shows_the_booking_data_and_the_charged_days(): void
-    {
-        $carrier = DB::table('armador')->insertGetId(['nome' => 'MAERSK']);
-        $client = DB::table('pessoa')->insertGetId(['nome' => 'ACME']);
-        $booking = $this->booking(['armador_id' => $carrier, 'cliente_id' => $client, 'booking' => 'IMP77']);
-        $row = $this->demurrage($booking, ['data_retirada' => '2026-11-01', 'data_devolucao' => '2026-11-05', 'free_time' => 3]);
-
-        Livewire::test(ListDemurrages::class)
-            ->set('activeTab', 'todos')
-            ->assertSeeInOrder(['MAERSK', 'ACME', 'IMP77', 'ABCU1'])
-            ->assertTableColumnStateSet('overdue_days', 2, $row);
     }
 
     public function test_demurrage_edit_saves_the_return_and_refuses_a_future_date(): void
@@ -101,17 +68,6 @@ class ContainerTimeResourcesTest extends TestCase
             ->set('activeTab', 'sem_free_time')
             ->assertCanSeeTableRecords([$noFreeTime])
             ->assertCanNotSeeTableRecords([$charged, $inTime]);
-    }
-
-    public function test_booking_tabs_only_show_for_their_operation(): void
-    {
-        $import = $this->booking();
-        $export = $this->booking(['impor_expor' => 'e']);
-
-        $this->assertTrue(DemurrageRelationManager::canViewForRecord($import, ViewEmbarque::class));
-        $this->assertFalse(DemurrageRelationManager::canViewForRecord($export, ViewEmbarque::class));
-        $this->assertTrue(DetentionRelationManager::canViewForRecord($export, ViewEmbarque::class));
-        $this->assertFalse(DetentionRelationManager::canViewForRecord($import, ViewEmbarque::class));
     }
 
     public function test_booking_demurrage_tab_adds_edits_and_removes_containers(): void

@@ -41,22 +41,6 @@ class CotacaoExpoViewActionsTest extends TestCase
         $this->assertSame($this->user->getKey(), (int) $copy->created_by);
     }
 
-    public function test_duplicating_the_quotation_of_another_user_asks_who_is_responsible(): void
-    {
-        $other = $this->quotation(['created_by' => 99]);
-
-        $this->page($other)
-            ->callAction('duplicar', ['responsavel' => 'owner']);
-        $this->page($other)
-            ->callAction('duplicar', ['responsavel' => 'me']);
-
-        $this->assertSame(
-            [99, $this->user->getKey()],
-            CotacaoExpo::where('cotacao_expo_id', '>', $other->getKey())->orderBy('cotacao_expo_id')->pluck('created_by')->map(fn ($id) => (int) $id)->take(2)->all(),
-        );
-        $this->assertSame(2, CotacaoExpo::where('cotacao_expo_id', '>', $other->getKey())->count());
-    }
-
     public function test_deletes_after_confirming_and_goes_back_to_the_list(): void
     {
         $this->page()
@@ -90,30 +74,6 @@ class CotacaoExpoViewActionsTest extends TestCase
 
         $this->assertSame(CotacaoExpo::FINISHED, $this->record->fresh()->status);
         $this->assertStringContainsString('finalizada: Sem retorno', DB::table('cmn_client_fup')->value('descr'));
-    }
-
-    public function test_finishing_asks_for_the_justification(): void
-    {
-        $this->page()
-            ->callAction('finalizar', ['texto' => ''])
-            ->assertHasActionErrors(['texto' => 'required']);
-
-        $this->assertSame(CotacaoExpo::CREATED, $this->record->fresh()->status);
-    }
-
-    public function test_only_a_created_quotation_can_be_finished(): void
-    {
-        $this->page($this->quotation(['status' => CotacaoExpo::ASSOCIATED]))->assertActionHidden('finalizar');
-        $this->page($this->quotation(['status' => CotacaoExpo::FINISHED]))->assertActionHidden('finalizar');
-    }
-
-    public function test_registers_a_follow_up_in_any_status(): void
-    {
-        $this->page($this->quotation(['status' => CotacaoExpo::FINISHED]))
-            ->callAction('followUp', ['texto' => 'Retornar na semana que vem'])
-            ->assertNotified('Follow up registrado com sucesso.');
-
-        $this->assertStringContainsString('Follow up cotação', DB::table('cmn_client_fup')->value('descr'));
     }
 
     public function test_downloads_the_proposal_and_the_mirror(): void

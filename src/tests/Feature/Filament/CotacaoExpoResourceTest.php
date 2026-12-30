@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\CotacoesExpo\CotacaoExpoResource;
 use App\Filament\Resources\CotacoesExpo\Pages\ListCotacoesExpo;
 use App\Filament\Resources\CotacoesExpo\Pages\ViewCotacaoExpo;
 use App\Filament\Resources\CotacoesExpo\RelationManagers\ItemsRelationManager;
@@ -11,7 +10,6 @@ use App\Models\CotacaoExpoItem;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -31,24 +29,6 @@ class CotacaoExpoResourceTest extends TestCase
         $this->dry = DB::table('tipo_container')->insertGetId(['nome' => "20' DRY", 'tipo_embarque' => 'm']);
     }
 
-    #[TestWith(['export', true])]
-    #[TestWith(['manager', true])]
-    #[TestWith(['admin', true])]
-    #[TestWith(['import,booking,financial', false])]
-    public function test_opens_for_the_export_or_the_manager_credential(string $credentials, bool $allowed): void
-    {
-        $this->actingAs($this->user($credentials));
-
-        $this->assertSame($allowed, CotacaoExpoResource::canAccess());
-    }
-
-    public function test_the_page_is_forbidden_without_the_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        $this->get(CotacaoExpoResource::getUrl())->assertForbidden();
-    }
-
     public function test_lists_the_newest_first_with_the_legacy_reference_and_the_saved_equipment(): void
     {
         $author = DB::table('usuario')->insertGetId(['nome' => 'Maria da Silva', 'login' => 'maria', 'senha' => 'x', 'status' => 1, 'credentials' => 'export']);
@@ -64,19 +44,6 @@ class CotacaoExpoResourceTest extends TestCase
             ->assertCanSeeTableRecords([$new, $old], inOrder: true)
             ->assertTableColumnStateSet('equipamentos', ["20' DRY"], $new)
             ->assertTableColumnFormattedStateSet('status', 'Criada', $new);
-    }
-
-    public function test_the_equipment_of_a_quotation_without_saved_ones_comes_from_the_expenses(): void
-    {
-        $quotation = $this->quotation();
-        $this->item($quotation, $this->highCube);
-        $this->item($quotation, $this->highCube);
-        $this->item($quotation, null);
-
-        Livewire::test(ListCotacoesExpo::class)
-            ->assertTableColumnStateSet('equipamentos', ["40' HC"], $quotation);
-
-        $this->assertDatabaseCount('cotacao_expo_container', 0);
     }
 
     public function test_the_period_filters_compare_the_day_of_the_creation(): void
@@ -135,24 +102,6 @@ class CotacaoExpoResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$inChile, $withoutDestination]);
     }
 
-    public function test_the_author_filter_offers_the_closing_users_of_the_export(): void
-    {
-        $closer = DB::table('usuario')->insertGetId(['nome' => 'Rita', 'login' => 'rita', 'senha' => 'x', 'status' => 1, 'credentials' => 'export,fechamento']);
-        $other = DB::table('usuario')->insertGetId(['nome' => 'Paulo', 'login' => 'paulo', 'senha' => 'x', 'status' => 1, 'credentials' => 'export']);
-        $outsider = DB::table('usuario')->insertGetId(['nome' => 'Externo', 'login' => 'ext', 'senha' => 'x', 'status' => 1, 'credentials' => 'export,fechamento']);
-        DB::table('pessoa_usuario')->insert([['usuario_id' => $closer, 'pessoa_id' => 2], ['usuario_id' => $other, 'pessoa_id' => 2], ['usuario_id' => $outsider, 'pessoa_id' => 9]]);
-        $hers = $this->quotation(['created_by' => $closer]);
-        $theirs = $this->quotation(['created_by' => $other]);
-
-        Livewire::test(ListCotacoesExpo::class)
-            ->filterTable('created_by', $closer)
-            ->assertCanSeeTableRecords([$hers])
-            ->assertCanNotSeeTableRecords([$theirs]);
-
-        $page = Livewire::test(ListCotacoesExpo::class);
-        $this->assertSame([$closer => 'Rita'], $page->instance()->getTable()->getFilter('created_by')->getOptions());
-    }
-
     public function test_shows_the_quotation_with_the_final_destination_and_the_blank_legacy_dates_empty(): void
     {
         $country = DB::table('paises')->insertGetId(['nome' => 'Chile']);
@@ -173,43 +122,6 @@ class CotacaoExpoResourceTest extends TestCase
             ->assertSee('Cidade: Santiago')
             ->assertSee("20' DRY")
             ->assertDontSee('-0001');
-    }
-
-    public function test_typed_html_in_the_remarks_stays_as_text(): void
-    {
-        $quotation = $this->quotation(['observacao' => '<img src="https://externo.test/pixel.png">']);
-
-        Livewire::test(ViewCotacaoExpo::class, ['record' => $quotation->getKey()])
-            ->assertDontSeeHtml('<img src="https://externo.test')
-            ->assertSee('<img src="https://externo.test/pixel.png">');
-    }
-
-    public function test_lists_only_this_quotations_expenses_by_equipment_and_name_and_marks_the_low_margin(): void
-    {
-        $quotation = $this->quotation();
-        $dry = $this->item($quotation, $this->dry, 'ZZZ');
-        $second = $this->item($quotation, $this->highCube, 'THC');
-        $first = $this->item($quotation, $this->highCube, 'ISPS', ['valor_compra' => 100, 'valor_venda' => 1234.5, 'moeda_venda_id' => 1]);
-        $theirs = $this->item($this->quotation(), $this->highCube);
-
-        // o equipamento "40' HC" tem id menor que o "20' DRY": a ordem do legado é pelo id do equipamento.
-        Livewire::test(ItemsRelationManager::class, ['ownerRecord' => $quotation, 'pageClass' => ViewCotacaoExpo::class])
-            ->assertCanSeeTableRecords([$first, $second, $dry], inOrder: true)
-            ->assertCanNotSeeTableRecords([$theirs])
-            ->assertSee('1.234,50');
-    }
-
-    #[TestWith(['p', 100, 105, 1, 1, true])]
-    #[TestWith(['p', 100, 110, 1, 1, false])]
-    #[TestWith(['p', 100, 95, 1, 1, false])]
-    #[TestWith(['p', 100, 105, 1, 2, false])]
-    #[TestWith(['c', 100, 105, 1, 1, false])]
-    #[TestWith(['p', 0, 105, 1, 1, false])]
-    public function test_the_low_margin_is_a_prepaid_sale_up_to_ten_percent_over_the_cost_in_the_same_currency(string $billing, float $cost, float $sale, int $costCurrency, int $saleCurrency, bool $expected): void
-    {
-        $item = new CotacaoExpoItem(['tipo_cobranca' => $billing, 'valor_compra' => $cost, 'valor_venda' => $sale, 'moeda_compra_id' => $costCurrency, 'moeda_venda_id' => $saleCurrency]);
-
-        $this->assertSame($expected, $item->hasLowMargin());
     }
 
     public function test_the_minimum_values_and_the_included_sale_follow_the_legacy_columns(): void

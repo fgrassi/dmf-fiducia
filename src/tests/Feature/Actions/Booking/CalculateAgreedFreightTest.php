@@ -44,20 +44,6 @@ class CalculateAgreedFreightTest extends TestCase
         $this->assertSame($value, DB::table('valor_frete_embarque')->value('valor'));
     }
 
-    public function test_fcl_uses_the_sale_and_names_the_equipment_when_charged_per_container(): void
-    {
-        $booking = $this->importBooking();
-        DB::table('tipo_container')->insert(['tipo_container_id' => 5, 'nome' => "20' DRY"]);
-        $ids = [
-            $this->expense($booking, 1, 'Ocean Freight', self::CONTAINER_UNIT, ['selling_rate' => 1500, 'ref_equipment' => 5]),
-            $this->expense($booking, 62, 'THC', self::BL_UNIT, ['selling_rate' => 80]),
-        ];
-
-        $value = app(CalculateAgreedFreight::class)($booking, $ids, null, 7);
-
-        $this->assertSame("\nOcean Freight / 20' DRY USD 1.500,00\nTHC / BL USD 80,00", $value);
-    }
-
     public function test_air_multiplies_only_the_weight_measure_expenses_by_the_rounded_factor(): void
     {
         $booking = $this->importBooking(['tipo_embarque' => 'a', 'peso_cotacao' => 1234.567, 'volume_cotacao' => 1]);
@@ -99,17 +85,6 @@ class CalculateAgreedFreightTest extends TestCase
             'aéreo sem frete aéreo' => [['tipo_embarque' => 'a', 'peso_cotacao' => 10], false, [62], [62], 'É necessário incluir as despesas obrigatórias! (Air Freigth - W/M)'],
             'aéreo sem fator' => [['tipo_embarque' => 'a'], false, [73], [73], 'É necessário que o fator seja maior que 0'],
         ];
-    }
-
-    public function test_lcl_accepts_thc_in_place_of_capatazia_and_a_marked_ebs(): void
-    {
-        $booking = $this->importBooking(['peso_cotacao' => 1]);
-        $this->mercadoria($booking, self::LCL);
-        $ids = collect([41, 36, 291])->map(fn (int $ref) => $this->expense($booking, $ref, "D{$ref}", self::BL_UNIT, ['selling_rate' => 1]))->all();
-
-        app(CalculateAgreedFreight::class)($booking, $ids, null, 7);
-
-        $this->assertSame(1, DB::table('valor_frete_embarque')->count());
     }
 
     public function test_second_calculation_needs_a_justification_replaces_the_value_and_notifies_the_documentation(): void

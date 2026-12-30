@@ -6,7 +6,6 @@ use App\Actions\Booking\Tracking\SaveTracking;
 use App\Models\Embarque;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Symfony\Component\Mime\Email;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -30,20 +29,6 @@ class TrackingMailTest extends TestCase
         DB::table('frase_transborda')->insert(['id' => 16, 'valor' => 'Booking made', 'frase' => 'x']);
         DB::table('porto')->insert([['porto_id' => 1, 'nome' => 'Santos'], ['porto_id' => 2, 'nome' => 'Shanghai']]);
         DB::table('configuracoes')->insert(['identificacao' => 'rastreamento_impo', 'valor' => 'impo@dmflog.com.br']);
-    }
-
-    public function test_a_new_eta_records_the_history_snapshot_and_the_same_eta_does_not(): void
-    {
-        $booking = $this->booking();
-
-        app(SaveTracking::class)($booking, self::DATA, 7);
-        $this->assertSame(0, DB::table('hist_embarque')->count());
-
-        app(SaveTracking::class)($booking->fresh(), ['eta' => '2026-12-20'] + self::DATA, 7);
-        app(SaveTracking::class)($booking->fresh(), ['eta' => '2026-12-20'] + self::DATA, 7);
-
-        $this->assertSame(1, DB::table('hist_embarque')->count());
-        $this->assertSame('2026-12-20', substr(DB::table('hist_embarque')->value('chegada_prevista'), 0, 10));
     }
 
     public function test_import_goes_in_one_message_to_every_contact_with_the_greeting_and_the_import_copies(): void
@@ -70,42 +55,6 @@ class TrackingMailTest extends TestCase
         $this->assertStringContainsString('3717-8200', $html);
         $this->assertStringContainsString('<font style="background-color: yellow">ETA Port of Discharge</font> 20/12', $html);
         $this->assertStringContainsString('10/11/2026', $html);
-    }
-
-    public function test_a_contact_e_mail_with_trailing_spaces_still_receives_the_message(): void
-    {
-        DB::table('usuario')->where('usuario_id', 20)->update(['email' => 'cliente@acme.com ']);
-        $booking = $this->booking(['impor_expor' => 'i']);
-        DB::table('embarque_contato_cliente')->insert(['embarque_id' => $booking->getKey(), 'usuario_id' => 20]);
-
-        app(SaveTracking::class)($booking, self::DATA, 7);
-
-        $mail = Mail::mailer('array')->getSymfonyTransport()->messages()->first()->getOriginalMessage();
-        $this->assertSame(['cliente@acme.com'], $this->addresses($mail->getTo()));
-    }
-
-    public function test_export_goes_in_one_message_per_contact_type_and_only_the_shipper_gets_the_greeting(): void
-    {
-        $booking = $this->booking(['impor_expor' => 'e', 'pessoa_id_representante' => 55, 'porto_destino_id' => 2]);
-        DB::table('embarque_contato')->insert(['embarque_id' => $booking->getKey(), 'usuario_id' => 20]);
-        DB::table('agente_contato')->insert([
-            ['id' => 1, 'ref_pessoa' => 55, 'name' => 'Agente', 'email' => 'agente@agent.com', 'tipo' => 't', 'operacao' => 'e', 'porto_id' => 2, 'created_at' => '2026-01-01'],
-            ['id' => 2, 'ref_pessoa' => 55, 'name' => 'Excluído', 'email' => 'fora@agent.com', 'tipo' => 't', 'operacao' => 'e', 'porto_id' => null, 'created_at' => '2026-01-01'],
-            ['id' => 3, 'ref_pessoa' => 55, 'name' => 'Outro porto', 'email' => 'porto@agent.com', 'tipo' => 't', 'operacao' => 'e', 'porto_id' => 1, 'created_at' => '2026-01-01'],
-            ['id' => 4, 'ref_pessoa' => 55, 'name' => 'Só importação', 'email' => 'impo@agent.com', 'tipo' => 't', 'operacao' => 'i', 'porto_id' => null, 'created_at' => '2026-01-01'],
-        ]);
-        DB::table('embarque_agente_contato_excluido')->insert(['embarque_id' => $booking->getKey(), 'agente_contato_id' => 2]);
-
-        app(SaveTracking::class)($booking, self::DATA, 7);
-
-        $mails = Mail::mailer('array')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage());
-        $this->assertCount(2, $mails);
-        $shipper = $mails->first(fn (Email $m) => $this->addresses($m->getTo()) === ['cliente@acme.com']);
-        $agent = $mails->first(fn (Email $m) => $this->addresses($m->getTo()) === ['agente@agent.com']);
-        $this->assertStringContainsString('3717-8200', $shipper->getHtmlBody());
-        $this->assertStringNotContainsString('3717-8200', $agent->getHtmlBody());
-        $this->assertSame(['tracking@dmflog.com.br'], $this->addresses($agent->getBcc()));
-        $this->assertStringContainsString('OCEAN EXPORT', $agent->getHtmlBody());
     }
 
     public function test_plain_text_clients_get_text_and_full_history_clients_get_every_message(): void

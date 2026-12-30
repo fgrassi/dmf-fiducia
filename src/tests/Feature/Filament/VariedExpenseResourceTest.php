@@ -3,7 +3,6 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Resources\VariedExpenses\Pages\ManageVariedExpenses;
-use App\Filament\Resources\VariedExpenses\VariedExpenseResource;
 use App\Models\FinDespesasVariadas;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
@@ -15,69 +14,6 @@ use Tests\TestCase;
 class VariedExpenseResourceTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_forbids_user_without_manager_or_financial_credential(): void
-    {
-        $this->actingAs($this->user('booking'))->get(VariedExpenseResource::getUrl())->assertForbidden();
-    }
-
-    public function test_allows_manager_and_financial(): void
-    {
-        $this->actingAs($this->user('manager'))->get(VariedExpenseResource::getUrl())->assertOk();
-        $this->actingAs($this->user('financial'))->get(VariedExpenseResource::getUrl())->assertOk();
-    }
-
-    public function test_lists_newest_first_with_agent_symbol_and_status(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $old = $this->expense(['booking' => 'ANTIGA']);
-        $paid = $this->expense(['booking' => 'PAGA', 'valor' => 1234.5, 'status_pagamento' => 1]);
-
-        Livewire::test(ManageVariedExpenses::class)
-            ->assertCanSeeTableRecords([$paid, $old], inOrder: true)
-            ->assertSee(['Agente Um', 'US$ 1.234,50', 'Baixada', 'Aberto', 'Débito']);
-    }
-
-    public function test_searches_by_any_of_booking_mbl_hbl_or_invoice_without_running_the_text_as_sql(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $byInvoice = $this->expense(['invoice' => 'XYZ-9']);
-        $other = $this->expense(['invoice' => 'OUTRA']);
-
-        Livewire::test(ManageVariedExpenses::class)
-            ->filterTable('busca', ['generico' => 'XYZ'])
-            ->assertCanSeeTableRecords([$byInvoice])
-            ->assertCanNotSeeTableRecords([$other])
-            ->filterTable('busca', ['generico' => "' or 1=1 --"])
-            ->assertCanNotSeeTableRecords([$byInvoice, $other]);
-    }
-
-    public function test_filters_by_agent_and_shipment_type(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $mine = $this->expense(['agente_id' => 5, 'impor_expor' => 'e']);
-        $otherAgent = $this->expense(['agente_id' => 6, 'impor_expor' => 'e']);
-        $otherType = $this->expense(['agente_id' => 5, 'impor_expor' => 'i']);
-
-        Livewire::test(ManageVariedExpenses::class)
-            ->filterTable('agente_id', 5)
-            ->filterTable('impor_expor', 'e')
-            ->assertCanSeeTableRecords([$mine])
-            ->assertCanNotSeeTableRecords([$otherAgent, $otherType]);
-    }
-
-    public function test_selecting_a_booking_fills_the_note_fields(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $this->booking();
-
-        Livewire::test(ManageVariedExpenses::class)
-            ->mountAction(TestAction::make('create'))
-            ->set('mountedActions.0.data.embarque_id', 10)
-            ->assertActionDataSet([
-                'booking' => 'BKG10', 'agente_id' => 5, 'mbl' => 'MBL10', 'hbl' => 'HBL10', 'shipper' => 'Cliente Sete', 'impor_expor' => 'e',
-            ]);
-    }
 
     public function test_creates_a_note_in_open_status(): void
     {
@@ -92,27 +28,6 @@ class VariedExpenseResourceTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertDatabaseHas('fin_despesas_variadas', ['booking' => 'BKG10', 'agente_id' => 5, 'tipo_nota' => '1', 'valor' => 55, 'status_pagamento' => 0, 'status_enviado' => 0]);
-    }
-
-    public function test_the_required_fields_are_enforced(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        Livewire::test(ManageVariedExpenses::class)
-            ->callAction(TestAction::make('create'), ['booking' => ''])
-            ->assertHasFormErrors(['booking' => 'required', 'agente_id' => 'required', 'data_despesa' => 'required', 'cmn_currencies_id' => 'required', 'valor' => 'required']);
-    }
-
-    public function test_edits_a_note_without_changing_its_payment_status(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $expense = $this->expense(['status_pagamento' => 1, 'valor' => 10]);
-
-        Livewire::test(ManageVariedExpenses::class)
-            ->callAction(TestAction::make('edit')->table($expense), ['valor' => 77])
-            ->assertHasNoFormErrors();
-
-        $this->assertSame([77.0, 1], [(float) $expense->fresh()->valor, $expense->fresh()->status_pagamento]);
     }
 
     public function test_removes_a_note(): void

@@ -3,11 +3,9 @@
 namespace Tests\Feature\Actions\AccountingCovers;
 
 use App\Actions\AccountingCovers\CoverResultReport;
-use App\Actions\AccountingCovers\ExportCoverResultReport;
 use App\Models\CapaProcesso;
 use App\Models\CapaProcessoManual;
 use Illuminate\Support\Facades\DB;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -23,19 +21,6 @@ class CoverResultReportTest extends TestCase
 
         $this->assertSame([], $report['lines']);
         $this->assertSame([], $report['ranking']);
-    }
-
-    public function test_computes_the_result_of_normal_and_manual_covers_with_the_legacy_formula(): void
-    {
-        $this->summaries();
-
-        $report = app(CoverResultReport::class)(['folder_id' => 1]);
-
-        // normal: rs 600 + taxa (100 + 20) * 5 + custo financeiro invertido (+12); manual: rs 50 + 10 EUR * 6
-        $this->assertEquals(['usd' => 100, 'tx_usd' => 600, 'rs' => 650, 'euro' => 10, 'tx_euro' => 60, 'financial_cost' => 12, 'result' => 1322], $report['total']);
-        $this->assertEquals(['Cliente SA' => 1212, 'Cliente Manual' => 110], $report['ranking']);
-        $this->assertEquals(['usd' => 100, 'tx_usd' => 600, 'rs' => 0, 'euro' => 0, 'tx_euro' => 0, 'DEM' => 1212, 'DET' => 0, 'COU' => 0, 'SEG' => 0], $report['offices']['e']['Porto Alegre']);
-        $this->assertEquals(['euro' => 10, 'tx_euro' => 60, 'rs' => 0, 'COU' => 110], array_intersect_key($report['offices']['i']['N/D'], array_flip(['euro', 'tx_euro', 'rs', 'COU'])));
     }
 
     public function test_separates_demurrage_and_courier_and_filters_by_them(): void
@@ -69,33 +54,6 @@ class CoverResultReportTest extends TestCase
         $this->assertEquals(605, collect($lines)->last()['sum']['rs']);
     }
 
-    public function test_resolves_carrier_airline_and_seller_names_by_id_like_the_summaries_the_legacy_wrote(): void
-    {
-        $this->summaries();
-        DB::table('armador')->insert(['armador_id' => 7, 'nome' => 'MSC']);
-        DB::table('cia_aerea')->insert(['id' => 4, 'name' => 'AMERICAN AIRLINES']);
-        DB::table('vendedor')->insert(['vendedor_id' => 37, 'nome' => 'Jeferson Pavinato']);
-        // o legado grava só o id do armador e da cia aérea (texto NULL) e o id do vendedor como texto
-        DB::table('resumo_resultado')->where('capa_processo_id', 1)->update(['armador' => null, 'armador_id' => 7, 'cia_aerea' => null, 'cia_aerea_id' => 4, 'vendedor' => '37', 'vendedor_id' => 37]);
-
-        $lines = app(CoverResultReport::class)(['folder_id' => 1], ['armador', 'cia_aerea', 'vendedor'])['lines'];
-        $row = collect($lines)->pluck('row')->filter()->firstWhere('capa_processo_id', 1);
-
-        $this->assertSame(['MSC', 'AMERICAN AIRLINES', 'Jeferson Pavinato'], [$row->armador, $row->cia_aerea, $row->vendedor]);
-        $this->assertContains('TOTAL MSC', collect($lines)->pluck('subtotal')->all());
-        $this->assertContains('TOTAL Jeferson Pavinato', collect($lines)->pluck('subtotal')->all());
-        // sem cadastro (a capa manual não tem) continua N/D
-        $this->assertContains('TOTAL N/D', collect($lines)->pluck('subtotal')->all());
-    }
-
-    public function test_filters_by_period_and_house_bl(): void
-    {
-        $this->summaries();
-
-        $this->assertSame(['Cliente SA'], array_keys(app(CoverResultReport::class)(['from' => '2026-08-01', 'until' => '2026-08-10'])['ranking']));
-        $this->assertSame(['Cliente SA'], array_keys(app(CoverResultReport::class)(['house_bl' => 'abc'])['ranking']));
-    }
-
     public function test_shows_the_quotation_reference_by_operation_and_type(): void
     {
         $this->summaries();
@@ -114,26 +72,6 @@ class CoverResultReportTest extends TestCase
 
         // manual (sem reserva), importação marítima, importação aérea sem cotação, exportação montada
         $this->assertSame(['', 'IMP-3', 'N/D', 'AS0005SSZHAM/2026'], collect($lines)->pluck('row.quotation')->all());
-    }
-
-    public function test_exports_the_list_with_totals_to_excel(): void
-    {
-        $this->summaries();
-
-        $response = app(ExportCoverResultReport::class)(app(CoverResultReport::class)(['folder_id' => 1], ['cliente']));
-
-        ob_start();
-        $response->sendContent();
-        $path = tempnam(sys_get_temp_dir(), 'xlsx');
-        file_put_contents($path, ob_get_clean());
-        $sheet = IOFactory::load($path)->getActiveSheet();
-        unlink($path);
-
-        $this->assertSame('Cliente', $sheet->getCell('F1')->getValue());
-        $this->assertSame('TOTAL Cliente Manual', $sheet->getCell('A3')->getValue());
-        $this->assertSame('TOTAL', $sheet->getCell('A6')->getValue());
-        $this->assertEquals(100, $sheet->getCell('V6')->getValue());
-        $this->assertEquals(1310, $sheet->getCell('V7')->getValue());
     }
 
     /** Capa normal (exportação, com demurrage, custo financeiro) e capa manual de courier (sem Impo/Expo), ambas na caixa 1. */

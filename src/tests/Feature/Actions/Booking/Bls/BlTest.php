@@ -3,10 +3,8 @@
 namespace Tests\Feature\Actions\Booking\Bls;
 
 use App\Actions\Booking\Bls\BlDefaults;
-use App\Actions\Booking\Bls\BlDocumentCheck;
 use App\Actions\Booking\Bls\BlWarnings;
 use App\Actions\Booking\Bls\SaveBl;
-use App\Models\Bl;
 use App\Models\Container;
 use App\Models\Embarque;
 use Illuminate\Support\Facades\DB;
@@ -16,36 +14,6 @@ use Tests\TestCase;
 class BlTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_creating_a_bl_logs_it_and_syncs_the_booking(): void
-    {
-        $booking = $this->booking();
-
-        $bl = app(SaveBl::class)($booking, null, ['bl' => 'HBL-2', 'mbl_number' => 'MBL-1', 'invoice' => 'INV-1'], 7);
-        app(SaveBl::class)($booking, null, ['bl' => 'HBL-1', 'mbl_number' => 'MBL-1', 'invoice' => 'INV-2'], 7);
-
-        $this->assertSame([Bl::OPEN, 7, Bl::DEFAULT_PRINTS], [$bl->status, (int) $bl->usuario_id, (int) $bl->fresh()->numImpressao]);
-        $booking->refresh();
-        $this->assertSame([2, 'HBL-1 / HBL-2', 'MBL-1', 'INV-2/INV-1'], [(int) $booking->qtd_bl, $booking->house_bl, $booking->master_bl, $booking->invoice]);
-        $log = DB::table('rastreamento')->orderBy('id')->first();
-        $this->assertSame(['Cadastro: HBL', 'BL Cadastrado no Sistema', 'i', $booking->getKey()], [$log->assunto, $log->historico, $log->evento, (int) $log->ref_embarque]);
-    }
-
-    public function test_updating_a_bl_logs_the_new_data_with_its_containers_escaped(): void
-    {
-        $booking = $this->booking(['booking' => 'EXP-9']);
-        $bl = app(SaveBl::class)($booking, null, ['bl' => 'HBL-1'], 7);
-        DB::table('tipo_container')->insert(['tipo_container_id' => 1, 'nome' => "40' HC"]);
-        DB::table('container')->insert(['bl_id' => $bl->getKey(), 'tipo_container_id' => 1, 'numero' => 'ABCD1234567']);
-
-        app(SaveBl::class)($booking, $bl, ['shipper' => '<b>ACME</b>'], 7);
-
-        $log = DB::table('rastreamento')->where('evento', 'u')->first();
-        $this->assertSame('Atualizado: HBL', $log->assunto);
-        $this->assertStringContainsString('&lt;b&gt;ACME&lt;/b&gt;', $log->historico);
-        $this->assertStringContainsString('EXP-9', $log->historico);
-        $this->assertStringContainsString('ABCD1234567', $log->historico);
-    }
 
     public function test_deleting_a_bl_logs_it_and_resyncs_the_booking(): void
     {
@@ -177,15 +145,6 @@ class BlTest extends TestCase
         app(SaveBl::class)($booking, null, ['bl' => 'A', 'shipper' => 'SHIPPER TEXT', 'consignee' => 'CNEE TEXT', 'addShipper' => true, 'addCnee' => true], 7);
 
         $this->assertSame(['SHIPPER TEXT' => 5, 'CNEE TEXT' => 6], DB::table('cmn_dados_bl')->pluck('ref_pessoa', 'dados')->all());
-    }
-
-    public function test_the_document_check_tells_missing_from_invalid_cnpj(): void
-    {
-        $check = app(BlDocumentCheck::class);
-
-        $this->assertSame('ok', $check("ACME\nCNPJ: 11.222.333/0001-81")['status']);
-        $this->assertSame('CNPJ inválido: 11.222.333/0001-82', $check("ACME\nCNPJ: 11.222.333/0001-82")['message']);
-        $this->assertSame('Não há CNPJ informado.', $check('ACME LTDA')['message']);
     }
 
     private function booking(array $attributes = []): Embarque

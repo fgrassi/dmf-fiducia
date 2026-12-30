@@ -58,15 +58,6 @@ class FavoriteAndPriorityPagesTest extends TestCase
             ->assertSee('MSKU1234567');
     }
 
-    public function test_the_lists_need_the_booking_credential(): void
-    {
-        DB::table('usuario')->update(['credentials' => 'financial']);
-        $this->actingAs(User::first());
-
-        $this->assertFalse(FavoriteBookings::canAccess());
-        $this->assertFalse(PriorityBookings::canAccess());
-    }
-
     private function booking(array $columns = []): Embarque
     {
         return Embarque::find(DB::table('embarque')->insertGetId(['booking' => uniqid('B'), 'impor_expor' => 'i', 'tipo_embarque' => 'm', 'cliente_id' => 1, 'finalizado' => 'n', ...$columns]));

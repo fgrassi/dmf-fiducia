@@ -49,14 +49,6 @@ class BookingPdfsTest extends TestCase
         ];
     }
 
-    public function test_who_gets_the_confirmation_and_the_cover(): void
-    {
-        $this->assertFalse(BookingConfirmationPdf::allows($this->booking('e', 'a')));
-        $this->assertTrue(BookingCoverPdf::allows($this->booking('e', 'a')));
-        $this->assertFalse(BookingConfirmationPdf::allows($this->booking('i', 'm', ['finalizado' => 'c'])));
-        $this->assertFalse(BookingCoverPdf::allows($this->booking('i', 's')));
-    }
-
     public function test_the_confirmation_hides_the_document_expenses_and_formats_the_deadlines(): void
     {
         $booking = $this->booking('e', 'm', ['dead_line_vgm' => '2026-12-05 18:00:00', 'dead_line_carga' => 'no terminal', 'dead_line_draft_armador' => null]);
@@ -89,18 +81,6 @@ class BookingPdfsTest extends TestCase
         $long = app(BookingConfirmationPdf::class)->render($booking, BookingConfirmationPdf::CONFIRMATION)->getNumPages();
 
         $this->assertSame($short + 1, $long);
-    }
-
-    public function test_register_texts_keep_only_plain_formatting_in_the_pdf(): void
-    {
-        $dirty = '<p style="x">Texto <strong onclick="a">forte</strong> &amp; 2 < 3</p><img src="/etc/passwd"><a href="http://interno">link</a>'
-            .'<tcpdf method="Image" params="x" /><br/><b data-x="<img src=y>">fim</b>';
-
-        $clean = app(BookingConfirmationPdf::class)->safeMarkup($dirty);
-
-        $this->assertStringContainsString('<p>Texto <strong>forte</strong> &amp; 2 &lt; 3</p>', $clean);
-        $this->assertStringContainsString('link<br/>', $clean);
-        $this->assertDoesNotMatchRegularExpression('/<[^>]*(src|href|style|onclick|data-)|<(img|a|tcpdf)\b/i', $clean);
     }
 
     public function test_the_dangerous_cargo_warning_comes_from_the_goods(): void

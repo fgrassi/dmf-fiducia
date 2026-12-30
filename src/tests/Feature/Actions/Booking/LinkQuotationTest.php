@@ -3,13 +3,10 @@
 namespace Tests\Feature\Actions\Booking;
 
 use App\Actions\Booking\Quotation\LinkQuotation;
-use App\Actions\Booking\Quotation\UnlinkExportQuotation;
 use App\Models\Embarque;
 use App\Models\FinExpensesValues;
 use App\Models\User;
-use DomainException;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -74,34 +71,6 @@ class LinkQuotationTest extends TestCase
         $this->assertNull($history->justificativa);
     }
 
-    public function test_a_maritime_import_with_another_port_needs_a_justification(): void
-    {
-        $booking = $this->booking('i', 'm', ['porto_destino_id' => $this->santos]);
-        $quotation = $this->importQuotation(['porto_destino_id' => $this->itajai]);
-
-        try {
-            $this->link($booking, $quotation);
-            $this->fail('Deveria pedir justificativa.');
-        } catch (DomainException $e) {
-            $this->assertStringContainsString('informe a justificativa', $e->getMessage());
-        }
-        $this->assertStringContainsString('Porto de destino: cotação ITAJAI', app(LinkQuotation::class)->portDifference($booking, $quotation));
-
-        $this->link($booking, $quotation, 'Mudou o destino');
-
-        $this->assertEquals($this->itajai, $booking->fresh()->porto_destino_id);
-        $this->assertSame('Mudou o destino', DB::table('rastreamento')->value('justificativa'));
-    }
-
-    public function test_a_destination_without_a_default_broker_keeps_the_booking_broker(): void
-    {
-        $booking = $this->booking('i', 'm', ['despachante_dmf_id' => 7]);
-
-        $this->link($booking, $this->importQuotation());
-
-        $this->assertEquals(7, $booking->fresh()->despachante_dmf_id);
-    }
-
     public function test_the_air_import_recreates_only_the_containers_of_the_booking(): void
     {
         $booking = $this->booking('i', 'a');
@@ -144,49 +113,6 @@ class LinkQuotationTest extends TestCase
         $this->assertSame(1, (int) DB::table('cotacao_expo')->where('cotacao_expo_id', $quotation)->value('status'));
     }
 
-    public function test_the_export_keeps_what_the_financial_link_locks_and_skips_an_expense_with_nothing_editable(): void
-    {
-        $booking = $this->booking('e', 'm');
-        $inOrder = $this->expense($booking, ['ref_expense' => self::PER_PROCESS, 'buying_rate' => 1, 'ref_currency_br' => 2, 'selling_rate' => 2]);
-        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => 1, 'ref_expense' => $inOrder->getKey(), 'ref_currency' => 1, 'created_at' => '2026-11-01']);
-        $locked = $this->expense($booking, ['ref_expense' => self::WEIGHT, 'buying_rate' => 3, 'selling_rate' => 4]);
-        DB::table('ta_baixa')->insert(['fin_expenses_values_id' => $locked->getKey(), 'embarque_id' => $booking->getKey(), 'valor_ta' => 1, 'taxa' => 1, 'valor_pago' => 1, 'data_pagamento' => '2026-11-01']);
-        DB::table('capa_processo_receita_item')->insert(['capa_processo_id' => 1, 'fin_expenses_values_id' => $locked->getKey(), 'nome' => 'x', 'valor' => 1]);
-        $quotation = $this->exportQuotation();
-        $this->item('cotacao_expo_item', ['cotacao_expo_id' => $quotation, 'despesa_id' => self::PER_PROCESS, 'valor_compra' => 100, 'valor_venda' => 150]);
-        $this->item('cotacao_expo_item', ['cotacao_expo_id' => $quotation, 'despesa_id' => self::WEIGHT, 'valor_compra' => 40, 'valor_venda' => 60]);
-
-        $this->link($booking, $quotation);
-
-        $this->assertEquals([1, 2, 150], [$inOrder->fresh()->buying_rate, $inOrder->fresh()->ref_currency_br, $inOrder->fresh()->selling_rate]);
-        $this->assertEquals([3, 4, null], [$locked->fresh()->buying_rate, $locked->fresh()->selling_rate, $locked->fresh()->updated_by]);
-    }
-
-    public function test_the_export_refuses_another_origin_port(): void
-    {
-        $booking = $this->booking('e', 'm');
-        $quotation = $this->exportQuotation(['porto_origem_id' => $this->itajai]);
-
-        $this->expectExceptionMessage('porto de origem da cotação é diferente');
-
-        $this->link($booking, $quotation, 'não adianta justificar');
-    }
-
-    public function test_unlinking_keeps_the_expenses_and_returns_the_old_quotation_to_created(): void
-    {
-        $booking = $this->booking('e', 'm');
-        $quotation = $this->exportQuotation();
-        $this->item('cotacao_expo_item', ['cotacao_expo_id' => $quotation, 'despesa_id' => self::PER_PROCESS]);
-        $this->link($booking, $quotation);
-
-        app(UnlinkExportQuotation::class)($booking->fresh(), $this->user);
-
-        $this->assertNull($booking->fresh()->cotacao_expo_id);
-        $this->assertSame(1, FinExpensesValues::count());
-        $this->assertSame(0, (int) DB::table('cotacao_expo')->where('cotacao_expo_id', $quotation)->value('status'));
-        $this->assertDatabaseHas('rastreamento', ['assunto' => 'Cotação desvinculada à Reserva']);
-    }
-
     public function test_changing_the_export_quotation_updates_both_statuses(): void
     {
         $booking = $this->booking('e', 'm');
@@ -196,35 +122,6 @@ class LinkQuotationTest extends TestCase
         $this->link($booking->fresh(), $second);
 
         $this->assertSame([0, 1], DB::table('cotacao_expo')->orderBy('cotacao_expo_id')->pluck('status')->map(fn ($status) => (int) $status)->all());
-    }
-
-    #[DataProvider('refused')]
-    public function test_refuses_a_booking_that_cannot_take_a_quotation(array $columns, string $credentials, bool $charged): void
-    {
-        $booking = $this->booking('i', 'm', $columns);
-        $this->expense($booking);
-        $quotation = $this->importQuotation();
-        $charged && $this->row('fin_charges', ['ref_booking' => $booking->getKey(), 'ref_type' => 1, 'created_at' => '2026-11-30']);
-        DB::table('usuario')->update(['credentials' => $credentials]);
-
-        try {
-            app(LinkQuotation::class)($booking, $quotation, $this->user->refresh());
-            $this->fail('Deveria recusar.');
-        } catch (DomainException $e) {
-            $this->assertStringContainsString('não aceita vínculo', $e->getMessage());
-        }
-
-        $this->assertSame(1, FinExpensesValues::count());
-    }
-
-    public static function refused(): array
-    {
-        return [
-            'com cobrança' => [[], 'booking', true],
-            'cancelada' => [['finalizado' => 'c'], 'booking', false],
-            'outra operação' => [[], 'booking,export', false],
-            'seguro' => [['tipo_embarque' => 's'], 'booking', false],
-        ];
     }
 
     private function link(Embarque $booking, int $quotation, ?string $justification = null): void

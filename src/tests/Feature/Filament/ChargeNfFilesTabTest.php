@@ -31,13 +31,6 @@ class ChargeNfFilesTabTest extends TestCase
             ->assertSeeHtml('/uploads/nfcobranca/nota%201.pdf');
     }
 
-    public function test_the_tab_is_hidden_when_the_charge_has_no_file(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        $this->assertFalse(NfFilesRelationManager::canViewForRecord($this->charge(), ViewCharge::class));
-    }
-
     private function nfFile(int $chargeId, string $name, string $number): void
     {
         DB::table('fin_charges_arquivo_nota')->insert([

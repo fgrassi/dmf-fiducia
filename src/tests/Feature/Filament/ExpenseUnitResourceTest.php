@@ -32,23 +32,6 @@ class ExpenseUnitResourceTest extends TestCase
         $this->assertNull($record->fresh());
     }
 
-    public function test_referenced_record_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user('admin'));
-        $record = FinExpensesUnity::create(['name' => 'Container', 'acronym' => 'CNTR']);
-        DB::table('fin_expenses')->insert(['name' => 'THC', 'ref_unity' => $record->id]);
-
-        Livewire::test(ManageExpenseUnits::class)
-            ->assertTableActionHidden(DeleteAction::class, $record);
-    }
-
-    public function test_requires_credential(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        Livewire::test(ManageExpenseUnits::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));

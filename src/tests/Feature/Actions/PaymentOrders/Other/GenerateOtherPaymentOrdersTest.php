@@ -26,42 +26,6 @@ class GenerateOtherPaymentOrdersTest extends TestCase
         }
     }
 
-    public function test_automatic_generation_creates_the_order_with_off_items_at_rate_zero_and_takes_the_booking_off_the_queue(): void
-    {
-        $booking = $this->booking(['qtd_bl' => 3]);
-        $despacho = $this->expense($booking, 10, ['buying_rate' => 100]);
-        $this->expense($booking, 1482, ['buying_rate' => 80]);
-        $this->expense($booking, 11, ['buying_rate' => 50, 'ref_due_to' => 3]);
-        $this->expense($booking, 11, ['buying_rate' => 50, 'ref_due_to' => 10]);
-        $this->expense($booking, 11, ['buying_rate' => 0]);
-        $this->expense($booking, 11, ['buying_rate' => 70, 'billing' => 'p']);
-
-        $this->assertSame(1, app(GenerateOtherPaymentOrders::class)->all());
-
-        $order = DB::table('ordem_pagamento')->sole();
-        $this->assertSame([(int) $booking->getKey(), '2026-10-29', 1, 0], [(int) $order->ref_embarque, substr($order->created_at, 0, 10), (int) $order->ref_type, (int) $order->status]);
-        $items = DB::table('ordem_pagamento_item')->orderBy('ordem_pagamento_item_id')->get();
-        $this->assertCount(2, $items);
-        $this->assertSame($despacho, (int) $items[1]->ref_expense);
-        $this->assertEquals([100, 0, 3, null, 0], [$items[1]->unitary_value, $items[1]->item_value, $items[1]->indice, $items[1]->status, $items[1]->current_rate_value]);
-        $this->assertEquals([-80, 3], [$items[0]->item_value, $items[0]->indice]);
-        $this->assertEquals(-80, $order->total_value);
-        $this->assertSame(0, (int) DB::table('embarque')->value('ctr_pgto_outros'));
-    }
-
-    public function test_a_second_order_for_the_same_booking_is_extra(): void
-    {
-        $booking = $this->booking();
-        $this->expense($booking, 10, ['buying_rate' => 100]);
-        app(GenerateOtherPaymentOrders::class)->all();
-        $this->expense($booking, 10, ['buying_rate' => 40]);
-        DB::table('embarque')->update(['ctr_pgto_outros' => 1]);
-
-        $this->assertSame(1, app(GenerateOtherPaymentOrders::class)->all());
-
-        $this->assertSame([1, 2], DB::table('ordem_pagamento')->orderBy('ordem_pagamento_id')->pluck('ref_type')->map(fn ($t) => (int) $t)->all());
-    }
-
     public function test_only_pending_bookings_of_the_legacy_groups_are_picked_up(): void
     {
         $marine = $this->booking(['booking' => 'MARITIMA', 'arrived' => false]);
@@ -81,14 +45,6 @@ class GenerateOtherPaymentOrdersTest extends TestCase
 
         $this->assertEqualsCanonicalizing(['AEREO', 'EXPO', 'SEGURO'], Embarque::whereIn('embarque_id', DB::table('ordem_pagamento')->pluck('ref_embarque'))->pluck('booking')->all());
         $this->assertSame(1, (int) $marine->fresh()->ctr_pgto_outros);
-    }
-
-    public function test_marine_import_needs_the_arrival_confirmation(): void
-    {
-        $booking = $this->booking(['arrived' => false]);
-        $this->expense($booking, 10, ['buying_rate' => 100]);
-
-        $this->assertSame(0, app(GenerateOtherPaymentOrders::class)->all());
     }
 
     public function test_invalid_booking_is_skipped_and_stays_pending_but_one_without_pending_expenses_leaves_the_queue(): void

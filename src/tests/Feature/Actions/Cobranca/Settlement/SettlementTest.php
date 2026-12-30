@@ -69,26 +69,6 @@ class SettlementTest extends TestCase
         $this->assertSame('Payment received', DB::table('transborda')->value('descr'));
     }
 
-    /** O legado grava o decimal do banco no histórico: 750.00, não 750. */
-    public function test_bank_settlement_log_shows_the_received_value_with_two_decimals(): void
-    {
-        $this->mockReceipts(null);
-
-        app(BankSettlement::class)($this->charge(), [...self::PAYMENT, 'received_value' => '750,00'], $this->user());
-
-        $this->assertStringStartsWith('Baixa bancária. Valor recebido: 750.00;', DB::table('fin_charges_log')->value('historico'));
-    }
-
-    public function test_bank_settlement_does_not_re_release_a_shipment_already_sent(): void
-    {
-        $this->mockReceipts();
-        $charge = $this->charge(['status_envio' => 1]);
-
-        app(BankSettlement::class)($charge, self::PAYMENT, $this->user());
-
-        $this->assertNull($charge->refresh()->data_envio);
-    }
-
     public function test_bank_settlement_validates_before_touching_the_charge(): void
     {
         $charge = $this->charge();

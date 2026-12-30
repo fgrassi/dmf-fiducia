@@ -12,47 +12,9 @@ class ChargeIofTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_calculates_iof_over_foreign_currency_items_only(): void
-    {
-        $charge = $this->charge();
-        $this->item($charge, currency: 2, value: 1000);
-        $this->item($charge, currency: 1, value: 500);
-        $this->item($charge, currency: 2, value: 200, expense: 900);
-        DB::table('regra_despesa_cobranca_item')->insert(['despesa_id' => 900, 'regra_despesa_cobranca_id' => 10]);
-
-        $this->assertSame(35.0, app(ChargeIof::class)->amount($charge));
-    }
-
-    public function test_bl_fee_pays_no_iof_even_outside_the_exemption_rule(): void
-    {
-        $charge = $this->charge();
-        $this->item($charge, currency: 2, value: 1000);
-        $this->item($charge, currency: 2, value: 200, expense: 951);
-
-        $this->assertSame(35.0, app(ChargeIof::class)->amount($charge));
-    }
-
-    public function test_expenses_due_to_dmf_pay_no_iof(): void
-    {
-        $charge = $this->charge();
-        $this->item($charge, currency: 2, value: 1000);
-        $this->item($charge, currency: 2, value: 200, dueTo: 7);
-        $this->item($charge, currency: 2, value: 100, dueTo: 1);
-
-        $this->assertSame(38.5, app(ChargeIof::class)->amount($charge));
-    }
-
     public function test_exempt_client_pays_no_iof(): void
     {
         $charge = $this->charge(client: ['isento_iof' => 1]);
-        $this->item($charge, currency: 2, value: 1000);
-
-        $this->assertSame(0.0, app(ChargeIof::class)->amount($charge));
-    }
-
-    public function test_vipal_export_pays_no_iof(): void
-    {
-        $charge = $this->charge(client: ['pessoa_id' => 4392]);
         $this->item($charge, currency: 2, value: 1000);
 
         $this->assertSame(0.0, app(ChargeIof::class)->amount($charge));

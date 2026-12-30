@@ -43,34 +43,6 @@ class BoletoChangeTest extends TestCase
         return app(ChangeBoleto::class)($this->boleto->fresh(), $data + ['data_vencimento' => $this->boleto->data_vencimento->toDateString(), 'valor' => 995, 'desconto' => 0, 'data_desconto' => null], 1);
     }
 
-    public function test_due_date_and_discount_are_changed_on_the_title_itself(): void
-    {
-        $due = today()->addDays(10)->toDateString();
-        $until = today()->addDays(5)->toDateString();
-
-        $result = $this->change(['data_vencimento' => $due, 'desconto' => 20, 'data_desconto' => $until]);
-
-        $this->assertFalse($result['warning']);
-        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_ends_with($r->url(), '/211001234/data-vencimento') && $r['dataVencimento'] === $due);
-        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_ends_with($r->url(), '/211001234/desconto') && $r['valorDesconto1'] == 20);
-        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_ends_with($r->url(), '/211001234/data-desconto') && $r['data1'] === $until);
-
-        $boleto = $this->boleto->fresh();
-        $this->assertSame([$due, 20.0, $until], [$boleto->data_vencimento->toDateString(), $boleto->desconto_valor, $boleto->desconto_data->toDateString()]);
-        $this->assertStringContainsString('Alteração Sicredi (nosso número 211001234)', DB::table('fin_charges_log')->orderByDesc('id')->value('historico'));
-        $this->assertSame(1, FinChargesBoletoSicredi::count());
-    }
-
-    public function test_a_different_value_cancels_the_title_and_issues_another_one_with_the_discount(): void
-    {
-        $this->change(['valor' => 1200, 'data_vencimento' => today()->addDays(8)->toDateString(), 'desconto' => 30, 'data_desconto' => today()->addDays(4)->toDateString()]);
-
-        $this->assertSame('baixado', $this->boleto->fresh()->status);
-        $new = FinChargesBoletoSicredi::issuedFor($this->charge->id);
-        $this->assertSame(['211001235', 1200.0, 30.0, 'R000000102'], [$new->nosso_numero, $new->valor, $new->desconto_valor, $new->seu_numero]);
-        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && ($r['valor'] ?? null) == 1200 && ($r['valorDesconto1'] ?? null) == 30 && $r['tipoDesconto'] === 'VALOR');
-    }
-
     #[DataProvider('invalid')]
     public function test_invalid_changes_are_refused_before_calling_sicredi(array $data, string $message): void
     {

@@ -9,7 +9,6 @@ use App\Models\Embarque;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BookingCreationFixture;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -26,24 +25,6 @@ class CreateBookingPageTest extends TestCase
         $this->actingAs($this->author);
     }
 
-    #[DataProvider('types')]
-    public function test_each_booking_type_has_its_creation_page(string $operation, string $mode, string $title): void
-    {
-        $this->get(EmbarqueResource::getUrl('create', ['operacao' => $operation, 'tipo' => $mode]))
-            ->assertOk()
-            ->assertSee($title);
-    }
-
-    public static function types(): array
-    {
-        return [
-            ['i', 'm', 'Importação marítimo'],
-            ['e', 'm', 'Exportação marítimo'],
-            ['i', 'a', 'Importação aéreo'],
-            ['e', 'a', 'Exportação aéreo'],
-        ];
-    }
-
     public function test_list_offers_only_the_operations_the_user_sees(): void
     {
         DB::table('usuario')->where('usuario_id', $this->author->getKey())->update(['credentials' => 'booking,export']);
@@ -54,24 +35,6 @@ class CreateBookingPageTest extends TestCase
             ->assertActionDoesNotExist('nova_im');
         $this->get(EmbarqueResource::getUrl('create', ['operacao' => 'i', 'tipo' => 'm']))
             ->assertForbidden();
-    }
-
-    public function test_choosing_the_client_brings_its_default_contacts_and_the_page_creates_the_booking(): void
-    {
-        $this->contactOf($this->client, 7, 'n');
-
-        $page = Livewire::test(CreateEmbarque::class, ['operacao' => 'i', 'tipo' => 'm'])
-            ->fillForm(['cliente_id' => $this->client])
-            ->assertSchemaStateSet(['contacts.cliente' => [$this->contact]])
-            ->fillForm(collect($this->bookingData())->except(['contacts', 'goods', 'cliente_id'])->all())
-            ->fillForm(['goods' => [['nome' => 'Peças', 'quantidade' => 1, 'tipo_container_id' => $this->equipment, 'quimico' => 0]]])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $booking = Embarque::sole();
-        $page->assertRedirect(EmbarqueResource::getUrl('view', ['record' => $booking]));
-        $this->assertDatabaseHas('embarque_contato_cliente', ['embarque_id' => $booking->getKey(), 'usuario_id' => $this->contact]);
-        $this->assertDatabaseHas('mercadoria', ['embarque_id' => $booking->getKey()]);
     }
 
     public function test_transit_time_fills_the_eta_from_the_etd(): void

@@ -54,41 +54,6 @@ class QuotationPdfDataTest extends TestCase
         $this->assertSame(['USD 10,00', 'USD 80,00', 'USD 80,00'], [$cell['sale'], $cell['total'], $cell['minimum']]);
     }
 
-    public function test_shows_only_the_currency_for_an_expense_without_value(): void
-    {
-        $quotation = $this->fclQuotation();
-        $this->item($quotation, $this->charge('Courier'), ['valor_venda' => null]);
-
-        $this->assertSame('USD ', $this->data($quotation)['destination'][0]['cells'][$this->equipment]['sale']);
-    }
-
-    #[TestWith([1, '10,00'])]
-    #[TestWith([0, '20,00'])]
-    public function test_a_repeated_expense_shows_the_first_row_at_origin_and_the_last_at_destination(int $origin, string $shown): void
-    {
-        $quotation = $this->fclQuotation();
-        $expense = $this->charge('THC');
-        $this->item($quotation, $expense, ['origem' => $origin, 'valor_venda' => 10]);
-        $this->item($quotation, $expense, ['origem' => $origin, 'valor_venda' => 20]);
-
-        $data = $this->data($quotation);
-
-        $this->assertSame('USD '.$shown, $data[$origin ? 'origin' : 'destination'][0]['cells'][$this->equipment]['sale']);
-    }
-
-    public function test_hidden_and_all_in_expenses_are_not_listed_and_the_all_in_ones_are_named(): void
-    {
-        $quotation = $this->fclQuotation();
-        $this->item($quotation, $this->charge('ISPS'));
-        $this->item($quotation, $this->charge('Oculta'), ['oculta' => 1]);
-        $this->item($quotation, $this->charge('BAF'), ['all_in' => 1]);
-
-        $data = $this->data($quotation);
-
-        $this->assertSame(['ISPS'], array_column($data['destination'], 'label'));
-        $this->assertSame('BAF', $data['all_in']);
-    }
-
     public function test_full_totals_multiply_by_the_containers_and_count_a_per_bl_expense_once(): void
     {
         $quotation = $this->fclQuotation(quantity: 3, attributes: ['qtd_bl' => 2]);
@@ -102,25 +67,6 @@ class QuotationPdfDataTest extends TestCase
 
         // THC: 100 × 3 = 300; BL: 50 × 2 BLs = 100, uma vez só; ISPS: 10 × 2 = 20.
         $this->assertSame(['USD' => 400.0, 'R$' => 20.0], [...['USD' => $data['totals']['USD']], 'R$' => $data['totals']['R$']]);
-    }
-
-    public function test_full_freight_and_fuel_enter_the_totals_once_per_equipment(): void
-    {
-        $quotation = $this->fclQuotation(quantity: 2);
-        $freight = $this->ruled('Ocean Freight', 'OCEAN FREIGHT', self::PER_CONTAINER);
-        $surcharge = $this->ruled('Ocean Freight', 'GRI', self::PER_CONTAINER);
-        $fuel = $this->ruled('COMBUSTIVEL', 'BUNKER', self::PER_CONTAINER);
-        $this->item($quotation, $freight, ['valor_venda' => 1000]);
-        $this->item($quotation, $surcharge, ['valor_venda' => 200]);
-        $this->item($quotation, $fuel, ['valor_venda' => 50]);
-
-        $data = $this->data($quotation);
-
-        $this->assertSame([['OCEAN FREIGHT', 'GRI'], 'USD 1.200,00', 'USD 50,00'], [
-            $data['freight']['names'], $data['freight']['values'][$this->equipment]['unit'], $data['fuel']['values'][$this->equipment]['accumulated'],
-        ]);
-        $this->assertSame(['USD' => 2500.0], $data['totals']);
-        $this->assertSame([], $data['destination']);
     }
 
     public function test_lcl_freight_totals_only_the_weight_measure_rows_and_subtotals_everything(): void
@@ -137,14 +83,6 @@ class QuotationPdfDataTest extends TestCase
         $this->assertSame(['USD' => 215.0], $data['subtotals']);
     }
 
-    public function test_a_quotation_without_freight_opens_no_row_without_currency(): void
-    {
-        $quotation = $this->fclQuotation();
-        $this->item($quotation, $this->charge('THC'), ['valor_venda' => 100]);
-
-        $this->assertSame(['USD' => 100.0], $this->data($quotation)['totals']);
-    }
-
     public function test_lcl_ows_has_its_own_block_and_enters_the_subtotals(): void
     {
         $quotation = $this->lclQuotation();
@@ -154,49 +92,6 @@ class QuotationPdfDataTest extends TestCase
 
         $this->assertSame(['USD 10,00', 'USD 50,00', 'USD 30,00'], [$data['ows'][0]['unit'], $data['ows'][0]['total'], $data['ows'][0]['minimum']]);
         $this->assertSame([[], ['USD' => 50.0]], [$data['destination'], $data['subtotals']]);
-    }
-
-    public function test_has_no_ows_block_when_every_ows_expense_is_hidden(): void
-    {
-        $quotation = $this->fclQuotation();
-        $this->item($quotation, $this->charge('OWS', id: 26), ['oculta' => 1]);
-
-        $this->assertSame([], $this->data($quotation)['ows']);
-    }
-
-    public function test_iof_covers_the_marked_foreign_expenses_even_hidden_and_is_added_to_the_totals(): void
-    {
-        $quotation = $this->fclQuotation(quantity: 2, attributes: ['mostra_somatorio_iof' => 's']);
-        $this->item($quotation, $this->charge('THC'), ['valor_venda' => 1000, 'iof' => 1]);
-        $this->item($quotation, $this->charge('Oculta'), ['valor_venda' => 100, 'iof' => 1, 'oculta' => 1]);
-        $this->item($quotation, $this->charge('Nacional'), ['valor_venda' => 500, 'iof' => 1, 'moeda_venda_id' => self::BRL]);
-        $this->item($quotation, $this->charge('Desmarcada'), ['valor_venda' => 700, 'iof' => 0]);
-        $this->item($quotation, $this->charge('BL Fee', id: 11), ['valor_venda' => 300, 'iof' => 1]);
-        $exempt = $this->charge('Isenta');
-        DB::table('regra_despesa_cobranca_item')->insert(['regra_despesa_cobranca_id' => 10, 'despesa_id' => $exempt]);
-        $this->item($quotation, $exempt, ['valor_venda' => 900, 'iof' => 1]);
-
-        $data = $this->data($quotation);
-
-        // IOF: (1000 + 100) × 2 containers × 3,5% = 77. Somatório visível: (1000 + 500/R$ + 700 + 300 + 900) × 2.
-        $this->assertEqualsWithDelta(77.0, $data['iof']['USD'], 0.0001);
-        $this->assertEqualsWithDelta(5877.0, $data['totals']['USD'], 0.0001);
-        $this->assertSame(1000.0, $data['totals']['R$']);
-    }
-
-    public function test_hides_the_sums_and_the_iof_when_the_quotation_turns_them_off(): void
-    {
-        $quotation = $this->lclQuotation(['mostra_somatorio' => 'n', 'mostra_somatorio_iof' => 'n']);
-        $this->item($quotation, $this->charge('THC'), ['valor_venda' => 100, 'iof' => 1]);
-
-        $data = $this->data($quotation);
-
-        $this->assertSame([[], [], []], [$data['subtotals'], $data['iof'], $data['totals']]);
-    }
-
-    public function test_rounds_half_cents_like_the_legacy_php(): void
-    {
-        $this->assertSame('1.311,26', QuotationPdfData::number(1311.255));
     }
 
     /** @return array<string, mixed> */

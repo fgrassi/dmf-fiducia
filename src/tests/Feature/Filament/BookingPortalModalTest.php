@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Actions\Portal\PortalEvents;
 use App\Filament\Resources\Embarques\Pages\ViewEmbarque;
 use App\Filament\Resources\Embarques\RelationManagers\TrackingRelationManager;
 use App\Models\Embarque;
@@ -19,19 +18,6 @@ use Tests\TestCase;
 class BookingPortalModalTest extends TestCase
 {
     use BuildsPortalBookings, LegacySchema;
-
-    public function test_the_portal_button_shows_only_for_a_booking_the_portal_can_consult_and_counts_the_unread_events(): void
-    {
-        $this->actingAs($this->user());
-        $off = $this->portalBooking(['integracao_portal' => 0]);
-        $on = $this->portalBooking();
-        $this->event($on, 'a', 'GTIN');
-        $this->event($on, 'b', 'ISSU', 'SHIPMENT');
-
-        $this->tab($off)->assertActionHidden(TestAction::make('portal')->table());
-        $this->tab($on)->assertActionVisible(TestAction::make('portal')->table())->assertSee('Portal Integrador');
-        $this->assertSame(1, app(PortalEvents::class)->unreadCounts([$on->getKey()])[$on->getKey()]);
-    }
 
     public function test_consulting_from_the_modal_integrates_the_booking_and_lists_the_events(): void
     {

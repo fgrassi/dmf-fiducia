@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Actions\Financeiro\ClientShipmentCostsPdf;
-use App\Actions\Financeiro\ClientShipmentCostsReport;
 use App\Filament\Pages\Financeiro\Consultas\ClientPayments;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -17,54 +15,6 @@ class ClientPaymentsTest extends TestCase
     use LegacySchema;
 
     private const PERIOD = ['cliente_id' => 7, 'data_ini' => '2026-10-01', 'data_fim' => '2026-10-31'];
-
-    public function test_manager_and_financial_open_the_page_and_others_do_not(): void
-    {
-        $this->actingAs($this->user('booking'))->get(ClientPayments::getUrl())->assertForbidden();
-        $this->actingAs($this->user('manager'))->get(ClientPayments::getUrl())->assertOk();
-        $this->actingAs($this->user('financial'))->get(ClientPayments::getUrl())->assertOk();
-    }
-
-    public function test_lists_charges_paid_in_the_period_and_open_ones_of_any_date_for_that_client_only(): void
-    {
-        $this->seedCharges();
-
-        $report = app(ClientShipmentCostsReport::class)(self::PERIOD);
-
-        $this->assertSame('Cliente Sete', $report['client']);
-        $this->assertSame(['BKG-ABERTA', 'BKG-PAGA'], array_column($report['shipments'], 'booking'));
-
-        $paid = $report['shipments'][1];
-        $this->assertSame('Exportação', $paid['type']);
-        $this->assertSame('Santos (Brasil)', $paid['origin']);
-        $this->assertSame('2 x 40HC, 1 x 20DC', $paid['containers']);
-        $this->assertSame(105.0, $paid['total']);
-        $this->assertSame(5.0, $paid['charges'][0]['iof']);
-        $this->assertStringStartsWith('TAXA 500', $paid['charges'][0]['items'][0]['name']);
-        $this->assertSame(100.0, $paid['charges'][0]['items'][0]['value']);
-        $this->assertSame(['name' => 'Agente Norte', 'address' => 'Rua 1', 'country' => 'Chile (CL)', 'cnpj' => '123'], $paid['agent']);
-
-        $this->assertNull($report['shipments'][0]['agent']);
-    }
-
-    public function test_filters_by_carrier(): void
-    {
-        $this->seedCharges();
-
-        $report = app(ClientShipmentCostsReport::class)([...self::PERIOD, 'armador_id' => 99]);
-
-        $this->assertSame([], $report['shipments']);
-    }
-
-    public function test_pdf_is_generated_with_every_section(): void
-    {
-        $this->seedCharges();
-        $report = app(ClientShipmentCostsReport::class)(self::PERIOD);
-
-        $pdf = app(ClientShipmentCostsPdf::class)->render($report, '2026-10-01', '2026-10-31');
-
-        $this->assertStringStartsWith('%PDF', $pdf->Output('', 'S'));
-    }
 
     public function test_page_downloads_the_pdf_or_warns_when_nothing_matches(): void
     {

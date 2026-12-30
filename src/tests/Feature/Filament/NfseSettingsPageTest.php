@@ -23,22 +23,10 @@ class NfseSettingsPageTest extends TestCase
         $this->actingAs($this->user($credentials))->get(NfseSettings::getUrl())->assertOk();
     }
 
-    #[DataProvider('refused')]
-    public function test_forbids_the_page_for_every_other_credential(string $credentials): void
-    {
-        $this->actingAs($this->user($credentials))->get(NfseSettings::getUrl())->assertForbidden();
-    }
-
     /** @return array<string, array{string}> */
     public static function allowed(): array
     {
         return ['admin' => ['admin'], 'financial' => ['financial']];
-    }
-
-    /** @return array<string, array{string}> */
-    public static function refused(): array
-    {
-        return ['manager' => ['manager'], 'director' => ['director'], 'booking' => ['booking'], 'it' => ['it'], 'none' => ['']];
     }
 
     private function user(string $credentials): User

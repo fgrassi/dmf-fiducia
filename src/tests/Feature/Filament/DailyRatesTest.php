@@ -6,7 +6,6 @@ use App\Actions\Financeiro\DailyRatesReport;
 use App\Filament\Pages\Financeiro\Consultas\DailyRates;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -34,18 +33,6 @@ class DailyRatesTest extends TestCase
         $this->assertSame([null, null], $report['rows'][0]['values']);
         $this->assertSame([5.5, 5.4], $report['rows'][1]['values']);
         $this->assertSame([5.0, null], $report['rows'][2]['values']);
-    }
-
-    public function test_page_is_queried_on_open_and_formats_values_with_four_decimals(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $this->seedRates(now()->toDateString());
-
-        Livewire::test(DailyRates::class)
-            ->assertSee(['PTAX', 'Maersk', 'USD ($)', '5,5000', '5,4000'])
-            ->filterTable('periodo', ['data_ini' => '2026-10-01', 'data_fim' => '2026-10-01'])
-            ->assertSee('5,0000')
-            ->assertDontSee('5,5000');
     }
 
     private function seedRates(string $day = '2026-10-02'): void

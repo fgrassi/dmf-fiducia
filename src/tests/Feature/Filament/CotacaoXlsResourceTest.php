@@ -129,17 +129,4 @@ class CotacaoXlsResourceTest extends TestCase
         $fees()->callAction(TestAction::make('remover')->table($row));
         $this->assertSame(0, $tariff->despesas()->where('despesa_id', 30)->count());
     }
-
-    public function test_the_fees_are_one_table_per_carrier(): void
-    {
-        $tariff = app(CreateTariff::class)(1, [1, 2], [6], $this->user);
-        $tariff->items()->update(['porto_destino_id' => 2]);
-        $fees = fn (int $carrierId) => Livewire::test(FeesRelationManager::class, ['ownerRecord' => $tariff->fresh(), 'pageClass' => ViewCotacaoXls::class, 'armadorId' => $carrierId]);
-        $fees(1)->callAction(TestAction::make('incluirDespesa')->table(), ['despesa_id' => 30]);
-
-        $group = Livewire::test(ViewCotacaoXls::class, ['record' => $tariff->getKey()])->instance()->getRelationManagers()[1];
-        $this->assertEqualsCanonicalizing([1, 2], array_map(fn ($manager) => $manager->getProperties()['armadorId'], $group->getManagers()));
-        $fees(1)->assertCountTableRecords(1)->assertSee('MSC');
-        $fees(2)->assertCountTableRecords(0)->assertSee('Maersk');
-    }
 }

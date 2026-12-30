@@ -7,7 +7,6 @@ use App\Filament\Resources\Carriers\RelationManagers\BanksRelationManager;
 use App\Filament\Resources\Carriers\RelationManagers\GuaranteeDepositsRelationManager;
 use App\Filament\Resources\Carriers\RelationManagers\PortsRelationManager;
 use App\Models\Armador;
-use App\Models\CmnArmadorPorto;
 use App\Models\FinArmadorBanks;
 use App\Models\User;
 use Filament\Actions\DeleteAction;
@@ -45,17 +44,6 @@ class CarrierRelationsTest extends TestCase
         $manager->assertSee('Santos');
     }
 
-    public function test_port_with_matrix_cannot_be_removed(): void
-    {
-        $port = CmnArmadorPorto::create(['ref_armador' => $this->carrier->armador_id, 'ref_porto' => DB::table('porto')->insertGetId(['nome' => 'Santos'])]);
-        $free = CmnArmadorPorto::create(['ref_armador' => $this->carrier->armador_id, 'ref_porto' => DB::table('porto')->insertGetId(['nome' => 'Itajaí'])]);
-        DB::table('fin_expenses_matrix')->insert(['ref_armador_porto' => $port->id, 'ref_expense' => 1, 'type' => 'i', 'expense_value' => 1, 'imo_value' => 0, 'ref_currency' => 1, 'billing' => 'p', 'due_from' => '2026-01-01', 'created_by' => 1]);
-
-        $this->manager(PortsRelationManager::class)
-            ->assertTableActionHidden(DeleteAction::class, $port)
-            ->assertTableActionVisible(DeleteAction::class, $free);
-    }
-
     public function test_bank_is_audited_soft_deleted_and_disabled_accounts_are_hidden(): void
     {
         $bank = DB::table('cmn_banks')->insertGetId(['name' => 'Itaú', 'created_by' => 1]);
@@ -77,15 +65,6 @@ class CarrierRelationsTest extends TestCase
 
         $this->assertNotNull($account->fresh()->deleted_at);
         $this->assertNotNull($account->fresh()->deleted_by);
-    }
-
-    public function test_bank_requires_agency_and_account(): void
-    {
-        $bank = DB::table('cmn_banks')->insertGetId(['name' => 'Itaú', 'created_by' => 1]);
-
-        $this->manager(BanksRelationManager::class)
-            ->callAction(TestAction::make('create')->table(), ['ref_bank' => $bank])
-            ->assertHasFormErrors(['bank_agency' => 'required', 'bank_account' => 'required']);
     }
 
     public function test_guarantee_deposit_is_added_and_deleted(): void

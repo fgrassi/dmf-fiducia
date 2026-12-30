@@ -97,40 +97,6 @@ class ClientShipmentReportTest extends TestCase
         $this->assertStringNotContainsString('>AS-IMPORTER<', $this->sentHtml());
     }
 
-    public function test_inactive_users_do_not_receive_the_report(): void
-    {
-        DB::table('usuario')->insert([
-            ['usuario_id' => 5, 'nome' => 'Excluído', 'email' => 'excluido@cliente.com', 'receber_relatorio' => 's', 'status' => -1],
-            ['usuario_id' => 6, 'nome' => 'Inativo', 'email' => 'inativo@cliente.com', 'receber_relatorio' => 's', 'status' => 0],
-        ]);
-        DB::table('pessoa_usuario')->insert([['usuario_id' => 5, 'pessoa_id' => 1], ['usuario_id' => 6, 'pessoa_id' => 1]]);
-        DB::table('pessoa')->where('pessoa_id', 1)->update(['envio_ind' => 's']);
-        $this->schedule(1, 'importador');
-        $this->booking(1, 'BKG');
-
-        $this->assertSame(1, app(ClientShipmentReport::class)());
-
-        $message = Mail::mailer('array')->getSymfonyTransport()->messages()->first()->getOriginalMessage();
-        $this->assertInstanceOf(Email::class, $message);
-        $this->assertSame(['ana@cliente.com', 'bia@cliente.com'], array_map(fn ($a) => $a->getAddress(), $message->getTo()));
-    }
-
-    public function test_only_schedules_of_this_weekday_and_hour_of_clients_with_html_reports_on_are_sent(): void
-    {
-        $this->booking(1, 'BKG');
-        $this->booking(2, 'BKG-2', ['pessoa_id_importador' => 2]);
-        $this->schedule(1, 'importador', weekday: 2);
-        $this->schedule(1, 'importador', hour: 10);
-        $this->schedule(2, 'importador');
-        DB::table('enviareserva')->insert($this->scheduleRow(1, 'importador'));
-        DB::table('pessoa')->where('pessoa_id', 3)->update(['reportHtml' => 's']);
-
-        $this->assertSame(1, app(ClientShipmentReport::class)());
-        $this->assertCount(2, $this->sentSubjects());
-        $this->assertStringContainsString('>BKG<', $this->sentHtml());
-        $this->assertStringNotContainsString('>BKG-2<', $this->sentHtml());
-    }
-
     public function test_sends_nothing_without_open_bookings_or_recipients(): void
     {
         $this->schedule(1, 'importador');

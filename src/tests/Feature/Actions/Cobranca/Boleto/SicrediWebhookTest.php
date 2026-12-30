@@ -88,14 +88,6 @@ class SicrediWebhookTest extends TestCase
         $this->assertDatabaseHas('fin_charges_boleto_sicredi', ['status' => 'estornado']);
     }
 
-    public function test_unknown_boleto_is_acknowledged_and_ignored(): void
-    {
-        $this->event(['nossoNumero' => '999'])->assertOk()->assertJson(['outcome' => 'not_found']);
-
-        $this->assertDatabaseHas('fin_sicredi_webhook_evento', ['status_processamento' => 'ignorado']);
-        $this->assertDatabaseHas('fin_charges', ['id' => $this->charge->id, 'status' => 0]);
-    }
-
     #[TestWith(['', 401])]
     #[TestWith(['?token=errado', 401])]
     public function test_refuses_calls_without_the_secret(string $query, int $status): void

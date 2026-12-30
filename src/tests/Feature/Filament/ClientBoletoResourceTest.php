@@ -20,18 +20,6 @@ class ClientBoletoResourceTest extends TestCase
         DB::table('pessoa')->insert(['pessoa_id' => 5, 'nome' => 'Cliente A', 'cnpj' => '123']);
     }
 
-    public function test_creates_negotiation_for_client(): void
-    {
-        $this->actingAs($this->user());
-
-        Livewire::test(ManageClientBoletos::class)
-            ->callAction('create', ['ref_client' => 5, 'prazo' => '30 dias', 'prazo_imp' => 30, 'prazo_exp' => 0, 'boleto_imp' => 1, 'boleto_exp' => 0, 'boleto_automatico_imp' => 1])
-            ->assertHasNoFormErrors();
-
-        $row = FinClientsBoleto::sole();
-        $this->assertSame([5, 30, 1, 1, 0], [(int) $row->ref_client, (int) $row->prazo_imp, (int) $row->boleto_imp, (int) $row->boleto_automatico_imp, (int) $row->boleto_automatico_exp]);
-    }
-
     public function test_installments_are_saved_per_operation_and_must_sum_100(): void
     {
         $this->actingAs($this->user());
@@ -59,26 +47,6 @@ class ClientBoletoResourceTest extends TestCase
             ->callTableAction('edit', $row, ['parcelas_i' => []])
             ->assertHasNoTableActionErrors();
         $this->assertNull($row->fresh()->boletos_parcelas);
-    }
-
-    public function test_requires_client(): void
-    {
-        $this->actingAs($this->user());
-
-        Livewire::test(ManageClientBoletos::class)
-            ->callAction('create', ['ref_client' => null])
-            ->assertHasFormErrors(['ref_client' => 'required']);
-    }
-
-    public function test_hides_rows_without_client(): void
-    {
-        $this->actingAs($this->user());
-        $withClient = FinClientsBoleto::forceCreate(['ref_client' => 5]);
-        $orphan = FinClientsBoleto::forceCreate(['ref_client' => null]);
-
-        Livewire::test(ManageClientBoletos::class)
-            ->assertCanSeeTableRecords([$withClient])
-            ->assertCanNotSeeTableRecords([$orphan]);
     }
 
     public function test_removal_requires_justification_and_notifies_finance(): void

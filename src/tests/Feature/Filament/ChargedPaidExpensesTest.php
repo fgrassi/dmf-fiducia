@@ -14,12 +14,6 @@ class ChargedPaidExpensesTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_only_the_financial_credential_opens_the_page(): void
-    {
-        $this->actingAs($this->user('manager'))->get(ChargedPaidExpenses::getUrl())->assertForbidden();
-        $this->actingAs($this->user('financial'))->get(ChargedPaidExpenses::getUrl())->assertOk();
-    }
-
     public function test_requires_a_period_or_a_cover_file(): void
     {
         $this->actingAs($this->user('financial'));

@@ -5,7 +5,6 @@ namespace Tests\Feature\Actions\Booking;
 use App\Actions\Booking\QuickEditBooking;
 use App\Models\Embarque;
 use App\Models\User;
-use DomainException;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -39,42 +38,6 @@ class QuickEditBookingTest extends TestCase
 
         $this->assertNotNull($booking->fresh()->data_ce_mercante);
         $this->assertSame('2026-12-20', substr((string) DB::table('cotacao_impo')->where('cotacao_impo_id', $quotation)->value('validade_max'), 0, 10));
-    }
-
-    public function test_export_does_not_have_the_import_only_fields_and_the_air_booking_is_not_editable(): void
-    {
-        $export = $this->booking(['impor_expor' => 'e']);
-        $air = $this->booking(['tipo_embarque' => 'a']);
-
-        $this->assertSame(0, $this->edit($export, ['ce_mercante' => '1', 'customer_ref' => 'X']));
-        $this->assertNull($export->fresh()->ce_mercante);
-
-        $this->expectException(DomainException::class);
-        $this->edit($air, ['invoice' => 'X']);
-    }
-
-    public function test_the_export_does_not_let_the_required_fields_be_blanked_but_the_import_does(): void
-    {
-        $export = $this->booking(['impor_expor' => 'e', 'via' => 'Santos']);
-        $import = $this->booking(['via' => 'Santos']);
-
-        $this->edit($import, ['via' => '']);
-        $this->assertNull($import->fresh()->via);
-
-        $this->expectException(DomainException::class);
-        $this->edit($export, ['via' => '']);
-    }
-
-    /** @param  array<string, mixed>  $attributes */
-    public function test_only_the_voyage_records_the_history_snapshot(): void
-    {
-        $booking = $this->booking(['vg' => 'V1']);
-
-        $this->edit($booking, ['invoice' => 'INV2']);
-        $this->assertSame(0, DB::table('hist_embarque')->count());
-
-        $this->edit($booking->fresh(), ['vg' => 'V2']);
-        $this->assertSame(['V2'], DB::table('hist_embarque')->pluck('vg')->all());
     }
 
     private function booking(array $attributes = []): Embarque

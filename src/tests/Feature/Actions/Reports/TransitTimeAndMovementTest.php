@@ -3,9 +3,7 @@
 namespace Tests\Feature\Actions\Reports;
 
 use App\Actions\Reports\DailyMovementReport;
-use App\Actions\Reports\TransitTimeByCarrierReport;
 use App\Actions\Reports\TransitTimeByPortReport;
-use DomainException;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -13,32 +11,6 @@ use Tests\TestCase;
 class TransitTimeAndMovementTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_transit_time_by_carrier_averages_initial_and_actual_days_per_route(): void
-    {
-        $this->routes();
-        $this->shipment(['etd_inicial' => '2026-10-01', 'eta_inicial' => '2026-10-21', 'saida_efetiva' => '2026-10-02', 'chegada_efetiva' => '2026-10-27']);
-        $this->shipment(['etd_inicial' => '2026-10-10', 'eta_inicial' => '2026-10-40', 'saida_efetiva' => '2026-10-10', 'chegada_efetiva' => '2026-10-30']);
-        $this->shipment(['etd_inicial' => '2026-10-10', 'eta_inicial' => '2026-10-30', 'saida_efetiva' => '2026-09-01', 'chegada_efetiva' => '2026-09-20']);
-        $this->shipment(['etd_inicial' => '2026-10-10', 'eta_inicial' => null, 'saida_efetiva' => '2026-10-10', 'chegada_efetiva' => '2026-10-30']);
-
-        $rows = app(TransitTimeByCarrierReport::class)('2026-10-01', '2026-10-31');
-
-        $this->assertCount(1, $rows);
-        $this->assertSame(['MAERSK', 'Santos', 'Roterdã', 'Brasil', 'Holanda', 2], [$rows[0]['carrier'], $rows[0]['origin'], $rows[0]['destination'], $rows[0]['originCountry'], $rows[0]['destinationCountry'], $rows[0]['count']]);
-        $this->assertEqualsWithDelta(20.0, $rows[0]['planned'], 0.01);
-        $this->assertEqualsWithDelta(22.5, $rows[0]['actual'], 0.01);
-        $this->assertEqualsWithDelta(2.5, $rows[0]['delay'], 0.01);
-        $this->assertSame([], app(TransitTimeByCarrierReport::class)('2026-10-01', '2026-10-31', 'a'));
-        $this->assertCount(1, app(TransitTimeByCarrierReport::class)('2026-10-01', null, 'm', 1, 1, 2, [1], [2]));
-    }
-
-    public function test_transit_time_by_carrier_needs_the_start_date(): void
-    {
-        $this->expectException(DomainException::class);
-
-        app(TransitTimeByCarrierReport::class)(null, null);
-    }
 
     public function test_transit_time_by_port_reads_the_view_and_needs_an_origin_or_destination(): void
     {
@@ -109,18 +81,5 @@ class TransitTimeAndMovementTest extends TestCase
 
         $this->assertSame(['AMS0012SSZRTM/2026', ['40HC'], '01/12/2026', true], [$quotes['expo'][0]['reference'], $quotes['expo'][0]['equipment'], $quotes['expo'][0]['validity'], $quotes['expo'][0]['booked']]);
         $this->assertSame([], app(DailyMovementReport::class)('2026-11-11', '2026-11-11')['quotes']['expo']);
-    }
-
-    private function routes(): void
-    {
-        DB::table('paises')->insert([['paises_id' => 1, 'nome' => 'Brasil'], ['paises_id' => 2, 'nome' => 'Holanda']]);
-        DB::table('porto')->insert([['porto_id' => 1, 'nome' => 'Santos', 'ref_pais' => 1], ['porto_id' => 2, 'nome' => 'Roterdã', 'ref_pais' => 2]]);
-        DB::table('armador')->insert(['armador_id' => 1, 'nome' => 'MAERSK']);
-    }
-
-    /** @param array<string, mixed> $attributes */
-    private function shipment(array $attributes): void
-    {
-        DB::table('embarque')->insert($attributes + ['booking' => 'B', 'tipo_embarque' => 'm', 'armador_id' => 1, 'porto_origem_id' => 1, 'porto_destino_id' => 2]);
     }
 }

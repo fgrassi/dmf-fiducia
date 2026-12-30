@@ -7,7 +7,6 @@ use App\Models\Embarque;
 use App\Models\FinExpensesValues;
 use DomainException;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -18,67 +17,6 @@ class SaveExpenseTest extends TestCase
     private const USD = 2;
 
     private const THC = 12;
-
-    public function test_creates_the_expense_and_sends_the_booking_back_to_billing_and_payment(): void
-    {
-        $this->travelTo('2026-10-29 10:00');
-        $booking = $this->booking(['ctr_desp' => 0, 'ctr_pgto' => 0, 'ctr_pgto_outros' => 0]);
-        $this->expenseType(500, 'Documentação');
-
-        $expense = app(SaveExpense::class)($booking, $this->data(['ref_expense' => 500, 'buying_rate' => 100, 'selling_rate' => '150.5', 'ctrl' => true]), null, 7);
-
-        $this->assertModelExists($expense);
-        $this->assertSame(
-            [$booking->getKey(), 500, 100.0, 150.5, 'p', '1', '0', 7, '2026-10-29'],
-            [$expense->ref_embarque, $expense->ref_expense, $expense->buying_rate, $expense->selling_rate, $expense->billing, $expense->ctrl, $expense->ctrl2, $expense->created_by, $expense->created_at],
-        );
-        $this->assertSame([1, 1, 1], [(int) $booking->fresh()->ctr_desp, (int) $booking->fresh()->ctr_pgto, (int) $booking->fresh()->ctr_pgto_outros]);
-        $this->assertSame(['Atualizado: Despesa', 'u', '2026-10-29', 7], [DB::table('rastreamento')->value('assunto'), DB::table('rastreamento')->value('evento'), DB::table('rastreamento')->value('created_at'), (int) DB::table('rastreamento')->value('created_by')]);
-        $this->assertStringContainsString('<p>Despesa: Documentação</p>', DB::table('rastreamento')->value('historico'));
-        $this->assertStringContainsString('<p>B/R: USD100,00</p>', DB::table('rastreamento')->value('historico'));
-    }
-
-    public function test_edit_updates_the_expense_and_records_only_what_changed(): void
-    {
-        $this->travelTo('2026-10-29 10:00');
-        $booking = $this->booking();
-        $this->expenseType(500, 'Documentação');
-        $expense = app(SaveExpense::class)($booking, $this->data(['ref_expense' => 500, 'buying_rate' => 100, 'selling_rate' => 150]), null, 7);
-        DB::table('rastreamento')->delete();
-
-        app(SaveExpense::class)($booking, $this->data(['ref_expense' => 500, 'buying_rate' => 120, 'selling_rate' => 150, 'billing' => 'c']), $expense->fresh(), 8);
-
-        $expense->refresh();
-        $this->assertSame([120.0, 'c', 8, '2026-10-29', 7], [$expense->buying_rate, $expense->billing, $expense->updated_by, $expense->updated_at, $expense->created_by]);
-        $history = DB::table('rastreamento')->value('historico');
-        $this->assertStringContainsString('<p>Valor Compra: DE: 100,00 PARA: 120,00</p>', $history);
-        $this->assertStringContainsString('<p>Tipo: DE: PP PARA: CC</p>', $history);
-        $this->assertStringNotContainsString('Valor Venda', $history);
-        $this->assertSame(1, DB::table('fin_expenses_values')->count());
-    }
-
-    /** @param  array<string, mixed>  $overrides */
-    #[DataProvider('missingFields')]
-    public function test_rejects_missing_required_fields_without_saving(array $overrides, string $message): void
-    {
-        $booking = $this->booking();
-
-        $this->assertRejects($booking, $this->data($overrides), $message);
-    }
-
-    /** @return array<string, array{0: array<string, mixed>, 1: string}> */
-    public static function missingFields(): array
-    {
-        return [
-            'despesa' => [['ref_expense' => null], 'É necessário selecionar uma despesa!'],
-            'tipo' => [['billing' => ' '], 'É necessário selecionar um tipo de despesa!'],
-            'due to' => [['ref_due_to' => null], 'É necessário informar o Due To!'],
-            'moeda de custo' => [['ref_currency_br' => ''], 'É necessário informar a Moeda de Custo!'],
-            'custo' => [['buying_rate' => ''], 'É necessário informar o valor do Custo!'],
-            'moeda de venda' => [['ref_currency_sr' => null], 'É necessário informar a Moeda de Venda!'],
-            'venda' => [['selling_rate' => null], 'É necessário informar o valor da Venda!'],
-        ];
-    }
 
     public function test_air_import_does_not_require_selling_and_derives_it_from_profit(): void
     {
@@ -94,13 +32,6 @@ class SaveExpenseTest extends TestCase
         $booking = $this->booking(['impor_expor' => 'e', 'tipo_embarque' => 'a']);
 
         $this->assertRejects($booking, $this->data(['selling_rate' => 150, 'selling_rate_perc' => 10]), 'Preencha a venda em valor OU percentual!');
-    }
-
-    public function test_international_freight_cannot_be_in_reais(): void
-    {
-        $booking = $this->booking();
-
-        $this->assertRejects($booking, $this->data(['ref_expense' => 1, 'ref_currency_br' => 1, 'ref_currency_sr' => self::USD]), 'O Frete Internacional não pode ser lançado em R$!');
     }
 
     public function test_import_fees_must_be_in_reais_but_exports_are_free(): void

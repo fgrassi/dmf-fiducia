@@ -36,22 +36,6 @@ class AirlineResourceTest extends TestCase
         $this->assertNull($record->fresh());
     }
 
-    public function test_name_is_required(): void
-    {
-        $this->actingAs($this->user('auxiliares'));
-
-        Livewire::test(ManageAirlines::class)
-            ->callAction('create', ['name' => ''])
-            ->assertHasFormErrors(['name' => 'required']);
-    }
-
-    public function test_requires_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageAirlines::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::forceCreate(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]);

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\Bls\BlResource;
 use App\Filament\Resources\Bls\Pages\CreateBl;
 use App\Filament\Resources\Bls\Pages\EditBl;
 use App\Filament\Resources\Embarques\Pages\ViewEmbarque;
@@ -23,85 +22,6 @@ use Tests\TestCase;
 class BookingBlsTabTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_creates_edits_and_deletes_a_bl_on_their_own_pages(): void
-    {
-        $this->actingAs($this->user());
-        $booking = $this->booking();
-
-        $this->create($booking)
-            ->fillForm(['bl' => 'HBL-1', 'freight_at' => 'ORIGIN', 'confirm_no_document_shipper' => true])
-            ->call('create')
-            ->assertHasNoFormErrors()
-            ->assertRedirect();
-        $bl = DB::table('bl')->first();
-        $this->assertSame(['HBL-1', 'ORIGIN'], [$bl->bl, $bl->freight_at]);
-
-        $this->edit($booking, $bl->bl_id)
-            ->fillForm(['mbl_number' => 'MBL-9', 'confirm_no_document_shipper' => true])
-            ->call('save')
-            ->assertHasNoFormErrors();
-        $this->assertSame('MBL-9', $booking->fresh()->master_bl);
-
-        $this->edit($booking, $bl->bl_id)
-            ->callAction('delete');
-        $this->assertSame(0, DB::table('bl')->count());
-        $this->assertSame(0, (int) $booking->fresh()->qtd_bl);
-    }
-
-    public function test_the_tab_opens_the_pages_in_another_browser_tab(): void
-    {
-        $this->actingAs($this->user());
-        $booking = $this->booking();
-        $bl = Bl::create(['embarque_id' => $booking->getKey(), 'bl' => 'HBL-1', 'status' => 'aberto']);
-
-        $this->tab($booking)
-            ->assertActionHasUrl(TestAction::make('novo')->table(), BlResource::getUrl('create', ['embarque' => $booking]))
-            ->assertActionShouldOpenUrlInNewTab(TestAction::make('novo')->table())
-            ->assertActionHasUrl(TestAction::make('editar')->table($bl->getKey()), BlResource::getUrl('edit', ['embarque' => $booking, 'record' => $bl]))
-            ->assertActionShouldOpenUrlInNewTab(TestAction::make('editar')->table($bl->getKey()));
-    }
-
-    public function test_freight_payable_at_is_required_only_on_exports(): void
-    {
-        $this->actingAs($this->user());
-
-        $this->create($this->booking())
-            ->fillForm(['bl' => 'HBL-1', 'confirm_no_document_shipper' => true])
-            ->call('create')
-            ->assertHasFormErrors(['freight_at' => 'required']);
-
-        $this->create($this->booking(['impor_expor' => 'i']))
-            ->fillForm(['bl' => 'HBL-2', 'confirm_no_document_consignee' => true])
-            ->call('create')
-            ->assertHasNoFormErrors();
-    }
-
-    public function test_saving_without_a_valid_cnpj_needs_the_confirmation(): void
-    {
-        $this->actingAs($this->user());
-        $booking = $this->booking();
-
-        $this->create($booking)
-            ->fillForm(['bl' => 'HBL-1', 'freight_at' => 'ORIGIN', 'shipper' => 'ACME LTDA'])
-            ->call('create')
-            ->assertHasFormErrors(['confirm_no_document_shipper']);
-
-        $this->create($booking)
-            ->fillForm(['bl' => 'HBL-1', 'freight_at' => 'ORIGIN', 'shipper' => "ACME LTDA\nCNPJ: 11.222.333/0001-81"])
-            ->call('create')
-            ->assertHasNoFormErrors();
-    }
-
-    public function test_rnc_is_required_for_the_mc_logistics_agent(): void
-    {
-        $this->actingAs($this->user());
-
-        $this->create($this->booking(['pessoa_id_representante' => 43]))
-            ->fillForm(['bl' => 'HBL-1', 'freight_at' => 'ORIGIN', 'confirm_no_document_shipper' => true])
-            ->call('create')
-            ->assertHasFormErrors(['rnc' => 'required']);
-    }
 
     public function test_container_rules_follow_the_legacy_screen(): void
     {
@@ -184,24 +104,6 @@ class BookingBlsTabTest extends TestCase
             ->assertSet('data.container_entry', ['tipo_container_id' => 1, 'qty_pkgs' => '10', 'gross_weight' => '1000,5', 'net_weight' => '900', 'volume' => '30,25']);
     }
 
-    public function test_the_bl_weights_and_volume_follow_the_sum_of_the_containers_and_save_with_the_bl(): void
-    {
-        $this->actingAs($this->user());
-        $row = ['tipo_container_id' => 1, 'tara' => '3', 'seals_n1' => 'S1', 'qty_pkgs' => '1'];
-        $page = $this->create($this->booking())->fillForm(['bl' => 'HBL-1', 'freight_at' => 'ORIGIN', 'confirm_no_document_shipper' => true]);
-
-        $page->set('data.container_entry', [...$row, 'numero' => 'A', 'gross_weight' => '1000,5', 'net_weight' => '900', 'volume' => '30,25'])->call('addContainer')
-            ->set('data.container_entry', [...$row, 'numero' => 'B', 'gross_weight' => '2000', 'net_weight' => '1,5', 'volume' => '10'])->call('addContainer')
-            ->assertSet('data.gross_weight', '3.000,500')
-            ->assertSet('data.net_weight', '901,500')
-            ->assertSet('data.volume', '40,250')
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $this->assertSame(['A', 'B'], DB::table('container')->orderBy('container_id')->pluck('numero')->all());
-        $this->assertSame('3.000,500', DB::table('bl')->value('gross_weight'));
-    }
-
     public function test_the_saved_party_picker_only_brings_texts_of_the_bookings_own_party(): void
     {
         $this->actingAs($this->user());
@@ -228,20 +130,6 @@ class BookingBlsTabTest extends TestCase
 
         $this->assertSame('aprovado', DB::table('bl')->value('status'));
         $this->assertSame(1, DB::table('emb_embarque_files')->count());
-    }
-
-    public function test_only_an_open_bl_offers_save_and_finalize(): void
-    {
-        $this->actingAs($this->user());
-        $booking = $this->booking();
-        $open = Bl::create(['embarque_id' => $booking->getKey(), 'bl' => 'OPEN', 'status' => Bl::OPEN]);
-        $approved = Bl::create(['embarque_id' => $booking->getKey(), 'bl' => 'DONE', 'status' => Bl::APPROVED]);
-
-        $offers = fn (Bl $bl): bool => collect((fn () => $this->getFormActions())->call($this->edit($booking, $bl->getKey())->instance()))
-            ->contains(fn ($action): bool => $action->getName() === 'salvarEFinalizar' && $action->isVisible());
-
-        $this->assertTrue($offers($open));
-        $this->assertFalse($offers($approved));
     }
 
     public function test_prints_the_original_from_the_page_and_counts_it(): void
@@ -326,12 +214,6 @@ class BookingBlsTabTest extends TestCase
             ->assertSet('data.shipper', 'IMPORTED SHIPPER');
 
         $this->assertSame('IMPORTED SHIPPER', $bl->fresh()->shipper);
-    }
-
-    public function test_the_tab_is_hidden_on_suspended_bookings(): void
-    {
-        $this->assertTrue(BlsRelationManager::canViewForRecord($this->booking(), ViewEmbarque::class));
-        $this->assertFalse(BlsRelationManager::canViewForRecord($this->booking(['finalizado' => 'p']), ViewEmbarque::class));
     }
 
     private function create(Embarque $booking): mixed

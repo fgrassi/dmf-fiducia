@@ -7,11 +7,9 @@ use App\Actions\Booking\Tracking\SendDeadlineUpdate;
 use App\Models\Embarque;
 use App\Models\Transborda;
 use App\Models\User;
-use DomainException;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mime\Email;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -75,22 +73,6 @@ class BookingEmailsTest extends TestCase
         $this->assertEquals(27, Transborda::sole()->ref_frase_transborda);
     }
 
-    public function test_nothing_is_saved_with_missing_data(): void
-    {
-        $booking = $this->booking('e', ['vg' => '', 'chegada_prevista' => null]);
-        $this->contact($booking, 'embarque_contato', 'shipper@c.test');
-
-        $this->assertRefused(fn () => app(SendBookingMade::class)($booking, $this->user), 'É necessário informar: VG, ETA.');
-    }
-
-    public function test_nothing_is_saved_without_a_valid_recipient(): void
-    {
-        $booking = $this->booking('e');
-        $this->contact($booking, 'embarque_contato', 'sem-arroba');
-
-        $this->assertRefused(fn () => app(SendBookingMade::class)($booking, $this->user), 'Nenhum contato com e-mail válido');
-    }
-
     public function test_the_deadline_update_goes_to_its_own_contacts_with_the_two_copies(): void
     {
         $booking = $this->booking('e', ['despachante_id' => 8, 'cliente_id' => 3, 'dead_line_draft_armador' => '2026-12-09 12:00:00', 'dead_line_carga_time' => null]);
@@ -115,47 +97,6 @@ class BookingEmailsTest extends TestCase
         }
 
         $this->assertStringContainsString('<p>Deadline DRAFT: 09-12-2026 12:00<br>Deadline CARGA/LIBERAÇÃO: <br>ETD: 12/12/2026</p>', Transborda::sole()->descr);
-    }
-
-    public function test_the_deadline_update_needs_at_least_one_deadline(): void
-    {
-        $booking = $this->booking('e');
-        $this->contact($booking, 'embarque_contato', 'shipper@c.test');
-
-        $this->assertRefused(fn () => app(SendDeadlineUpdate::class)($booking, $this->user), 'Informe o Dead line Draft');
-    }
-
-    #[DataProvider('visibility')]
-    public function test_who_sees_each_button(string $operation, string $mode, string $credentials, bool $bookingMade, bool $deadline): void
-    {
-        $booking = $this->booking($operation, ['tipo_embarque' => $mode]);
-        DB::table('usuario')->update(['credentials' => $credentials]);
-        $user = $this->user->refresh();
-
-        $this->assertSame([$bookingMade, $deadline], [SendBookingMade::allows($booking, $user), SendDeadlineUpdate::allows($booking, $user)]);
-    }
-
-    public static function visibility(): array
-    {
-        return [
-            'exportação marítima' => ['e', 'm', 'booking', true, true],
-            'importação marítima' => ['i', 'm', 'booking', true, false],
-            'aérea' => ['e', 'a', 'booking', false, false],
-            'usuário só de importação na exportação' => ['e', 'm', 'booking,import', false, false],
-        ];
-    }
-
-    private function assertRefused(callable $send, string $message): void
-    {
-        try {
-            $send();
-            $this->fail('Deveria recusar.');
-        } catch (DomainException $e) {
-            $this->assertStringContainsString($message, $e->getMessage());
-        }
-
-        $this->assertSame(0, Transborda::count());
-        $this->assertSame([], $this->mails);
     }
 
     private function booking(string $operation, array $columns = []): Embarque

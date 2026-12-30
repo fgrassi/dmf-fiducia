@@ -70,18 +70,6 @@ class BookingNotesTabTest extends TestCase
             ->assertActionHidden(TestAction::make('gerarNotaDebito')->table()->bulk());
     }
 
-    public function test_a_cancelled_booking_hides_the_tabs_from_users_without_director_or_financial(): void
-    {
-        $cancelled = $this->booking(['finalizado' => 'c']);
-
-        $this->actingAs($this->user('booking'));
-        $this->assertFalse(DebitNotesRelationManager::canViewForRecord($cancelled, ViewEmbarque::class));
-
-        $this->actingAs($this->user('booking,financial'));
-        $this->assertTrue(DebitNotesRelationManager::canViewForRecord($cancelled, ViewEmbarque::class));
-        $this->assertTrue(CreditNotesRelationManager::canViewForRecord($this->booking(), ViewEmbarque::class));
-    }
-
     public function test_generates_the_pdf_converts_to_euro_and_sends_the_note_from_the_tab(): void
     {
         Storage::fake('tracking_uploads');

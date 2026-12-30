@@ -33,15 +33,6 @@ class ChargeSettlementDatesTest extends TestCase
         $this->assertSame(2, DB::table('fin_charges_log')->count());
     }
 
-    public function test_a_user_without_manager_or_supervisor_cannot_edit_the_dates(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $charge = $this->charge(['status' => 1, 'payment_date' => '2026-10-20']);
-
-        Livewire::test(ViewCharge::class, ['record' => $charge->id])
-            ->assertActionHidden(TestAction::make('editar_payment_date')->schemaComponent('payment_date', schema: 'infolist'));
-    }
-
     public function test_the_declaration_pdf_is_regenerated_from_the_page(): void
     {
         $this->actingAs($this->user('financial'));

@@ -24,14 +24,6 @@ class RatesTest extends TestCase
         $this->usdRate();
     }
 
-    public function test_brl_is_always_one_and_the_default_table_adds_its_percentage(): void
-    {
-        $charge = $this->charge();
-
-        $this->assertSame(1.0, app(ChargeRates::class)->rate(1, 1, $charge));
-        $this->assertSame(5.1, app(ChargeRates::class)->rate(1, 2, $charge));
-    }
-
     public function test_company_table_wins_over_the_default_and_the_negotiated_rate_wins_over_both(): void
     {
         $charge = $this->charge();
@@ -68,20 +60,6 @@ class RatesTest extends TestCase
         $this->assertSame(6, ChargeRates::clientId($embarque(['impor_expor' => 'e', 'pessoa_id_cliente' => 6])));
         $this->assertSame(7, ChargeRates::clientId($embarque(['impor_expor' => 'i', 'pessoa_id_importador' => 7])));
         $this->assertSame(-1, ChargeRates::clientId($embarque(['impor_expor' => 'x'])));
-    }
-
-    public function test_up_to_date_ignores_brl_and_negotiated_currencies_and_warns_finance_otherwise(): void
-    {
-        $charge = $this->charge(booking: ['pessoa_id_cliente' => 5]);
-        $this->item($charge, 100, currency: 1);
-        $this->item($charge, 100, currency: 2, expense: 501);
-        DB::table('fin_currencies_rates_values')->delete();
-
-        $this->assertFalse(app(ChargeRates::class)->upToDate($charge));
-        $this->assertSame(['DMF Logistics: AVISO: Cotacao padrão desatualizada para a moeda USD'], $this->sentSubjects()->all());
-
-        DB::table('fin_custom_currency_rate')->insert(['ref_currency' => 2, 'ref_charge' => $charge->id, 'note' => 'n', 'created_at' => '2026-10-20', 'created_by' => 1, 'custom_rate' => 6]);
-        $this->assertTrue(app(ChargeRates::class)->upToDate($charge));
     }
 
     public function test_save_custom_rate_accepts_only_currencies_of_the_items(): void

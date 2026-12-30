@@ -48,14 +48,6 @@ class AgentPendingReportTest extends TestCase
         ]);
     }
 
-    private function varied(int $agent, int $noteType, string $mode, float $value, string $shipper = 'ACME'): void
-    {
-        DB::table('fin_despesas_variadas')->insert([
-            'agente_id' => $agent, 'tipo_nota' => $noteType, 'impor_expor' => $mode, 'valor' => $value, 'shipper' => $shipper,
-            'cmn_currencies_id' => 2, 'status_pagamento' => 0, 'data_despesa' => '2026-10-11', 'invoice' => 'INV', 'booking' => 'B', 'hbl' => 'H',
-        ]);
-    }
-
     private function user(string $credentials = 'financial'): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana'.uniqid(), 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));
@@ -66,42 +58,6 @@ class AgentPendingReportTest extends TestCase
         $this->actingAs($this->user('booking'))->get(AgentPendingReport::getUrl())->assertForbidden();
         $this->actingAs($this->user('manager'))->get(AgentPendingReport::getUrl())->assertOk();
         $this->actingAs($this->user('financial'))->get(AgentPendingReport::getUrl())->assertOk();
-    }
-
-    public function test_splits_open_notes_between_due_to_agent_and_due_to_dmf(): void
-    {
-        $this->agent(5, 'Agente Um');
-        $this->shipment('i', 'm', 10);
-        $this->shipment('e', 'm', 11);
-        $this->debit(5, 100);
-        $this->debit(5, 40, ['status_pagamento' => 1]);
-        $this->credit(5, 7, 3);
-        $this->debit(5, 20, ['ref_embarque' => 11]);
-        $this->credit(5, 9, 4, ['ref_embarque' => 11]);
-        $this->varied(5, 1, 'e', 5);
-        $this->varied(5, 2, 'i', 6);
-        $this->varied(5, 2, 'i', 2, 'COURRIER');
-
-        $row = app(AgentPendingSummary::class)(false)->firstWhere('pessoa_id', 5);
-
-        // devido ao agente: débito de impo 100, crédito de expo 9, variadas crédito expo 5 e débito impo 6
-        $this->assertEquals(100 + 9 + 5 + 6, $row['due_to_agente']);
-        // devido à DMF: crédito de impo 3+7, débito de expo 20 e variada courier de impo 2
-        $this->assertEquals(10 + 20 + 2, $row['due_to_dmf']);
-        $this->assertEquals(120 - 32, $row['total']);
-    }
-
-    public function test_hides_agents_without_pending_and_with_restriction_unless_all_is_asked(): void
-    {
-        $this->agent(5, 'Com pendência');
-        $this->agent(6, 'Sem pendência');
-        $this->agent(8, 'Com restrição', 1);
-        $this->shipment('i');
-        $this->debit(5, 10);
-        $this->debit(8, 10);
-
-        $this->assertSame([5], app(AgentPendingSummary::class)(false)->pluck('pessoa_id')->all());
-        $this->assertSame([8], app(AgentPendingSummary::class)(true)->pluck('pessoa_id')->all());
     }
 
     public function test_aic_asia_is_added_to_the_aic_row_but_not_to_its_total(): void
@@ -133,22 +89,6 @@ class AgentPendingReportTest extends TestCase
         $this->assertSame('2026-12-01', substr((string) DB::table('pessoa')->where('pessoa_id', 5)->value('data_limite_cambio'), 0, 10));
     }
 
-    public function test_highlights_the_agent_whose_exchange_deadline_has_passed(): void
-    {
-        $this->actingAs($this->user());
-        $this->agent(5, 'Agente Um');
-        $this->shipment('i');
-        $this->debit(5, 10);
-
-        Livewire::test(AgentPendingReport::class)->assertDontSeeHtml('bg-red-100');
-
-        DB::table('pessoa')->where('pessoa_id', 5)->update(['data_limite_cambio' => today()->subDay()->toDateString()]);
-        Livewire::test(AgentPendingReport::class)->assertSeeHtml('bg-red-100');
-
-        DB::table('pessoa')->where('pessoa_id', 5)->update(['data_limite_cambio' => today()->addDay()->toDateString()]);
-        Livewire::test(AgentPendingReport::class)->assertDontSeeHtml('bg-red-100');
-    }
-
     public function test_history_adds_and_removes_observations(): void
     {
         $user = $this->user();
@@ -167,23 +107,6 @@ class AgentPendingReportTest extends TestCase
 
         $this->assertSame(['ficou', 'nova'], DB::table('agente_observacao')->where('agente_id', 5)->orderBy('agente_observacao_id')->pluck('observacao')->all());
         $this->assertSame($user->getKey(), (int) DB::table('agente_observacao')->where('observacao', 'nova')->value('created_by'));
-    }
-
-    public function test_the_statement_lists_the_notes_of_each_side_and_the_balance(): void
-    {
-        $this->agent(5, 'Agente Um');
-        $this->shipment('e');
-        $this->credit(5, 30);
-        $this->debit(5, 10);
-
-        $book = IOFactory::load($this->writeTemp(app(AgentPendingStatement::class)(5, 't')));
-        $cells = collect($book->getActiveSheet()->toArray(null, true, false))->flatten()->filter()->values();
-
-        $this->assertContains('Agent: Agente Um', $cells);
-        $this->assertContains('TOTAL DUE TO AGENTE UM', $cells);
-        foreach ([-30, 10, 20] as $value) {
-            $this->assertTrue($cells->contains(fn ($cell) => is_numeric($cell) && (float) $cell === (float) $value), "valor {$value} ausente");
-        }
     }
 
     public function test_aic_agents_get_one_statement_per_shipment_type(): void

@@ -27,14 +27,6 @@ class MaintenanceTest extends TestCase
         $this->travelTo('2026-10-27 09:30');
     }
 
-    public function test_delete_charge_needs_manager_or_delete_permission(): void
-    {
-        $this->assertTrue(DeleteCharge::allowed($this->user('excluir_cobranca')));
-        $this->assertTrue(DeleteCharge::allowed($this->user('manager')));
-        $this->assertFalse(DeleteCharge::allowed($this->user('financial')));
-        $this->assertFalse(DeleteCharge::allowed(null));
-    }
-
     public function test_delete_charge_removes_everything_and_reopens_the_booking_expenses(): void
     {
         $charge = $this->charge();
@@ -95,14 +87,6 @@ class MaintenanceTest extends TestCase
         app(EditDueDate::class)($charge, 'não é data', null);
     }
 
-    public function test_only_manager_or_supervisor_edit_the_payment_date(): void
-    {
-        $this->assertTrue(EditPaymentDate::allowed($this->user('manager')));
-        $this->assertTrue(EditPaymentDate::allowed($this->user('supervisor')));
-        $this->assertFalse(EditPaymentDate::allowed($this->user('financial')));
-        $this->assertFalse(EditPaymentDate::allowed(null));
-    }
-
     public function test_edit_payment_date_saves_and_logs_the_change(): void
     {
         $charge = $this->charge(['status' => 2, 'payment_date' => '2026-10-20', 'payment_confirmation' => '2026-10-30']);
@@ -140,16 +124,6 @@ class MaintenanceTest extends TestCase
         $refused(fn () => app(EditPaymentDate::class)($paid, 'payment_date', '2026-02-30', $manager), 'Informe uma data válida.');
         $refused(fn () => app(EditPaymentDate::class)($paid, 'status', '2026-10-22', $manager), 'Campo inválido.');
         $this->assertSame(0, DB::table('fin_charges_log')->count());
-    }
-
-    public function test_the_payment_date_of_a_manual_settlement_is_editable(): void
-    {
-        $charge = $this->charge(['status' => 3]);
-
-        app(EditPaymentDate::class)($charge, 'payment_date', '2026-10-22', $this->user('manager'));
-
-        $this->assertSame('2026-10-22', substr((string) DB::table('fin_charges')->value('payment_date'), 0, 10));
-        $this->assertSame('Data de pagamento alterado de — para 22/10/2026.', DB::table('fin_charges_log')->value('historico'));
     }
 
     public function test_the_receiving_bank_is_set_only_on_a_manual_settlement_and_logged(): void

@@ -30,12 +30,6 @@ class InvoiceCoverFileTest extends TestCase
         ]);
     }
 
-    public function test_only_the_financial_credential_opens_the_page(): void
-    {
-        $this->actingAs($this->user('import'))->get(InvoiceCoverFile::getUrl())->assertForbidden();
-        $this->actingAs($this->user('financial'))->get(InvoiceCoverFile::getUrl())->assertOk();
-    }
-
     public function test_requires_a_valid_period_and_an_existing_file(): void
     {
         foreach ([

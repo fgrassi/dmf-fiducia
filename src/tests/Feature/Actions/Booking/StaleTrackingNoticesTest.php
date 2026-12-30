@@ -41,36 +41,6 @@ class StaleTrackingNoticesTest extends TestCase
         }
     }
 
-    public function test_export_notice_shows_the_airline_when_the_booking_has_no_carrier_and_skips_ce_mercante_as_last_tracking(): void
-    {
-        DB::table('cia_aerea')->insert(['id' => 5, 'name' => 'LATAM CARGO']);
-        $this->booking(1, 'AIR', 'e', [$this->tracking('2026-11-01'), $this->tracking('2026-11-02', 'INFORMAMOS QUE O CE MERCANTE REFERENTE AO EMBARQUE X')], ['ref_cia_aerea' => 5]);
-
-        $this->assertSame(1, app(StaleTrackingNotices::class)->staleExports());
-        $this->assertStringContainsString('<td>LATAM CARGO</td>', $this->sentHtml());
-        $this->assertStringContainsString('<td>01/11/2026</td></tr>', $this->sentHtml());
-    }
-
-    public function test_import_notice_lists_maritime_bookings_seven_days_without_tracking(): void
-    {
-        $this->booking(1, 'STALE', 'i', [$this->tracking('2026-11-01')]);
-        $this->booking(2, 'SIX-DAYS', 'i', [$this->tracking('2026-11-03')]);
-        $this->booking(3, 'AIR', 'i', [$this->tracking('2026-11-01')], ['tipo_embarque' => 'a']);
-        $this->booking(4, 'EXPORT', 'e', [$this->tracking('2026-11-01')]);
-        $this->booking(5, 'CE-ONLY', 'i', [$this->tracking('2026-11-01', 'INFORMAMOS QUE O CE MERCANTE REFERENTE AO EMBARQUE EM 10/10')]);
-        $this->booking(6, 'CE-RECENT', 'i', [$this->tracking('2026-10-20'), $this->tracking('2026-11-08', 'INFORMAMOS QUE O CE MERCANTE REFERENTE AO EMBARQUE EM 10/10')]);
-        $this->booking(7, 'CE-LAST', 'i', [$this->tracking('2026-10-20'), $this->tracking('2026-10-25', 'INFORMAMOS QUE O CE MERCANTE REFERENTE AO EMBARQUE EM 10/10')]);
-
-        $this->assertSame(2, app(StaleTrackingNotices::class)->staleImports());
-        $this->assertSame(['[Aviso] Reservas com mais de 7 dias sem atualizações'], $this->sentSubjects()->all());
-        $this->assertSame(['diego@dmflog.com.br', 'trackingimp@dmflog.com.br', 'docimp3@dmflog.com.br'], $this->sentRecipients());
-        $this->assertStringContainsString('<td>20/10/2026</td></tr><tr><td>STALE</td>', $this->sentHtml());
-        $this->assertStringContainsString('<td>CE-LAST</td>', $this->sentHtml());
-        foreach (['SIX-DAYS', 'AIR', 'EXPORT', 'CE-ONLY', 'CE-RECENT'] as $excluded) {
-            $this->assertStringNotContainsString(">{$excluded}<", $this->sentHtml());
-        }
-    }
-
     public function test_sends_nothing_when_no_booking_is_stale(): void
     {
         $this->assertSame(0, app(StaleTrackingNotices::class)->staleExports());

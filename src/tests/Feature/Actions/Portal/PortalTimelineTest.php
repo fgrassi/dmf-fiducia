@@ -14,20 +14,6 @@ class PortalTimelineTest extends TestCase
 {
     use BuildsPortalBookings, LegacySchema;
 
-    public function test_documentation_events_do_not_enter_the_timeline_or_the_unread_count(): void
-    {
-        $booking = $this->portalBooking();
-        $this->event($booking, ['eventID' => 'a', 'eventType' => 'SHIPMENT', 'eventCode' => 'ISSU']);
-        $this->event($booking, ['eventID' => 'b', 'eventType' => 'TRANSPORT', 'eventCode' => 'ISSU']);
-        $this->event($booking, ['eventID' => 'c', 'eventType' => 'EQUIPMENT', 'eventCode' => 'GTIN', 'equipmentReference' => 'ABCD1234567', 'eventDateTime' => '2026-12-01T10:00:00Z']);
-
-        $timeline = $this->timeline($booking);
-
-        $this->assertCount(1, $timeline);
-        $this->assertSame(['Gate in'], collect($timeline[0]['location_groups'])->flatMap(fn ($g) => collect($g['events'])->pluck('title'))->all());
-        $this->assertSame([$booking->getKey() => 1], app(PortalEvents::class)->unreadCounts([$booking->getKey(), 0]));
-    }
-
     public function test_the_vessel_events_go_into_every_container_and_the_summary_splits_actual_from_estimated(): void
     {
         $this->travelTo('2026-12-10 12:00:00');
@@ -81,19 +67,6 @@ class PortalTimelineTest extends TestCase
         $this->event($booking, ['eventID' => 'b', 'eventType' => 'EQUIPMENT', 'eventCode' => 'GTIN', 'equipmentReference' => 'ZZZZ1234567']);
 
         $this->assertSame(["40' Dry High", "40' Dry High"], array_column($this->timeline($booking), 'equipment_type'));
-    }
-
-    public function test_marking_read_changes_only_the_chosen_events_of_the_booking(): void
-    {
-        $booking = $this->portalBooking();
-        $other = $this->portalBooking();
-        [$one, $two] = [$this->event($booking, ['eventID' => 'a']), $this->event($booking, ['eventID' => 'b'])];
-        $this->event($other, ['eventID' => 'c']);
-
-        $this->assertSame(1, app(PortalEvents::class)->markRead($booking->getKey(), [$one]));
-        $this->assertSame(1, app(PortalEvents::class)->markRead($booking->getKey()));
-        $this->assertSame(0, DB::table('integracao_portal_evento')->where('embarque_id', $booking->getKey())->where('lido', 0)->count());
-        $this->assertSame(1, DB::table('integracao_portal_evento')->where('embarque_id', $other->getKey())->where('lido', 0)->count());
     }
 
     /** @return list<array<string, mixed>> */

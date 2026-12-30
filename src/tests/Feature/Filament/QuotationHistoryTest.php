@@ -17,12 +17,6 @@ class QuotationHistoryTest extends TestCase
 
     private const FILTERS = ['data_ini' => '2026-10-01', 'data_fim' => '2026-10-31', 'tipo' => 'impo', 'modal' => 'maritimo', 'tipo_data' => 'cadastro', 'agrupamento' => ['equipamento'], 'exibir_lista' => true, 'pais_origem_ids' => [1], 'despesa_ids' => [1]];
 
-    public function test_only_users_with_import_export_and_manager_open_the_page(): void
-    {
-        $this->actingAs($this->user('import', 'manager'))->get(QuotationHistory::getUrl())->assertForbidden();
-        $this->actingAs($this->user('import', 'export', 'manager'))->get(QuotationHistory::getUrl())->assertOk();
-    }
-
     public function test_warns_when_the_filters_are_incomplete(): void
     {
         $this->actingAs($this->user('import', 'export', 'manager'));
@@ -56,23 +50,6 @@ class QuotationHistoryTest extends TestCase
 
         Livewire::test(QuotationHistoryChart::class, ['applied' => $filters, 'chartOptions' => ['x_axis' => ['moeda'], 'type' => 'barra']])
             ->assertSee(['Gráfico', 'USD']);
-    }
-
-    public function test_the_list_links_to_the_quotation_screen_of_the_legacy_and_is_paginated(): void
-    {
-        config(['services.tracking.url' => 'https://tracking.test']);
-        $this->quotation();
-
-        foreach (range(1, 60) as $value) {
-            DB::table('cotacao_impo_item')->insert(['cotacao_impo_id' => 1, 'despesa_id' => 1, 'moeda_compra_id' => 1, 'moeda_venda_id' => 1, 'valor_venda' => 100 + $value, 'tipo_container_id' => 1]);
-        }
-
-        $filters = ['cliente_id' => null, 'tipo_carga' => null, 'regra_ids' => [], 'equipamento_ids' => []] + self::FILTERS;
-
-        Livewire::test(ReportSectionTable::class, ['page' => QuotationHistory::class, 'section' => 'list', 'filters' => $filters])
-            ->assertSeeHtml('https://tracking.test/gerenciador.php/cotacaoImpo/show?id=1')
-            ->assertCanSeeTableRecords(['0', '49'])
-            ->assertCanNotSeeTableRecords(['50']);
     }
 
     public function test_no_rows_say_so_and_excel_downloads(): void

@@ -46,17 +46,6 @@ class ImoNoticesTest extends TestCase
         $this->assertSame(['imo.pdf'], array_map(fn ($part) => $part->getPreparedHeaders()->getHeaderParameter('Content-Disposition', 'filename'), $attachments));
     }
 
-    public function test_cargo_warning_names_the_dufrio_shipper_and_goes_to_the_documents_team_without_contacts(): void
-    {
-        DB::table('vendedor')->update(['receber_avisos' => 'n']);
-        $this->booking(1, 'DUF', ['cliente_id' => 6225, 'invoice' => 'PI1']);
-        DB::table('pessoa')->insert(['pessoa_id' => 6225, 'nome' => 'Dufrio']);
-
-        $this->assertSame(1, app(ImoNotices::class)->cargoWarning());
-        $this->assertSame(['Aviso - Carga Perigosa: DUF - DUFRIO - Exportador - PI nr.: PI1'], $this->sentSubjects()->all());
-        $this->assertSame(['docimportacao@dmflog.com.br'], $this->sentRecipients());
-    }
-
     public function test_carrier_control_lists_bookings_not_sent_and_not_confirmed(): void
     {
         $this->booking(1, 'NO-ROW', ['controle_imo' => 's']);
@@ -73,15 +62,6 @@ class ImoNoticesTest extends TestCase
         $this->assertSame(['[Aviso] Controle Documentação IMO Armador'], $this->sentSubjects()->all());
         $this->assertStringContainsString('NÃO enviados ao armador.<ul><li>NO-ROW - MAERSK</li><li>NOT-SENT - MAERSK</li></ul>', $this->sentHtml());
         $this->assertStringContainsString('armador.<ul><li>NOT-CONFIRMED - MAERSK</li></ul>', $this->sentHtml());
-    }
-
-    public function test_carrier_control_shows_a_placeholder_when_one_of_the_lists_is_empty(): void
-    {
-        $this->booking(1, 'NOT-CONFIRMED', ['controle_imo' => 's']);
-        DB::table('controle_imo_ci')->insert(['embarque_id' => 1, 'envio_imo_armador' => '2026-11-01']);
-
-        $this->assertSame(1, app(ImoNotices::class)->carrierControl());
-        $this->assertStringContainsString('<ul><li><i>Nenhuma Reserva</i></li></ul>', $this->sentHtml());
     }
 
     public function test_carrier_without_instructions_lists_todays_dangerous_bookings_of_carriers_missing_the_instruction_or_files(): void

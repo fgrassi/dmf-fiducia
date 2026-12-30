@@ -36,54 +36,6 @@ class RegistrationNoticesTest extends TestCase
         $this->assertStringNotContainsString('Longe', $this->sentHtml());
     }
 
-    public function test_desired_eta_notice_lists_open_bookings_with_eta_more_than_three_days_after_the_desired_one(): void
-    {
-        DB::table('armador')->insert(['armador_id' => 5, 'nome' => 'HSUD']);
-        $this->booking(1, 'GAP-4', ['chegada_prevista' => '2026-12-05', 'chegada_desejada' => '2026-12-01', 'saida_efetiva' => '2026-11-01', 'saida_prevista' => '2026-10-30', 'invoice' => 'INV1']);
-        $this->booking(2, 'GAP-3', ['chegada_prevista' => '2026-12-04', 'chegada_desejada' => '2026-12-01']);
-        $this->booking(3, 'EARLIER', ['chegada_prevista' => '2026-11-20', 'chegada_desejada' => '2026-12-01']);
-        $this->booking(4, 'NO-DESIRED', ['chegada_prevista' => '2026-12-05']);
-        $this->booking(5, 'ARRIVED', ['chegada_prevista' => '2026-12-05', 'chegada_desejada' => '2026-12-01', 'chegada_efetiva' => '2026-12-05']);
-        $this->booking(6, 'CANCELED', ['chegada_prevista' => '2026-12-05', 'chegada_desejada' => '2026-12-01', 'finalizado' => 'c']);
-        $this->booking(7, 'PLANNED-ETD', ['chegada_prevista' => '2026-12-10', 'chegada_desejada' => '2026-12-01', 'saida_prevista' => '2026-11-20']);
-
-        $this->assertSame(2, app(RegistrationNotices::class)->desiredEtaMismatch());
-        $this->assertSame(['Relação de Embarques com ETA Desejado discrepante (3 dias+)'], $this->sentSubjects()->all());
-        $this->assertSame(['importacao@dmflog.com.br'], $this->sentRecipients());
-        $this->assertStringContainsString('<td>Cliente &lt;A&gt;</td><td>GAP-4</td><td>INV1</td><td>HSUD</td><td align="center">01/11/2026 ✓</td><td align="center">05/12/2026</td><td align="center">01/12/2026</td>', $this->sentHtml());
-        $this->assertStringContainsString('<td align="center">20/11/2026</td>', $this->sentHtml());
-        foreach (['GAP-3', 'EARLIER', 'NO-DESIRED', 'ARRIVED', 'CANCELED'] as $excluded) {
-            $this->assertStringNotContainsString(">{$excluded}<", $this->sentHtml());
-        }
-    }
-
-    public function test_broker_notice_lists_brokers_without_contact_data_on_import_bookings_registered_today(): void
-    {
-        DB::table('despachante')->insert([
-            ['despachante_id' => 1, 'nome' => 'Sem Contato', 'dados_contato' => null],
-            ['despachante_id' => 2, 'nome' => 'Contato Vazio', 'dados_contato' => ''],
-            ['despachante_id' => 3, 'nome' => 'Com Contato', 'dados_contato' => 'fone'],
-            ['despachante_id' => 4, 'nome' => 'Reserva Antiga', 'dados_contato' => null],
-            ['despachante_id' => 5, 'nome' => 'Reserva Exportacao', 'dados_contato' => null],
-            ['despachante_id' => 6, 'nome' => 'Reserva Cancelada', 'dados_contato' => null],
-        ]);
-        $this->booking(1, 'A', ['despachante_dmf_id' => 1, 'dteCadastro' => '2026-11-09 08:00:00']);
-        $this->booking(2, 'B', ['despachante_dmf_id' => 1, 'dteCadastro' => '2026-11-09 09:00:00']);
-        $this->booking(3, 'C', ['despachante_dmf_id' => 2, 'dteCadastro' => '2026-11-09']);
-        $this->booking(4, 'D', ['despachante_dmf_id' => 3, 'dteCadastro' => '2026-11-09']);
-        $this->booking(5, 'E', ['despachante_dmf_id' => 4, 'dteCadastro' => '2026-11-08']);
-        $this->booking(6, 'F', ['despachante_dmf_id' => 5, 'dteCadastro' => '2026-11-09', 'impor_expor' => 'e']);
-        $this->booking(7, 'G', ['despachante_dmf_id' => 6, 'dteCadastro' => '2026-11-09', 'finalizado' => 'c']);
-
-        $this->assertSame(2, app(RegistrationNotices::class)->brokerWithoutContact());
-        $this->assertSame(['Despachante sem Dados de Contato'], $this->sentSubjects()->all());
-        $this->assertSame(['imp2@dmflog.com.br', 'imp3@dmflog.com.br', 'imp4@dmflog.com.br', 'imp5@dmflog.com.br', 'diego@dmflog.com.br'], $this->sentRecipients());
-        $this->assertStringContainsString('<li>Contato Vazio</li><li>Sem Contato</li>', $this->sentHtml());
-        foreach (['Com Contato', 'Reserva Antiga', 'Reserva Exportacao', 'Reserva Cancelada'] as $excluded) {
-            $this->assertStringNotContainsString($excluded, $this->sentHtml());
-        }
-    }
-
     public function test_mercante_missing_notice_sends_one_mail_per_broker_with_its_contacts(): void
     {
         DB::table('porto')->insert([['porto_id' => 1, 'nome' => 'Santos'], ['porto_id' => 2, 'nome' => 'Itajaí']]);

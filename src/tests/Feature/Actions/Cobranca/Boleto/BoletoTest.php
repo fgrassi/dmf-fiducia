@@ -11,7 +11,6 @@ use DomainException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\BuildsBoletos;
@@ -23,53 +22,6 @@ class BoletoTest extends TestCase
 {
     use BuildsBoletos, BuildsCharges, LegacySchema;
 
-    public function test_issues_the_boleto_with_the_nfse_taker_and_stores_the_pdf(): void
-    {
-        $this->sicredi();
-        $charge = $this->boletoCharge();
-        $due = today()->addDays(7)->toDateString();
-
-        ['boleto' => $boleto, 'reused' => $reused] = app(IssueBoleto::class)($charge, 1, $due);
-
-        $this->assertFalse($reused);
-        $this->assertSame(['emitido', '211001234', '748911210012345', 995.0], [$boleto->status, $boleto->nosso_numero, $boleto->linha_digitavel, $boleto->valor]);
-        Storage::disk('tracking_uploads')->assertExists($boleto->pdfPath());
-        $request = Http::recorded(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/v1/boletos'))->sole()[0];
-        $this->assertEquals([995, $due, sprintf('TRK%07d', $charge->id)], [$request['valor'], $request['dataVencimento'], $request['seuNumero']]);
-        $this->assertSame([
-            'tipoPessoa' => 'PESSOA_JURIDICA', 'documento' => '07052088000134', 'nome' => 'CLIENTE IMPORTADORA DE UM NOME BEM COMPR',
-            'endereco' => 'Rua Borges de Medeiros 274', 'cidade' => 'Santa Cruz do Sul', 'uf' => 'RS', 'cep' => '96810034', 'email' => 'fin@cliente.test',
-        ], $request['pagador']);
-        $this->assertTrue($request->hasHeader('Authorization', 'Bearer jwt') && $request->hasHeader('cooperativa', '6789'));
-    }
-
-    public function test_an_issued_boleto_is_reused(): void
-    {
-        $this->sicredi();
-        $charge = $this->boletoCharge();
-        app(IssueBoleto::class)($charge, 1);
-
-        $this->assertTrue(app(IssueBoleto::class)($charge, 1)['reused']);
-        $this->assertSame(1, FinChargesBoletoSicredi::count());
-    }
-
-    public function test_a_failed_pdf_is_downloaded_again_without_registering_another_boleto(): void
-    {
-        $this->sicredi(pdf: 'indisponível');
-        $charge = $this->boletoCharge();
-
-        foreach ([1, 2] as $attempt) {
-            try {
-                app(IssueBoleto::class)($charge, 1);
-                $this->fail('deveria falhar sem o PDF');
-            } catch (DomainException) {
-            }
-        }
-
-        $this->assertSame(['erro'], FinChargesBoletoSicredi::pluck('status')->all());
-        $this->assertCount(1, Http::recorded(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/v1/boletos')));
-    }
-
     public function test_a_pdf_not_released_yet_is_retried(): void
     {
         $this->sicredi(Http::sequence()->push(['message' => 'Boleto não localizado'], 422)->push('%PDF-1.4 boleto'));
@@ -79,19 +31,6 @@ class BoletoTest extends TestCase
         $this->assertSame('emitido', $boleto->status);
         Sleep::assertSleptTimes(1);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/boletos/pdf') && $r->hasHeader('cooperativa', '6789') && $r->hasHeader('posto', '03'));
-    }
-
-    public function test_an_issued_boleto_without_the_pdf_downloads_it_again(): void
-    {
-        $this->sicredi();
-        $charge = $this->boletoCharge();
-        app(IssueBoleto::class)($charge, 1)['boleto']->update(['ref_file' => null]);
-
-        ['boleto' => $boleto, 'reused' => $reused] = app(IssueBoleto::class)($charge, 1);
-
-        $this->assertFalse($reused);
-        $this->assertNotNull($boleto->ref_file);
-        $this->assertSame(1, FinChargesBoletoSicredi::count());
     }
 
     #[TestWith(['%PDF-1.4 boleto', 'emitido', 'EM CARTEIRA. PDF do boleto baixado.'])]

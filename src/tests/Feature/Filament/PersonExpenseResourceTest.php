@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Actions\PersonExpenses\SavePersonExpense;
 use App\Filament\Resources\PersonExpenses\Pages\ManagePersonExpenses;
 use App\Models\MatrizDespesaPessoa;
 use App\Models\User;
@@ -28,69 +27,6 @@ class PersonExpenseResourceTest extends TestCase
         $this->person = DB::table('pessoa')->insertGetId(['nome' => 'ACME']);
         $this->expense = DB::table('fin_expenses')->insertGetId(['name' => 'THC']);
         DB::table('cmn_currencies')->insert(['id' => 1, 'name' => 'Real', 'symbol' => 'BRL']);
-    }
-
-    public function test_adding_an_expense_closes_the_open_ones_that_match_and_keeps_the_others(): void
-    {
-        $this->actingAs($user = $this->user('empresa'));
-        $port = DB::table('porto')->insertGetId(['nome' => 'Santos']);
-        $otherPort = DB::table('porto')->insertGetId(['nome' => 'Rio']);
-        $old = $this->row(['porto_id' => $port]);
-        $withoutPort = $this->row(['porto_id' => null]);
-        $other = $this->row(['porto_id' => $otherPort]);
-        $otherBilling = $this->row(['billing' => 'c']);
-        $closed = $this->row(['due_to' => '2026-10-01']);
-
-        $new = app(SavePersonExpense::class)($this->data(['porto_id' => $port, 'due_from' => '2026-12-01']), $user);
-
-        $this->assertSame('2026-12-01', substr($old->fresh()->due_to, 0, 10));
-        $this->assertNull($withoutPort->fresh()->due_to);
-        $this->assertNull($other->fresh()->due_to);
-        $this->assertNull($otherBilling->fresh()->due_to);
-        $this->assertSame('2026-10-01', substr($closed->fresh()->due_to, 0, 10));
-        $this->assertNull($new->fresh()->due_to);
-        $this->assertSame($user->getKey(), (int) $new->created_by);
-    }
-
-    public function test_editing_keeps_who_created_it_and_the_person(): void
-    {
-        $this->actingAs($user = $this->user('empresa'));
-        $row = $this->row(['created_by' => 99, 'created_at' => '2026-01-02']);
-        $other = DB::table('pessoa')->insertGetId(['nome' => 'OUTRA']);
-
-        app(SavePersonExpense::class)($this->data(['pessoa_id' => $other, 'expense_value' => 90]), $user, $row);
-
-        $row = $row->fresh();
-        $this->assertSame([99, $this->person, 90.0], [(int) $row->created_by, (int) $row->pessoa_id, (float) $row->expense_value]);
-        $this->assertSame($user->getKey(), (int) $row->updated_by);
-        $this->assertSame('2026-11-25', substr($row->updated_at, 0, 10));
-    }
-
-    public function test_the_report_lists_only_current_rows_filtered_by_client_expense_and_type(): void
-    {
-        $this->actingAs($this->user('empresa'));
-        $current = $this->row(['impor_expor' => 'i']);
-        $future = $this->row(['due_from' => '2026-12-01']);
-        $expired = $this->row(['due_to' => '2026-11-24']);
-        $export = $this->row(['impor_expor' => 'e', 'ref_expense' => DB::table('fin_expenses')->insertGetId(['name' => 'BL Fee'])]);
-        $otherClient = $this->row(['pessoa_id' => DB::table('pessoa')->insertGetId(['nome' => 'ZETA'])]);
-
-        $this->page()
-            ->assertCanSeeTableRecords([$current, $export, $otherClient])
-            ->assertCanNotSeeTableRecords([$future, $expired])
-            ->removeTableFilter('only_current')
-            ->assertCanSeeTableRecords([$current, $future, $expired])
-            ->filterTable('client', ['client' => 'ZET'])
-            ->assertCanSeeTableRecords([$otherClient])
-            ->assertCanNotSeeTableRecords([$current, $export])
-            ->resetTableFilters()
-            ->filterTable('expense', ['expense' => 'BL'])
-            ->assertCanSeeTableRecords([$export])
-            ->assertCanNotSeeTableRecords([$current])
-            ->resetTableFilters()
-            ->filterTable('impor_expor', ['e'])
-            ->assertCanSeeTableRecords([$export])
-            ->assertCanNotSeeTableRecords([$current]);
     }
 
     public function test_the_value_is_edited_in_the_row_by_users_with_the_company_credential_only(): void

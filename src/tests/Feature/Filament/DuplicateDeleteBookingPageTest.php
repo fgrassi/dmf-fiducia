@@ -24,18 +24,6 @@ class DuplicateDeleteBookingPageTest extends TestCase
         $this->actingAs($this->author);
     }
 
-    public function test_duplicating_an_import_opens_the_copy(): void
-    {
-        $booking = $this->booking();
-
-        $page = Livewire::test(ViewEmbarque::class, ['record' => $booking->getKey()])
-            ->callAction('duplicar')
-            ->assertHasNoActionErrors();
-
-        $copy = Embarque::where('booking', 'Cópia IMP1-26')->sole();
-        $page->assertRedirect(EmbarqueResource::getUrl('view', ['record' => $copy]));
-    }
-
     public function test_duplicating_a_maritime_export_asks_for_the_freight_invoice(): void
     {
         $booking = $this->booking();

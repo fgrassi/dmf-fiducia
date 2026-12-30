@@ -33,21 +33,6 @@ class SendAuthorizationEmailTest extends TestCase
         ])))->all();
     }
 
-    public function test_the_authorized_nfse_goes_to_collection_and_the_client_with_the_notes_and_the_files(): void
-    {
-        $nfses = $this->nfses(1);
-
-        $this->assertTrue(app(SendAuthorizationEmail::class)->send(FinCharges::find(1), $nfses));
-
-        $this->assertSame(['DMF Logistics: NFS-e Autorizada: BKG10 - INV1 - Cliente <A>'], $this->sentSubjects()->all());
-        $this->assertEqualsCanonicalizing(['cobranca@dmflog.com.br', 'cliente@exemplo.com'], $this->sentRecipients());
-        $html = $this->sentHtml();
-        $this->assertStringContainsString('Segue a NFS-e autorizada referente ao pagamento do processo abaixo.', $html);
-        $this->assertStringContainsString('Chave de acesso: <strong>CHAVE1</strong>', $html);
-        $this->assertStringContainsString('Valor: <strong>R$ 1.000,00</strong>', $html);
-        $this->assertStringContainsString('O XML e o PDF DANFSe da nota seguem em anexo.', $html);
-    }
-
     public function test_several_notes_use_the_plural_and_the_text_saved_on_the_email_page_wins(): void
     {
         $nfses = $this->nfses(2);

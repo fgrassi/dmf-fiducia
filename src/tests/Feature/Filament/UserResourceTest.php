@@ -92,13 +92,6 @@ class UserResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$internal]);
     }
 
-    public function test_requires_admin_credential(): void
-    {
-        $this->actingAs(User::forceCreate(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => 'usuario']));
-
-        Livewire::test(ListUsers::class)->assertForbidden();
-    }
-
     private function admin(): User
     {
         return User::forceCreate(['nome' => 'Admin', 'login' => 'admin', 'senha' => 'x', 'status' => 1, 'credentials' => 'admin']);

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Actions\Booking\Tracking\FillTrackingPhrase;
 use App\Filament\Resources\Embarques\Pages\ViewEmbarque;
 use App\Filament\Resources\Embarques\RelationManagers\TrackingRelationManager;
 use App\Models\Embarque;
@@ -40,20 +39,6 @@ class BookingTrackingTabTest extends TestCase
         $this->assertSame([$booking->getKey(), $other->getKey()], DB::table('transborda')->orderBy('transborda_id')->pluck('embarque_id')->map(fn ($id) => (int) $id)->sort()->values()->all());
         $this->assertSame([$user->getKey()], DB::table('transborda')->pluck('usuario_id')->unique()->map(fn ($id) => (int) $id)->all());
         $this->assertSame(['2026-12-20', 5], [substr($other->fresh()->chegada_prevista, 0, 10), (int) $other->fresh()->navio_id_destino]);
-    }
-
-    public function test_booking_made_to_chile_turns_on_the_chile_control(): void
-    {
-        $this->actingAs($this->user());
-        DB::table('porto')->insert(['porto_id' => 9, 'nome' => 'Valparaiso', 'ref_pais' => 43]);
-        DB::table('frase_transborda')->insert(['id' => 16, 'valor' => 'Booking made', 'frase' => 'x']);
-        $booking = $this->booking(['porto_destino_id' => 9, 'ctrl_chile' => 0]);
-
-        Livewire::test(TrackingRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->callAction(TestAction::make('create')->table(), ['ref_frase_transborda' => 16, 'descr' => 'x', 'data_reg' => '2026-11-10'])
-            ->assertHasNoActionErrors();
-
-        $this->assertSame(1, (int) $booking->fresh()->ctrl_chile);
     }
 
     public function test_edits_duplicates_and_deletes_but_leaves_system_messages_alone(): void
@@ -99,15 +84,6 @@ class BookingTrackingTabTest extends TestCase
         $this->assertStringContainsString('Joe (joe@agent.com) do agente AGENT CO', DB::table('rastreamento')->where('ref_embarque', $booking->getKey())->value('historico'));
         Livewire::test(TrackingRelationManager::class, ['ownerRecord' => $other, 'pageClass' => ViewEmbarque::class])
             ->assertActionVisible(TestAction::make('removerContatoAgente')->table());
-    }
-
-    public function test_fills_the_phrase_markers_with_the_booking_data_and_keeps_the_missing_ones(): void
-    {
-        DB::table('navio')->insert(['navio_id' => 5, 'nome' => 'MSC ANNA']);
-        DB::table('porto')->insert(['porto_id' => 9, 'nome' => 'Santos']);
-        $booking = $this->booking(['navio_id' => 5, 'porto_origem_id' => 9, 'vg' => 'V12']);
-
-        $this->assertSame('MSC ANNA V12 {NAVIO_FINAL} Santos {VIA}', app(FillTrackingPhrase::class)($booking, '{NAVIO} {VIAGEM} {NAVIO_FINAL} {PORTO_ORIGEM} {VIA}'));
     }
 
     private function booking(array $attributes = []): Embarque

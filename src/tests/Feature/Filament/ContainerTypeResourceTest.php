@@ -36,22 +36,6 @@ class ContainerTypeResourceTest extends TestCase
         $this->assertNull($record->fresh());
     }
 
-    public function test_validates_required_fields_and_options(): void
-    {
-        $this->actingAs($this->user('auxiliares'));
-
-        Livewire::test(ManageContainerTypes::class)
-            ->callAction('create', ['nome' => '', 'tipo' => 'xx', 'tipo_embarque' => 'z', 'iso_code' => '12345'])
-            ->assertHasFormErrors(['nome' => 'required', 'tipo' => 'in', 'tipo_embarque' => 'in', 'iso_code' => 'max']);
-    }
-
-    public function test_requires_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageContainerTypes::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::forceCreate(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]);

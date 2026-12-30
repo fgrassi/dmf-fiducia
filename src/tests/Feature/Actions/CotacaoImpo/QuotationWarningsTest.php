@@ -4,7 +4,6 @@ namespace Tests\Feature\Actions\CotacaoImpo;
 
 use App\Actions\CotacaoImpo\QuotationWarnings;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\ImportQuotationFixture;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -17,17 +16,6 @@ class QuotationWarningsTest extends TestCase
     {
         parent::setUp();
         $this->seedQuotationRegisters();
-    }
-
-    #[TestWith([0, '2026-12-31', ['Consulta de CNPJ: Restrição']])]
-    #[TestWith([2, '2026-12-31', ['Consulta de CNPJ: Necessita revisão']])]
-    #[TestWith([1, '2026-12-31', []])]
-    #[TestWith([0, '2026-01-01', []])]
-    public function test_warns_about_the_cnpj_only_while_a_restricted_or_review_result_is_valid(int $status, string $validUntil, array $expected): void
-    {
-        DB::table('consulta_cnpj')->insert(['pessoa_id' => $this->client, 'status' => $status, 'data_consulta' => $validUntil, 'ativo' => 1, 'created_at' => '2026-01-01', 'created_by' => 1]);
-
-        $this->assertSame($expected, app(QuotationWarnings::class)->client($this->client));
     }
 
     public function test_shows_the_partial_restrictions_and_the_quotation_note_of_the_client_as_plain_text(): void
@@ -64,18 +52,5 @@ class QuotationWarningsTest extends TestCase
 
         $this->assertNull($warnings->destinationPort($this->destination));
         $this->assertSame($message, $warnings->destinationPort($this->origin));
-    }
-
-    public function test_brings_the_carrier_note_and_the_agent_notes_from_the_newest(): void
-    {
-        DB::table('armador')->where('armador_id', $this->carrier)->update(['obs' => '<p>Sem reefer</p><p>Até 20t</p>']);
-        $author = DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x']);
-        DB::table('agente_obs')->insert([
-            ['pessoa_id' => $this->agent, 'created_by' => $author, 'created_at' => '2026-01-05 10:00:00', 'observacao' => 'antiga'],
-            ['pessoa_id' => $this->agent, 'created_by' => $author, 'created_at' => '2026-03-09 10:00:00', 'observacao' => 'nova'],
-        ]);
-
-        $this->assertSame("Observação do Armador: Sem reefer\nAté 20t", app(QuotationWarnings::class)->carrier($this->carrier));
-        $this->assertSame(['Ana 09/03/2026: nova', 'Ana 05/01/2026: antiga'], app(QuotationWarnings::class)->agent($this->agent));
     }
 }

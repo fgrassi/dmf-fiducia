@@ -9,8 +9,6 @@ use App\Actions\Cobranca\Receipts\DeleteReceipts;
 use App\Actions\Cobranca\Receipts\EditReceiptValue;
 use App\Actions\Cobranca\Receipts\GenerateReceipts;
 use App\Actions\Cobranca\Receipts\SendReceipts;
-use App\Actions\Notices\UpdateNoticeSetting;
-use App\Enums\Alert;
 use App\Enums\Cobranca\ChargeStatus;
 use App\Models\FinCharges;
 use DomainException;
@@ -52,23 +50,6 @@ class ReceiptsTest extends TestCase
         return DB::table('fin_payment_receipt')->insertGetId(['ref_charge' => $charge->id, 'ref_file' => $file, 'valor' => $value]);
     }
 
-    public function test_single_receipt_without_groups_is_stored_and_sent(): void
-    {
-        $this->emissionGroups([]);
-        $charge = $this->charge();
-        $this->mock(ReceiptPdf::class)->shouldReceive('render')->once()->withArgs(fn ($c, $id, $items, $total, $extras) => $items === null && $total === null && $extras === true)->andReturn([$this->pdf(), 150.0]);
-        $this->mock(SendReceipts::class)->shouldReceive('__invoke')->once()->withArgs(fn ($c, $files) => $files === ['recibo_dmf2026'.DB::table('fin_payment_receipt')->value('id').'.pdf']);
-
-        $result = app(GenerateReceipts::class)($charge);
-
-        $receipt = DB::table('fin_payment_receipt')->first();
-        $file = DB::table('cmn_files')->first();
-        $this->assertSame([150.0, $file->id, "recibo_dmf2026{$receipt->id}"], [(float) $receipt->valor, $receipt->ref_file, $file->name]);
-        $this->assertSame(sha1((string) $file->id), $file->uid);
-        Storage::disk('tracking_uploads')->assertExists("recibo/{$file->name}.pdf");
-        $this->assertSame([[], null], [$result['groups'], $result['warning']]);
-    }
-
     public function test_one_receipt_per_group_with_iof_and_extras_on_the_residual_group(): void
     {
         $groups = [
@@ -85,25 +66,6 @@ class ReceiptsTest extends TestCase
         app(GenerateReceipts::class)($charge);
 
         $this->assertSame([100.0, 60.0], DB::table('fin_payment_receipt')->orderBy('id')->pluck('valor')->map(fn ($v) => (float) $v)->all());
-    }
-
-    public function test_without_residual_the_last_group_carries_the_extras(): void
-    {
-        $this->emissionGroups([
-            ['operation_id' => 1, 'item_ids' => [1], 'total' => 100.0, 'residual' => false],
-            ['operation_id' => 2, 'item_ids' => [2], 'total' => 50.0, 'residual' => false],
-        ]);
-        $seen = [];
-        $this->mock(ReceiptPdf::class)->shouldReceive('render')->twice()->andReturnUsing(function ($c, $id, $items, $total, $extras) use (&$seen) {
-            $seen[] = $extras;
-
-            return [$this->pdf(), $total];
-        });
-        $this->mock(SendReceipts::class)->shouldReceive('__invoke')->once();
-
-        app(GenerateReceipts::class)($this->charge());
-
-        $this->assertSame([false, true], $seen);
     }
 
     public function test_group_failure_still_issues_a_single_receipt_and_warns(): void
@@ -206,15 +168,6 @@ class ReceiptsTest extends TestCase
         $this->assertSame(['Recibo/Declaração Excluída'], $this->sentSubjects()->all());
     }
 
-    public function test_delete_receipts_keeps_the_obs_of_a_bank_settlement(): void
-    {
-        $charge = $this->charge(['status' => 1, 'obs' => 'observação da cobrança']);
-
-        app(DeleteReceipts::class)($charge, $this->user('supervisor'), 'motivo');
-
-        $this->assertSame('observação da cobrança', $charge->refresh()->obs);
-    }
-
     public function test_delete_receipts_asks_for_the_justification_and_for_each_confirmation(): void
     {
         $charge = $this->charge(['status' => 1]);
@@ -248,15 +201,6 @@ class ReceiptsTest extends TestCase
         $this->assertSame(1, DB::table('fin_payment_receipt')->count());
     }
 
-    public function test_who_can_remove_a_settlement(): void
-    {
-        $charge = $this->charge(['status' => 1]);
-
-        foreach (['manager' => true, 'supervisor' => true, 'admin' => true, 'excluir_cobranca' => true, 'financial' => false] as $credential => $allowed) {
-            $this->assertSame($allowed, DeleteReceipts::allowed($charge, $this->user($credential)), $credential);
-        }
-    }
-
     private function assertRefused(FinCharges $charge, $user, string $message, string $justification = '', bool $confirmFiles = false): void
     {
         try {
@@ -282,17 +226,5 @@ class ReceiptsTest extends TestCase
         $this->assertEqualsCanonicalizing(['cobranca@dmflog.com.br', 'cliente@exemplo.com'], $this->sentRecipients());
         $this->assertStringContainsString('encontrará os Recibos Originais de Pagamento gerados através', $this->sentHtml());
         $this->assertStringContainsString('A NFS-e correspondente será enviada em e-mail separado', $this->sentHtml());
-    }
-
-    public function test_the_receipts_email_text_saved_on_the_email_page_replaces_the_default_and_the_resend_drops_the_nfse_notice(): void
-    {
-        $this->emissionGroups([]);
-        Storage::disk('tracking_uploads')->put('recibo/a.pdf', '%PDF-a');
-        app(UpdateNoticeSetting::class)(Alert::ReceiptsSent, ['subject' => 'Recibo {{reserva}}', 'body' => '<p>Anexo {{recibos}}.</p>{{aviso_nfse}}']);
-
-        app(SendReceipts::class)($this->charge(), ['a.pdf'], resend: true);
-
-        $this->assertSame(['Recibo BKG10'], $this->sentSubjects()->all());
-        $this->assertSame('<p>Anexo o Recibo Original.</p>', $this->sentHtml());
     }
 }

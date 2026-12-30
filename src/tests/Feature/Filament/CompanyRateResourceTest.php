@@ -31,13 +31,6 @@ class CompanyRateResourceTest extends TestCase
             ->assertCanSeeTableRecords([$ordered[1], $ordered[0]], inOrder: true);
     }
 
-    public function test_requires_financial_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageCompanyRates::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));

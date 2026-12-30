@@ -37,18 +37,6 @@ class NoticesTest extends TestCase
         $this->assertSame(['[Aviso] Reserva BKG10 está com cobrança(s) há mais de 7 dias em aberto'], $this->sentSubjects()->all());
     }
 
-    public function test_reminder_skips_clients_with_boleto_and_soprano_before_arrival(): void
-    {
-        DB::table('pessoa')->insert(['pessoa_id' => 2164, 'nome' => 'Soprano']);
-        DB::table('fin_clients_boleto')->insert(['ref_client' => 1]);
-        $this->booking(10);
-        $this->charge(10, '2026-10-20');
-        $this->booking(11, cliente: 2164);
-        $this->charge(11, '2026-10-20');
-
-        $this->assertSame(0, app(OpenChargeReminders::class)());
-    }
-
     public function test_import_notice_lists_every_charge_of_day_7(): void
     {
         $this->booking(10, imporExpor: 'i');

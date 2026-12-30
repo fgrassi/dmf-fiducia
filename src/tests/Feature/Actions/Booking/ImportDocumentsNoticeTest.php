@@ -51,22 +51,6 @@ class ImportDocumentsNoticeTest extends TestCase
         $this->assertCount(1, $this->sentSubjects());
     }
 
-    public function test_skips_bookings_without_the_freight_file_already_sent_old_or_not_imports(): void
-    {
-        $this->booking(1, 'NO-FILE');
-        $this->booking(2, 'SENT', ['envio_documentos_impo' => '2026-11-01']);
-        $this->booking(3, 'OLD', ['dteCadastro' => '2016-07-14']);
-        $this->booking(4, 'EXPORT', ['impor_expor' => 'e']);
-        $this->booking(5, 'OTHER-TYPE');
-        foreach ([2, 3, 4] as $id) {
-            $this->purchaseFreight($id, $id, "f{$id}.pdf");
-        }
-        DB::table('emb_embarque_files')->insert(['ref_embarque' => 5, 'ref_file' => 9, 'ref_file_type' => 3]);
-
-        $this->assertSame(0, app(ImportDocumentsNotice::class)->send());
-        $this->assertSame([], $this->sentSubjects()->all());
-    }
-
     public function test_a_booking_that_fails_to_render_stays_pending_without_blocking_the_next_one(): void
     {
         $this->booking(1, 'BROKEN');

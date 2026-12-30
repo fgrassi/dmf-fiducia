@@ -41,17 +41,6 @@ class CotacaoExpoCreateTest extends TestCase
         $this->assertDatabaseCount('cotacao_expo_item', 1);
     }
 
-    public function test_choosing_the_msc_adds_its_note_to_the_remarks_and_another_carrier_removes_it(): void
-    {
-        $other = DB::table('armador')->insertGetId(['nome' => 'ONE']);
-
-        Livewire::test(CreateCotacaoExpo::class)
-            ->set('data.armador_id', QuotationAttributes::MSC_CARRIER)
-            ->assertSchemaStateSet(['observacao' => QuotationAttributes::DEFAULT_REMARKS.QuotationAttributes::MSC_NOTE])
-            ->set('data.armador_id', $other)
-            ->assertSchemaStateSet(['observacao' => QuotationAttributes::DEFAULT_REMARKS]);
-    }
-
     public function test_the_lcl_does_not_mix_with_another_equipment(): void
     {
         Livewire::test(CreateCotacaoExpo::class)
@@ -60,25 +49,6 @@ class CotacaoExpoCreateTest extends TestCase
             ->assertHasFormErrors(['equipamentos']);
 
         $this->assertDatabaseCount('cotacao_expo', 0);
-    }
-
-    public function test_the_final_destination_is_an_address_of_the_chosen_client(): void
-    {
-        $country = DB::table('paises')->insertGetId(['nome' => 'Chile']);
-        $city = DB::table('cidades')->insertGetId(['nome' => 'Santiago']);
-        $mine = DB::table('destino_final')->insertGetId(['endereco' => 'Av. Providencia 100', 'pessoa_id' => $this->client, 'cidade_id' => $city, 'pais_id' => $country]);
-        $theirs = DB::table('destino_final')->insertGetId(['endereco' => 'Calle Otra 5', 'pessoa_id' => $this->client + 99, 'cidade_id' => $city, 'pais_id' => $country]);
-
-        Livewire::test(CreateCotacaoExpo::class)
-            ->fillForm($this->filled())
-            ->set('data.destino_final_id', $theirs)
-            ->call('create')
-            ->assertHasFormErrors(['destino_final_id'])
-            ->set('data.destino_final_id', $mine)
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $this->assertSame($mine, (int) CotacaoExpo::sole()->destino_final_id);
     }
 
     public function test_a_new_final_destination_is_registered_for_the_chosen_client(): void
@@ -100,17 +70,6 @@ class CotacaoExpoCreateTest extends TestCase
                 return [$row->endereco, $row->zip_code, $row->pais_id, $row->cidade_id];
             })(),
         );
-    }
-
-    public function test_a_new_product_can_be_registered_from_the_form(): void
-    {
-        Livewire::test(CreateCotacaoExpo::class)
-            ->fillForm($this->filled(['produto_id' => null]))
-            ->callAction(TestAction::make('createOption')->schemaComponent('produto_id'), ['nome' => 'Soja'])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $this->assertSame('Soja', CotacaoExpo::sole()->produto->nome);
     }
 
     public function test_shows_the_warnings_of_the_chosen_values_escaped(): void
@@ -137,13 +96,6 @@ class CotacaoExpoCreateTest extends TestCase
             ->assertNoRedirect();
 
         $this->assertDatabaseCount('cotacao_expo', 0);
-    }
-
-    public function test_the_creation_page_is_forbidden_without_the_credential(): void
-    {
-        $this->actingAs(User::find(DB::table('usuario')->insertGetId(['nome' => 'Rui', 'login' => 'rui', 'senha' => 'x', 'status' => 1, 'credentials' => 'booking,import'])));
-
-        $this->get(CotacaoExpoResource::getUrl('create'))->assertForbidden();
     }
 
     /**

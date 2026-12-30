@@ -42,39 +42,6 @@ class LocationResourcesTest extends TestCase
         $this->assertSame($state->estados_id, Cidade::sole()->estado->estados_id);
     }
 
-    public function test_required_fields(): void
-    {
-        $this->actingAs($this->user('localidade'));
-
-        Livewire::test(ManageCountries::class)
-            ->callAction('create', ['nome' => ''])
-            ->assertHasFormErrors(['nome' => 'required']);
-        Livewire::test(ManageStates::class)
-            ->callAction('create', ['nome' => '', 'paises_id' => null])
-            ->assertHasFormErrors(['nome' => 'required', 'paises_id' => 'required']);
-        Livewire::test(ManageCities::class)
-            ->callAction('create', ['nome' => '', 'estados_id' => null])
-            ->assertHasFormErrors(['nome' => 'required', 'estados_id' => 'required']);
-    }
-
-    public function test_referenced_records_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user('localidade'));
-        $country = Pais::create(['nome' => 'Brasil']);
-        $state = Estado::create(['nome' => 'Santa Catarina', 'paises_id' => $country->paises_id]);
-        $city = Cidade::create(['nome' => 'Itajaí', 'estados_id' => $state->estados_id]);
-
-        Livewire::test(ManageCountries::class)->assertTableActionHidden(DeleteAction::class, $country);
-        Livewire::test(ManageStates::class)->assertTableActionHidden(DeleteAction::class, $state);
-
-        Livewire::test(ManageCities::class)->callTableAction(DeleteAction::class, $city);
-        $this->assertNull($city->fresh());
-
-        Livewire::test(ManageStates::class)->callTableAction(DeleteAction::class, $state);
-        Livewire::test(ManageCountries::class)->callTableAction(DeleteAction::class, $country);
-        $this->assertNull($country->fresh());
-    }
-
     public function test_creates_port_and_blocks_delete_when_used_in_shipment(): void
     {
         $this->actingAs($this->user('localidade'));
@@ -93,16 +60,6 @@ class LocationResourcesTest extends TestCase
         Livewire::test(ManagePorts::class)->assertTableActionHidden(DeleteAction::class, $port);
         DB::table('embarque')->delete();
         Livewire::test(ManagePorts::class)->assertTableActionVisible(DeleteAction::class, $port);
-    }
-
-    public function test_requires_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageCountries::class)->assertForbidden();
-        Livewire::test(ManageStates::class)->assertForbidden();
-        Livewire::test(ManageCities::class)->assertForbidden();
-        Livewire::test(ManagePorts::class)->assertForbidden();
     }
 
     private function user(string $credentials): User

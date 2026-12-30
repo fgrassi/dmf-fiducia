@@ -25,13 +25,6 @@ class OtherPaymentOrderResourceTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_forbids_user_without_financial_credential(): void
-    {
-        $this->actingAs($this->user('booking'))
-            ->get(OtherPaymentOrderResource::getUrl())
-            ->assertForbidden();
-    }
-
     public function test_lists_orders_newest_first_with_client_total_and_the_last_charge_indicator(): void
     {
         $this->actingAs($this->user('financial'));

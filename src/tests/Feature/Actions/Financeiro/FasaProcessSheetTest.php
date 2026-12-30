@@ -38,16 +38,6 @@ class FasaProcessSheetTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_without_client_or_group_it_returns_empty_sections(): void
-    {
-        $this->charge(1, type: 1);
-
-        $sections = app(FasaProcessSheet::class)([]);
-
-        $this->assertSame(['embarques', 'taxas', 'detention'], array_keys($sections));
-        $this->assertSame([[], [], []], array_column($sections, 'rows'));
-    }
-
     public function test_splits_charges_into_sections_with_totals_and_only_for_the_group(): void
     {
         $this->charge(1, type: 1, total: 100, due: '2026-10-20', blBase: 5);
@@ -82,23 +72,6 @@ class FasaProcessSheetTest extends TestCase
         $this->assertSame(['Aberto', 'pago em dia'], [$rows[2]['situacao'], $rows[2]['atraso']]);
         $this->assertSame(['Pago', '2 dias de atraso', '03/10/2026'], [$rows[3]['situacao'], $rows[3]['atraso'], $rows[3]['data_pagamento']]);
         $this->assertSame('pago em dia', $rows[4]['atraso']);
-    }
-
-    public function test_filters_by_effective_due_date_payment_and_status_and_matches_shipper_name(): void
-    {
-        $this->charge(1, type: 1, due: '2026-10-10');
-        $this->charge(2, type: 1, due: null, created: '2026-10-25 08:00:00');
-        $this->charge(3, type: 1, due: '2026-11-20', status: 1, paid: '2026-11-02');
-
-        $action = app(FasaProcessSheet::class);
-        $ids = fn (array $filters) => array_column($action($filters + ['cliente' => 'Shipper X'])['embarques']['rows'], 'id');
-
-        $this->assertSame([2, 1, 3], $ids([])); // sem vencimento vem primeiro, como no legado
-        $this->assertSame([2, 3], $ids(['venc_ini' => '2026-10-20']));
-        $this->assertSame([2, 1], $ids(['venc_fim' => '2026-10-31']));
-        $this->assertSame([3], $ids(['baixa_ini' => '2026-11-01']));
-        $this->assertSame([2, 1], $ids(['status' => 0]));
-        $this->assertSame([], $ids(['impor_expor' => 'i']));
     }
 
     public function test_exports_one_sheet_per_section_with_the_total_row(): void

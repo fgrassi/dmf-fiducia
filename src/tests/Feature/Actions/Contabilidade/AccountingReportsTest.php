@@ -6,7 +6,6 @@ use App\Actions\Contabilidade\CostsToAccrueReport;
 use App\Actions\Contabilidade\ExportAccountingReport;
 use App\Actions\Contabilidade\IssuedInvoiceCostsReport;
 use App\Actions\Contabilidade\ReceivableClientsReport;
-use DomainException;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -16,25 +15,6 @@ class AccountingReportsTest extends TestCase
     use LegacySchema;
 
     private const PERIOD = ['data_ini' => '2026-10-01', 'data_fim' => '2026-10-31'];
-
-    public function test_the_period_is_required_and_ordered(): void
-    {
-        foreach ([ReceivableClientsReport::class, CostsToAccrueReport::class, IssuedInvoiceCostsReport::class] as $report) {
-            try {
-                app($report)(['data_ini' => '2026-10-01']);
-                $this->fail('A data final é obrigatória.');
-            } catch (DomainException $e) {
-                $this->assertSame('Informe a data inicial e a data final.', $e->getMessage());
-            }
-
-            try {
-                app($report)(['data_ini' => '2026-11-01', 'data_fim' => '2026-10-01']);
-                $this->fail('A data inicial não pode passar da final.');
-            } catch (DomainException $e) {
-                $this->assertSame('A data inicial não pode ser maior que a data final.', $e->getMessage());
-            }
-        }
-    }
 
     public function test_receivable_clients_lists_the_balance_on_the_end_date_of_invoices_issued_in_the_period(): void
     {

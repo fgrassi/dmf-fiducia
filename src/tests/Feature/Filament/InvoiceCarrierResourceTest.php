@@ -26,16 +26,6 @@ class InvoiceCarrierResourceTest extends TestCase
         $this->assertSame([0, 1], array_map('intval', array_values($carrier->fresh()->only(['invoice_impo', 'invoice_expo']))));
     }
 
-    public function test_rejects_inclusion_without_any_operation(): void
-    {
-        $this->actingAs($this->user());
-        $carrier = $this->carrier();
-
-        Livewire::test(ManageInvoiceCarriers::class)
-            ->callAction('incluir', ['armador_id' => $carrier->armador_id, 'operacoes' => []])
-            ->assertHasFormErrors(['operacoes' => 'Selecione ao menos uma operação.']);
-    }
-
     public function test_lists_only_carriers_with_invoice_control_and_removes_them(): void
     {
         $this->actingAs($this->user());

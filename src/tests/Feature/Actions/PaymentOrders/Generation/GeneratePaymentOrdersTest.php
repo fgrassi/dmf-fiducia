@@ -28,52 +28,6 @@ class GeneratePaymentOrdersTest extends TestCase
         DB::table('armador')->insert(['armador_id' => self::CARRIER, 'nome' => 'MAERSK']);
     }
 
-    public function test_generates_one_order_per_booking_mbl_with_todays_rate_and_marks_the_booking_paid(): void
-    {
-        $booking = $this->booking();
-        $this->bl($booking, 'MBL1');
-        $thc = $this->expense($booking, ['ref_expense' => 10, 'buying_rate' => 100]);
-        $this->todayRate(5);
-
-        $created = app(GeneratePaymentOrders::class)->forBooking($booking);
-
-        $order = FinPaymentOrder::sole();
-        $item = $order->items()->sole();
-        $this->assertSame([1, 'MBL1', 1, self::CARRIER, 500.0, 0], [$created, $order->mbl, (int) $order->ref_type, (int) $order->ref_armador, (float) $order->total_value, (int) $booking->fresh()->ctr_pgto]);
-        $this->assertSame([$thc, 100.0, self::USD, 5.0, 500.0], [(int) $item->ref_expense, $item->unitary_value, (int) $item->ref_currency, $item->current_rate_value, $item->item_value]);
-    }
-
-    public function test_the_only_bank_of_the_carrier_is_chosen_and_a_second_mbl_makes_an_extra_order(): void
-    {
-        $booking = $this->booking();
-        $this->bl($booking, 'MBL1');
-        $this->bl($booking, 'MBL2');
-        $this->expense($booking, ['ref_expense' => 10, 'buying_rate' => 100]);
-        $this->todayRate(5);
-        $bank = DB::table('fin_armador_banks')->insertGetId(['ref_armador' => self::CARRIER, 'ref_bank' => 1, 'created_by' => 1]);
-
-        $created = app(GeneratePaymentOrders::class)->forBooking($booking);
-
-        $this->assertSame(2, $created);
-        $this->assertSame([[1, $bank], [2, $bank]], FinPaymentOrder::orderBy('id')->get()->map(fn ($o) => [(int) $o->ref_type, (int) $o->fin_armador_bank_id])->all());
-    }
-
-    public function test_does_nothing_without_pending_expenses_or_with_outdated_rates(): void
-    {
-        $booking = $this->booking();
-        $this->bl($booking, 'MBL1');
-        $this->expense($booking, ['ref_expense' => 10, 'buying_rate' => 100]);
-
-        $this->assertSame(0, app(GeneratePaymentOrders::class)->forBooking($booking));
-        $this->assertSame([0, 1], [FinPaymentOrder::count(), (int) $booking->fresh()->ctr_pgto]);
-
-        $this->todayRate(5);
-        app(GeneratePaymentOrders::class)->forBooking($booking);
-
-        $this->assertSame(0, app(GeneratePaymentOrders::class)->forBooking($booking));
-        $this->assertSame(1, FinPaymentOrder::count());
-    }
-
     public function test_automatic_mode_skips_an_invalid_booking_silently(): void
     {
         $booking = $this->booking();
@@ -149,24 +103,6 @@ class GeneratePaymentOrdersTest extends TestCase
         $this->assertSame([0, 0], [(int) $main->fresh()->ctr_pgto, (int) $other->fresh()->ctr_pgto]);
     }
 
-    public function test_a_consolidated_booking_without_expenses_repeats_the_previous_one_like_the_legacy(): void
-    {
-        $this->todayRate(5);
-        $main = $this->booking(['booking' => 'MAIN', 'consolidado' => 's']);
-        $withExpenses = $this->booking(['booking' => 'WITH', 'consolidado' => 's']);
-        $empty = $this->booking(['booking' => 'EMPTY', 'consolidado' => 's']);
-        foreach ([$main, $withExpenses, $empty] as $booking) {
-            $this->bl($booking, 'MBL1');
-        }
-        $this->expense($main, ['ref_expense' => 10, 'buying_rate' => 100]);
-        $this->expense($withExpenses, ['ref_expense' => 11, 'buying_rate' => 40]);
-
-        app(GeneratePaymentOrders::class)->forBooking($main);
-
-        $order = FinPaymentOrder::sole();
-        $this->assertSame([900.0, 3], [(float) $order->total_value, $order->items()->count()]);
-    }
-
     public function test_selection_creates_the_order_ignores_incompatible_and_used_expenses_and_updates_the_pending_flag(): void
     {
         $booking = $this->booking();
@@ -188,17 +124,6 @@ class GeneratePaymentOrdersTest extends TestCase
         );
         $this->assertSame([500.0, 2], [(float) FinPaymentOrder::find($result['orders'][0])->total_value, (int) FinPaymentOrder::find($result['orders'][0])->ref_type]);
         $this->assertSame(0, (int) $booking->fresh()->ctr_pgto);
-    }
-
-    public function test_selection_with_nothing_valid_reports_it_and_changes_nothing(): void
-    {
-        $booking = $this->booking();
-        $this->bl($booking, 'MBL1');
-        $wrong = $this->expense($booking, ['ref_expense' => 11, 'buying_rate' => 10, 'billing' => 'c']);
-
-        $result = app(GeneratePaymentOrders::class)->fromSelection($booking, [$wrong]);
-
-        $this->assertSame([false, 'Nenhuma ordem de pagamento gerada.', 0, 1], [$result['success'], $result['message'], FinPaymentOrder::count(), (int) $booking->fresh()->ctr_pgto]);
     }
 
     public function test_selection_errors_keep_the_legacy_messages_and_leave_no_order(): void

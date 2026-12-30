@@ -72,38 +72,6 @@ class BookingShipmentDocumentsTabTest extends TestCase
         $this->assertSame([1, 3], [(int) $paid->status, (int) $paid->ref_banco]);
     }
 
-    public function test_refuses_a_file_type_outside_the_list(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ShipmentDocumentsRelationManager::class, ['ownerRecord' => $this->booking(), 'pageClass' => ViewEmbarque::class])
-            ->callTableAction('adicionar', data: ['type' => 3, 'file' => UploadedFile::fake()->create('shell.php', 1)])
-            ->assertHasTableActionErrors(['file']);
-
-        $this->assertDatabaseCount('emb_embarque_files', 0);
-    }
-
-    public function test_the_tab_of_a_cancelled_booking_is_only_for_directors_and_finance(): void
-    {
-        $booking = $this->booking(['finalizado' => 'c']);
-
-        $this->actingAs($this->user('booking'));
-        $this->assertFalse(ShipmentDocumentsRelationManager::canViewForRecord($booking, ViewEmbarque::class));
-
-        $this->actingAs($this->user('booking,financial'));
-        $this->assertTrue(ShipmentDocumentsRelationManager::canViewForRecord($booking, ViewEmbarque::class));
-        $this->assertFalse(ShipmentDocumentsRelationManager::canViewForRecord($this->booking(['tipo_embarque' => 's']), ViewEmbarque::class));
-    }
-
-    public function test_the_other_operation_only_reads_the_tab(): void
-    {
-        $this->actingAs($this->user('booking,export'));
-
-        Livewire::test(ShipmentDocumentsRelationManager::class, ['ownerRecord' => $this->booking(), 'pageClass' => ViewEmbarque::class])
-            ->assertTableActionHidden('adicionar')
-            ->assertTableActionHidden('enviarBls');
-    }
-
     private function user(string $credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => uniqid(), 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));

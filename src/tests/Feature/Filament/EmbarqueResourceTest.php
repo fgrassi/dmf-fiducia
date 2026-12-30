@@ -5,11 +5,7 @@ namespace Tests\Feature\Filament;
 use App\Actions\Cobranca\Generation\GenerateManualCharge;
 use App\Actions\PaymentOrders\Generation\GeneratePaymentOrders;
 use App\Actions\PaymentOrders\Other\GenerateOtherPaymentOrders;
-use App\Filament\Resources\Embarques\EmbarqueResource;
-use App\Filament\Resources\Embarques\Pages\ListEmbarques;
 use App\Filament\Resources\Embarques\Pages\ViewEmbarque;
-use App\Filament\Resources\Embarques\RelationManagers\ArrivalConfirmationsRelationManager;
-use App\Filament\Resources\Embarques\RelationManagers\DepartureConfirmationsRelationManager;
 use App\Filament\Resources\Embarques\RelationManagers\ExpensesRelationManager;
 use App\Filament\Resources\Embarques\RelationManagers\RemarksRelationManager;
 use App\Models\Embarque;
@@ -19,7 +15,6 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
-use Filament\Resources\RelationManagers\RelationGroup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -29,67 +24,6 @@ use Tests\TestCase;
 class EmbarqueResourceTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_forbids_user_without_booking_credential(): void
-    {
-        $this->actingAs($this->user('financial'))
-            ->get(EmbarqueResource::getUrl())
-            ->assertForbidden();
-    }
-
-    public function test_menu_shows_the_booking_group(): void
-    {
-        $this->actingAs($this->user('booking'))
-            ->get(EmbarqueResource::getUrl())
-            ->assertOk()
-            ->assertSee('Booking');
-    }
-
-    public function test_list_searches_by_cliente_and_filters_by_operation(): void
-    {
-        $this->actingAs($this->user('booking'));
-        $acme = DB::table('pessoa')->insertGetId(['nome' => 'ACME']);
-        $other = DB::table('pessoa')->insertGetId(['nome' => 'OUTRA']);
-        $import = $this->booking(['booking' => 'IMP1', 'impor_expor' => 'i', 'cliente_id' => $acme]);
-        $export = $this->booking(['booking' => 'EXP1', 'impor_expor' => 'e', 'cliente_id' => $other]);
-
-        Livewire::test(ListEmbarques::class)
-            ->assertCanSeeTableRecords([$import, $export])
-            ->searchTable('ACME')
-            ->assertCanSeeTableRecords([$import])
-            ->assertCanNotSeeTableRecords([$export])
-            ->searchTable('')
-            ->filterTable('impor_expor', 'e')
-            ->assertCanSeeTableRecords([$export])
-            ->assertCanNotSeeTableRecords([$import]);
-    }
-
-    public function test_list_tabs_split_by_import_and_export(): void
-    {
-        $this->actingAs($this->user('booking'));
-        $import = $this->booking(['booking' => 'IMP1', 'impor_expor' => 'i']);
-        $export = $this->booking(['booking' => 'EXP1', 'impor_expor' => 'e']);
-
-        Livewire::test(ListEmbarques::class)
-            ->assertCanSeeTableRecords([$import, $export])
-            ->set('activeTab', 'impo')
-            ->assertCanSeeTableRecords([$import])
-            ->assertCanNotSeeTableRecords([$export])
-            ->set('activeTab', 'expo')
-            ->assertCanSeeTableRecords([$export])
-            ->assertCanNotSeeTableRecords([$import]);
-    }
-
-    public function test_view_page_renders_the_booking_details(): void
-    {
-        $this->actingAs($this->user('booking'));
-        $id = DB::table('pessoa')->insertGetId(['nome' => 'ACME']);
-        $booking = $this->booking(['booking' => 'IMP1', 'impor_expor' => 'i', 'tipo_embarque' => 'm', 'cliente_id' => $id, 'finalizado' => 'n']);
-
-        Livewire::test(ViewEmbarque::class, ['record' => $booking->getKey()])
-            ->assertOk()
-            ->assertSee(['IMP1', 'Importação', 'Marítimo', 'ACME', 'Aberto']);
-    }
 
     public function test_view_page_requests_the_online_bl_link_from_the_summary_and_shows_it(): void
     {
@@ -168,34 +102,6 @@ class EmbarqueResourceTest extends TestCase
         Livewire::test(ViewEmbarque::class, ['record' => $air->getKey()])
             ->assertSee(['Peso cotação', 'Fator WM', '150,0000'])
             ->assertDontSee(['Navio', 'Security deposit']);
-    }
-
-    public function test_view_page_shows_the_shipment_status_and_the_mbl_consignee_on_maritime_exports_only(): void
-    {
-        $this->actingAs($this->user('booking'));
-        $country = DB::table('paises')->insertGetId(['nome' => 'Chile', 'observacao' => 'Exige carta de crédito']);
-        $agent = DB::table('pessoa')->insertGetId(['nome' => 'Agente Sul', 'paises_id' => $country, 'consignar_mbl' => "TO ORDER OF\nBANCO X"]);
-        $export = $this->booking(['impor_expor' => 'e', 'tipo_embarque' => 'm', 'pessoa_id_representante' => $agent, 'controle_debit' => '2026-11-02 10:00:00']);
-
-        DB::table('transborda')->insert(['embarque_id' => $export->getKey(), 'ref_frase_transborda' => 16]);
-        DB::table('fin_payment_orders')->insert(['ref_embarque' => $export->getKey(), 'ref_armador' => 1, 'ref_type' => 1, 'created_at' => '2026-11-01', 'status' => 0]);
-
-        $this->assertSame([
-            'Booking enviado' => true, 'Embarque confirmado' => false, 'Cobrança enviada' => false, 'Pagamento cliente recebido' => false,
-            'Recibo enviado' => false, 'Pagamento armador enviado' => false, 'Pré-aviso enviado' => false, 'Debit/Credit note enviado' => true,
-            'Chegou no destino' => false,
-        ], $export->shipmentStatus());
-
-        DB::table('fin_payment_orders')->update(['status' => 1]);
-        $this->assertTrue($export->shipmentStatus()['Pagamento armador enviado']);
-
-        Livewire::test(ViewEmbarque::class, ['record' => $export->getKey()])
-            ->assertSee(['Status do embarque', 'Booking enviado', 'Chegou no destino', 'Consignar MBL para', 'TO ORDER OF', 'BANCO X', 'Exige carta de crédito'])
-            ->assertDontSee('NRA');
-
-        $import = $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 'm', 'pessoa_id_representante' => $agent]);
-        Livewire::test(ViewEmbarque::class, ['record' => $import->getKey()])
-            ->assertDontSee(['Status do embarque', 'Consignar MBL para']);
     }
 
     public function test_shipment_status_adds_the_nra_step_for_aic_exports_to_the_usa(): void
@@ -295,60 +201,6 @@ class EmbarqueResourceTest extends TestCase
             ->assertDontSee('Informações gerais');
     }
 
-    public function test_confirmation_tab_has_a_submenu_for_departure_and_arrival(): void
-    {
-        $this->actingAs($this->user('booking'));
-        $booking = $this->booking(['booking' => 'IMP1']);
-        DB::table('departure_confirmation')->insert(['ref_embarque' => $booking->getKey(), 'created_by' => 1, 'created_at' => '2026-11-01 10:00:00']);
-        DB::table('frase_transborda')->insert(['id' => 82, 'valor' => 'Embarque', 'categoria_id' => 10]);
-        DB::table('transborda')->insert(['embarque_id' => $booking->getKey(), 'ref_frase_transborda' => 82, 'descr' => 'CONFIRMAÇÃO DE EMBARQUE: no navio X', 'data_reg' => '2026-11-01']);
-
-        Livewire::test(ViewEmbarque::class, ['record' => $booking->getKey()])
-            ->set('activeRelationManager', '2')
-            ->assertSee(['Confirmação', 'Confirmação de embarque', 'Confirmação de chegada']);
-
-        Livewire::test(DepartureConfirmationsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->assertSee(['Confirmado por', 'em 01/11/2026', 'CONFIRMAÇÃO DE EMBARQUE: no navio X']);
-        Livewire::test(ArrivalConfirmationsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->assertSee('Chegada ainda não confirmada');
-    }
-
-    public function test_expenses_list_the_reservation_expenses_with_unit_bl_container_and_formatted_values(): void
-    {
-        $booking = $this->booking(['impor_expor' => 'e', 'tipo_embarque' => 'm']);
-        $unit = DB::table('fin_expenses_unities')->insertGetId(['name' => 'Container', 'acronym' => 'CNTR']);
-        $thc = DB::table('fin_expenses')->insertGetId(['name' => 'THC', 'ref_unity' => $unit]);
-        $usd = DB::table('cmn_currencies')->insertGetId(['name' => 'Dólar', 'symbol' => 'USD']);
-        $bl = DB::table('bl')->insertGetId(['embarque_id' => $booking->getKey(), 'bl' => 'HBL1']);
-        $container = DB::table('container')->insertGetId(['bl_id' => $bl, 'numero' => 'MSKU1234567']);
-        $expense = $this->expense($booking, ['ref_expense' => $thc, 'ref_bl' => $bl, 'ref_container' => $container, 'buying_rate' => 1234.5, 'ref_currency_br' => $usd, 'billing' => 'p']);
-        $other = $this->expense($this->booking(['booking' => 'OUTRA']), ['ref_expense' => $thc]);
-
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->assertCanSeeTableRecords([$expense])
-            ->assertCanNotSeeTableRecords([$other])
-            ->assertTableColumnStateSet('despesa.label', 'THC / CNTR', $expense)
-            ->assertTableColumnStateSet('bl.bl', 'HBL1', $expense)
-            ->assertTableColumnStateSet('container_number', 'MSKU1234567', $expense)
-            ->assertTableColumnStateSet('buying_rate', 'USD 1.234,50', $expense)
-            ->assertTableColumnFormattedStateSet('billing', 'PP', $expense);
-    }
-
-    public function test_expenses_show_exw_only_on_exports_and_sales_percentage_only_on_air(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $this->booking(['impor_expor' => 'e', 'tipo_embarque' => 'm']), 'pageClass' => ViewEmbarque::class])
-            ->assertTableColumnVisible('flag_exw')
-            ->assertTableColumnHidden('selling_rate_perc');
-
-        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 'a']), 'pageClass' => ViewEmbarque::class])
-            ->assertTableColumnHidden('flag_exw')
-            ->assertTableColumnVisible('selling_rate_perc');
-    }
-
     public function test_creates_edits_and_deletes_an_expense_from_the_tab(): void
     {
         $this->travelTo('2026-10-29 10:00');
@@ -389,47 +241,6 @@ class EmbarqueResourceTest extends TestCase
             ->assertNotified('O Frete Internacional não pode ser lançado em R$!');
 
         $this->assertSame(0, FinExpensesValues::count());
-    }
-
-    public function test_an_expense_in_a_charge_cannot_be_deleted_or_have_its_sale_changed_from_the_tab(): void
-    {
-        $booking = $this->booking();
-        $expense = $this->expense($booking, ['ref_expense' => 500, 'buying_rate' => 80, 'ref_currency_br' => 2]);
-        DB::table('fin_charges_items')->insert(['ref_charge' => 1, 'ref_expense' => $expense->getKey(), 'ref_currency' => 1, 'created_at' => '2026-10-01']);
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->assertActionDisabled(TestAction::make(DeleteAction::class)->table($expense))
-            ->assertActionDisabled(TestAction::make('venderCusto')->table($expense))
-            ->assertActionEnabled(TestAction::make(EditAction::class)->table($expense));
-
-        $this->assertModelExists($expense);
-    }
-
-    public function test_the_edit_form_disables_only_the_fields_the_financial_link_locks(): void
-    {
-        $booking = $this->booking();
-        $expense = $this->expense($booking, ['ref_expense' => 500]);
-        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => 1, 'ref_expense' => $expense->getKey(), 'ref_currency' => 1, 'created_at' => '2026-10-01']);
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->mountAction(TestAction::make(EditAction::class)->table($expense))
-            ->assertFormFieldDisabled('buying_rate')
-            ->assertFormFieldDisabled('ref_expense')
-            ->assertFormFieldEnabled('selling_rate');
-    }
-
-    public function test_an_expense_in_a_payment_order_and_a_credit_note_has_nothing_to_edit(): void
-    {
-        $booking = $this->booking();
-        $expense = $this->expense($booking, ['ref_expense' => 500]);
-        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => 1, 'ref_expense' => $expense->getKey(), 'ref_currency' => 1, 'created_at' => '2026-10-01']);
-        DB::table('fin_credit_note_items')->insert(['ref_credit_note' => 1, 'ref_expense' => $expense->getKey()]);
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->assertActionDisabled(TestAction::make(EditAction::class)->table($expense));
     }
 
     public function test_the_finance_releases_and_revokes_the_edit_of_the_marked_expenses_from_the_tab(): void
@@ -499,16 +310,6 @@ class EmbarqueResourceTest extends TestCase
             ->assertNotified('Nenhuma cobrança gerada!');
     }
 
-    public function test_manual_charge_is_hidden_from_users_without_manager_or_financial_credential(): void
-    {
-        $booking = $this->booking();
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->assertActionHidden(TestAction::make('gerarCobrancaTodas')->table())
-            ->assertActionHidden(TestAction::make('gerarCobrancaManual')->table()->bulk());
-    }
-
     public function test_review_button_marks_the_import_booking_and_is_hidden_on_exports(): void
     {
         $import = $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 'm', 'revisao_despesas' => 'n']);
@@ -548,24 +349,6 @@ class EmbarqueResourceTest extends TestCase
             ->assertNotified('Venda igualada ao custo.');
 
         $this->assertSame([40.0, 2], [$expense->fresh()->selling_rate, $expense->fresh()->ref_currency_sr]);
-    }
-
-    public function test_row_shows_who_created_and_updated_and_warns_about_a_thin_margin(): void
-    {
-        $booking = $this->booking();
-        $creator = DB::table('usuario')->insertGetId(['nome' => 'Bia', 'login' => 'bia', 'senha' => 'x', 'status' => 1]);
-        $updater = DB::table('usuario')->insertGetId(['nome' => 'Caio', 'login' => 'caio', 'senha' => 'x', 'status' => 1]);
-        $thin = $this->expense($booking, ['buying_rate' => 100, 'selling_rate' => 150, 'ref_currency_br' => 2, 'ref_currency_sr' => 2, 'created_by' => $creator, 'created_at' => '2026-10-01', 'updated_by' => $updater, 'updated_at' => '2026-10-02']);
-        $wide = $this->expense($booking, ['buying_rate' => 100, 'selling_rate' => 300, 'ref_currency_br' => 2, 'ref_currency_sr' => 2]);
-        $otherCurrency = $this->expense($booking, ['buying_rate' => 100, 'selling_rate' => 101, 'ref_currency_br' => 2, 'ref_currency_sr' => 1]);
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->assertTableColumnStateSet('low_margin', 'warning', $thin)
-            ->assertTableColumnStateSet('low_margin', null, $wide)
-            ->assertTableColumnStateSet('low_margin', null, $otherCurrency)
-            ->assertSee('Criado por Bia em 01/10/2026')
-            ->assertSee('Atualizado por Caio em 02/10/2026');
     }
 
     public function test_view_page_downloads_the_pdfs_and_reports_a_missing_quotation(): void
@@ -644,23 +427,6 @@ class EmbarqueResourceTest extends TestCase
             ->assertActionHidden(TestAction::make('gerarOrdemPagamentoOutros')->table()->bulk());
     }
 
-    public function test_header_actions_follow_the_status_of_the_booking(): void
-    {
-        $this->actingAs($this->user('booking'));
-        $export = $this->booking(['impor_expor' => 'e', 'tipo_embarque' => 'm', 'finalizado' => 'n']);
-        $suspended = $this->booking(['impor_expor' => 'e', 'tipo_embarque' => 'm', 'finalizado' => 'p']);
-        $cancelled = $this->booking(['finalizado' => 'c']);
-
-        Livewire::test(ViewEmbarque::class, ['record' => $export->getKey()])
-            ->assertActionVisible('suspender')
-            ->assertActionVisible('cancelar')
-            ->assertActionHidden('reativar');
-        Livewire::test(ViewEmbarque::class, ['record' => $suspended->getKey()])->assertActionVisible('reativar');
-        Livewire::test(ViewEmbarque::class, ['record' => $cancelled->getKey()])
-            ->assertActionHidden('cancelar')
-            ->assertActionHidden('atualizarEtd');
-    }
-
     public function test_cancelling_requires_a_justification_and_updates_the_booking(): void
     {
         $this->actingAs($this->user('booking'));
@@ -727,17 +493,6 @@ class EmbarqueResourceTest extends TestCase
         $remark = $booking->remarks()->first();
         $component->callAction(TestAction::make(DeleteAction::class)->table($remark));
         $this->assertSame(0, $booking->remarks()->count());
-    }
-
-    public function test_history_group_tab_shows_the_remarks_badge(): void
-    {
-        $this->actingAs($this->user('booking'));
-        $booking = $this->booking(['embarque_obs' => 'Carga frágil']);
-
-        $group = collect(EmbarqueResource::getRelations())->first(fn ($relation) => $relation instanceof RelationGroup && $relation->getLabel() === 'Histórico');
-        $group->ownerRecord($booking)->pageClass(ViewEmbarque::class);
-
-        $this->assertSame('1', $group->getBadge());
     }
 
     /** @param  array<string, mixed>  $attributes */

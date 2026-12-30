@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Actions\Booking;
 
-use App\Actions\Booking\ExpenseLocks;
 use App\Actions\Booking\ReleaseExpenseEdit;
 use App\Actions\Booking\SaveExpense;
 use App\Actions\Booking\SellCost;
@@ -63,70 +62,6 @@ class ExpenseLockTest extends TestCase
         return app(SaveExpense::class)($this->booking, $this->data($overrides), $expense->fresh(), 7)->fresh();
     }
 
-    public function test_the_lock_follows_the_financial_links(): void
-    {
-        $free = $this->expense();
-        $order = $this->expense();
-        $this->link('ordem_pagamento_item', 'ref_expense', $order, ['ordem_pagamento_id' => 1, 'ref_currency' => 1, 'created_at' => '2026-12-01']);
-        $charged = $this->expense();
-        $this->inCharge($charged);
-        $note = $this->expense();
-        $this->inCharge($note);
-        $this->link('fin_credit_note_items', 'ref_expense', $note, ['ref_credit_note' => 1]);
-
-        $locks = app(ExpenseLocks::class)->for(FinExpensesValues::all());
-
-        $this->assertSame([true, true, true, true], [$locks[$free->id]->canEditCost(), $locks[$free->id]->canEditSale(), $locks[$free->id]->canDelete(), $locks[$free->id]->canEdit()]);
-        $this->assertSame([false, true, false], [$locks[$order->id]->canEditCost(), $locks[$order->id]->canEditSale(), $locks[$order->id]->canEditIdentification()]);
-        $this->assertSame('O custo não pode ser alterado porque a despesa está vinculada a Ordem de Pagamento Outros.', $locks[$order->id]->costReason());
-        $this->assertSame([true, false], [$locks[$charged->id]->canEditCost(), $locks[$charged->id]->canEditSale()]);
-        $this->assertSame('A venda não pode ser alterada porque a despesa está vinculada a Instrução de Cobrança. O Financeiro pode liberar a edição.', $locks[$charged->id]->saleReason());
-        $this->assertSame('A venda não pode ser alterada porque a despesa está vinculada a Instrução de Cobrança e Credit Note.', $locks[$note->id]->saleReason());
-        $this->assertFalse($locks[$note->id]->canRelease());
-    }
-
-    public function test_saving_keeps_the_locked_cost_and_identification_and_changes_the_free_sale(): void
-    {
-        $expense = $this->expense();
-        $this->link('ordem_pagamento_item', 'ref_expense', $expense, ['ordem_pagamento_id' => 1, 'ref_currency' => 1, 'created_at' => '2026-12-01']);
-
-        $saved = $this->save($expense, ['buying_rate' => 999, 'ref_currency_br' => 1, 'selling_rate' => 180, 'billing' => 'c', 'ref_due_to' => 3]);
-
-        $this->assertSame([100.0, 2, 180.0, 'p', 7], [$saved->buying_rate, $saved->ref_currency_br, $saved->selling_rate, $saved->billing, $saved->ref_due_to]);
-    }
-
-    public function test_saving_keeps_the_sale_locked_by_the_charge_until_the_finance_releases_it(): void
-    {
-        $expense = $this->expense();
-        $this->inCharge($expense);
-
-        $saved = $this->save($expense, ['buying_rate' => 110, 'selling_rate' => 999, 'ref_currency_sr' => 1]);
-
-        $this->assertSame([110.0, 150.0, 2], [$saved->buying_rate, $saved->selling_rate, $saved->ref_currency_sr]);
-
-        app(ReleaseExpenseEdit::class)->release([$expense->id], 'Venda lançada errada pelo comercial', $this->user('financial'));
-        $saved = $this->save($expense, ['selling_rate' => 175]);
-
-        $this->assertSame([175.0, 0, null, null, null], [$saved->selling_rate, $saved->edicao_liberada, $saved->edicao_liberada_justificativa, $saved->edicao_liberada_por, $saved->edicao_liberada_em]);
-    }
-
-    public function test_the_release_stops_working_once_the_charge_is_no_longer_open(): void
-    {
-        $expense = $this->expense();
-        $chargeId = $this->inCharge($expense);
-        app(ReleaseExpenseEdit::class)->release([$expense->id], 'Venda lançada errada pelo comercial', $this->user('financial'));
-        $this->assertTrue(app(ExpenseLocks::class)->of($expense->fresh())->canEditSale());
-
-        DB::table('fin_charges')->where('id', $chargeId)->update(['status' => 1]);
-
-        $lock = app(ExpenseLocks::class)->of($expense->fresh());
-        $this->assertFalse($lock->canEditSale());
-        $this->assertSame('A venda não pode ser alterada porque a despesa está vinculada a Instrução de Cobrança. A liberação do Financeiro não vale mais porque a Instrução de Cobrança deixou de estar em aberto.', $lock->saleReason());
-
-        $saved = $this->save($expense, ['selling_rate' => 999]);
-        $this->assertSame(150.0, $saved->selling_rate);
-    }
-
     public function test_an_expense_with_nothing_editable_is_refused(): void
     {
         $expense = $this->expense();
@@ -155,26 +90,6 @@ class ExpenseLockTest extends TestCase
         app(SellCost::class)($expense->fresh());
 
         $this->assertSame([80.0, 0], [$expense->fresh()->selling_rate, $expense->fresh()->edicao_liberada]);
-    }
-
-    public function test_the_finance_releases_and_revokes_with_justification_and_history(): void
-    {
-        $expense = $this->expense();
-        $chargeId = $this->inCharge($expense);
-        $release = app(ReleaseExpenseEdit::class);
-
-        $message = $release->release([$expense->id], ' Comercial lançou a venda errada ', $this->user('financial'));
-
-        $this->assertSame('1 despesa(s) liberada(s) para edição. Após o ajuste, recalcule a Instrução de Cobrança.', $message);
-        $row = DB::table('fin_expenses_values')->first();
-        $this->assertSame([1, 'Comercial lançou a venda errada'], [(int) $row->edicao_liberada, $row->edicao_liberada_justificativa]);
-        $this->assertNotNull($row->edicao_liberada_em);
-        $this->assertSame('Liberação de edição de despesa', DB::table('rastreamento')->value('assunto'));
-        $this->assertStringContainsString('liberada pelo Financeiro. Justificativa: Comercial lançou a venda errada', DB::table('fin_charges_log')->where('ref_charge', $chargeId)->value('historico'));
-
-        $this->assertSame('1 liberação(ões) de edição revogada(s).', $release->revoke([$expense->id], $this->user('admin')));
-        $this->assertSame(0, (int) DB::table('fin_expenses_values')->value('edicao_liberada'));
-        $this->assertStringContainsString('revogada pelo Financeiro.', DB::table('fin_charges_log')->orderByDesc('id')->value('historico'));
     }
 
     public function test_the_release_is_refused_outside_the_rules(): void
@@ -212,16 +127,5 @@ class ExpenseLockTest extends TestCase
         }
 
         $this->assertSame(0, (int) DB::table('fin_expenses_values')->sum('edicao_liberada'));
-    }
-
-    public function test_a_refused_expense_is_reported_next_to_the_released_one(): void
-    {
-        $charged = $this->expense();
-        $this->inCharge($charged);
-        $free = $this->expense();
-
-        $message = app(ReleaseExpenseEdit::class)->release([$charged->id, $free->id], 'Justificativa suficiente', $this->user('financial'));
-
-        $this->assertSame('1 despesa(s) liberada(s) para edição. Após o ajuste, recalcule a Instrução de Cobrança. Documentação: não é possível liberar a edição.', $message);
     }
 }

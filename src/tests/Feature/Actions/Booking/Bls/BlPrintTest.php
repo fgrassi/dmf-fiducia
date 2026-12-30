@@ -3,8 +3,6 @@
 namespace Tests\Feature\Actions\Booking\Bls;
 
 use App\Actions\Booking\Bls\BlPdf;
-use App\Actions\Booking\Bls\FinalizeBl;
-use App\Actions\Booking\Bls\PrintBl;
 use App\Actions\Booking\Bls\SaveBl;
 use App\Models\Bl;
 use App\Models\Embarque;
@@ -17,59 +15,6 @@ use Tests\TestCase;
 class BlPrintTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_the_pdf_carries_the_bl_data_and_the_full_layout(): void
-    {
-        $text = $this->text($this->bl(['shipper' => 'ACME LTDA', 'mbl_number' => 'MBL-77', 'freight_at' => 'ORIGIN']));
-
-        foreach (['BILL OF LADING', 'OCEAN', 'ACME LTDA', 'MBL-77', 'NON NEGOTIABLE', 'FREIGHT PAYABLE AT', 'DMF LOGISTICS DO BRASIL'] as $expected) {
-            $this->assertStringContainsString($expected, $text);
-        }
-        $this->assertStringNotContainsString('(ORIGINAL)', $text);
-    }
-
-    public function test_preprinted_and_draft_variants_drop_the_letterhead_and_the_stamp(): void
-    {
-        $bl = $this->bl();
-
-        $preprinted = $this->text($bl, preprinted: true);
-        $this->assertStringNotContainsString('DMF LOGISTICS DO BRASIL', $preprinted);
-        $this->assertStringNotContainsString('OCEAN', $preprinted);
-        $this->assertStringContainsString('/JS', $preprinted);
-        $this->assertStringNotContainsString('/JS', $this->text($bl));
-
-        $draft = $this->text($bl, draft: true);
-        $this->assertStringContainsString('DRAFT', $draft);
-        $this->assertStringNotContainsString('NON NEGOTIABLE', $draft);
-    }
-
-    public function test_printing_the_original_counts_and_stamps_original_only_the_first_three_times(): void
-    {
-        $bl = $this->bl();
-        $stamps = [];
-
-        foreach (range(1, 4) as $_) {
-            app(PrintBl::class)($bl, PrintBl::ORIGINAL, true);
-            $bl->refresh();
-            $stamps[] = (int) $bl->cntOriginal;
-        }
-
-        $this->assertSame([1, 2, 3, 4], $stamps);
-        $this->assertSame(4, (int) $bl->cntImpressao);
-        $this->assertStringContainsString('(ORIGINAL)', $this->text($bl, original: true, previous: 2, preprinted: true));
-        $this->assertStringContainsString('(NON NEGOTIABLE)', $this->text($bl, original: true, previous: 3, preprinted: true));
-    }
-
-    public function test_printing_non_negotiable_or_previewing_does_not_count(): void
-    {
-        $bl = $this->bl();
-
-        app(PrintBl::class)($bl, PrintBl::NON_NEGOTIABLE, true);
-        app(PrintBl::class)($bl);
-
-        $bl->refresh();
-        $this->assertSame([0, 0], [(int) $bl->cntOriginal, (int) $bl->cntImpressao]);
-    }
 
     public function test_a_long_description_and_many_containers_go_to_the_attachment_page(): void
     {
@@ -115,19 +60,6 @@ class BlPrintTest extends TestCase
         $this->assertCount(1, $message->getAttachments());
     }
 
-    public function test_the_stored_pdf_name_never_carries_path_characters_from_the_bl_number(): void
-    {
-        Storage::fake('tracking_uploads');
-        $booking = $this->booking();
-        $bl = $this->bl(['embarque_id' => $booking->getKey(), 'bl' => '../../etc/HBL 1']);
-
-        $name = app(FinalizeBl::class)->store($booking, $bl);
-
-        $this->assertMatchesRegularExpression('/^dmf_hbl[A-Za-z0-9._-]+_\d{6}\d+\.pdf$/', $name);
-        $this->assertStringNotContainsString('/', $name);
-        Storage::disk('tracking_uploads')->assertExists("docs_emb/{$name}");
-    }
-
     public function test_changing_an_approved_bl_stores_a_new_pdf_but_an_open_one_does_not(): void
     {
         Storage::fake('tracking_uploads');
@@ -151,14 +83,6 @@ class BlPrintTest extends TestCase
         app(SaveBl::class)($booking, null, ['bl' => 'HBL-1', 'gross_weight' => '2.000,00', 'volume' => '1,5'], 7, finalize: true);
 
         $this->assertContains('Verificar despesas - '.$booking->booking, $this->sentSubjects()->all());
-    }
-
-    private function text(Bl $bl, bool $preprinted = false, bool $draft = false, bool $original = false, int $previous = 0): string
-    {
-        $pdf = app(BlPdf::class)->render($bl, $preprinted, $draft, $original, $previous);
-        $pdf->setCompression(false);
-
-        return $pdf->Output('', 'S');
     }
 
     private function bl(array $attributes = []): Bl

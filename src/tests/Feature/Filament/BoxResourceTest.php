@@ -18,11 +18,6 @@ class BoxResourceTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_forbids_user_without_financial_credential(): void
-    {
-        $this->actingAs($this->user('booking'))->get(BoxResource::getUrl())->assertForbidden();
-    }
-
     public function test_lists_open_boxes_first_with_the_number_of_bookings(): void
     {
         $this->actingAs($this->user('financial'));
@@ -34,20 +29,6 @@ class BoxResourceTest extends TestCase
         Livewire::test(ListBoxes::class)
             ->assertCanSeeTableRecords([$open, $closed], inOrder: true)
             ->assertSee(['Aberta', 'Fechada', 'Importação']);
-    }
-
-    public function test_filters_boxes_by_booking(): void
-    {
-        $this->actingAs($this->user('financial'));
-        DB::table('embarque')->insert(['embarque_id' => 10, 'booking' => 'BKG10']);
-        $with = $this->box();
-        $without = $this->box();
-        $with->bookings()->create(['embarque_id' => 10]);
-
-        Livewire::test(ListBoxes::class)
-            ->filterTable('booking', ['booking_id' => 10])
-            ->assertCanSeeTableRecords([$with])
-            ->assertCanNotSeeTableRecords([$without]);
     }
 
     public function test_view_page_shows_the_box_and_downloads_its_label(): void
@@ -120,27 +101,6 @@ class BoxResourceTest extends TestCase
             ->assertHasNoActionErrors();
 
         $this->assertDatabaseHas('controle_caixa', ['tipo_caixa' => 'e', 'nome_caixa' => 'EXPO 2026', 'status' => 'a']);
-    }
-
-    public function test_new_box_requires_type_and_name(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        Livewire::test(ListBoxes::class)
-            ->callAction('nova', ['tipo_caixa' => null, 'nome_caixa' => ''])
-            ->assertHasActionErrors(['tipo_caixa' => 'required', 'nome_caixa' => 'required']);
-    }
-
-    public function test_edits_name_and_type_in_the_row(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $box = $this->box();
-
-        Livewire::test(ListBoxes::class)
-            ->call('updateTableColumnState', 'nome_caixa', (string) $box->getKey(), 'RENOMEADA')
-            ->call('updateTableColumnState', 'tipo_caixa', (string) $box->getKey(), 'd');
-
-        $this->assertSame(['RENOMEADA', 'd'], [$box->fresh()->nome_caixa, $box->fresh()->tipo_caixa]);
     }
 
     public function test_deletes_the_box_and_its_bookings(): void

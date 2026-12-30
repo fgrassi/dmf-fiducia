@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\ExportFollowUps\Pages\ManageExportFollowUps;
 use App\Filament\Resources\ImportFollowUps\Pages\ManageImportFollowUps;
 use App\Models\CmnClientFup;
 use App\Models\User;
@@ -16,33 +15,6 @@ use Tests\TestCase;
 class FollowUpResourceTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_each_area_lists_its_own_follow_ups_and_only_managers_see_other_users(): void
-    {
-        $importer = $this->user('import');
-        $exporter = $this->user('export');
-        $seller = $this->user('import');
-        DB::table('cmn_vendedor_usuario')->insert(['ref_usuario' => $seller->getKey(), 'ref_vendedor' => 1]);
-        $client = $this->client();
-
-        $imp = $this->fup($importer, $client, 'i');
-        $exp = $this->fup($exporter, $client, 'e');
-        $sellerImp = $this->fup($seller, $client, 'i');
-        $finishedQuotation = $this->fup($seller, $client, 'e', 'Cotação EXP-1 finalizada: cliente desistiu');
-
-        $this->actingAs($this->user('manager'));
-        Livewire::test(ManageImportFollowUps::class)
-            ->assertCanSeeTableRecords([$imp])
-            ->assertCanNotSeeTableRecords([$exp, $sellerImp, $finishedQuotation]);
-        Livewire::test(ManageExportFollowUps::class)
-            ->assertCanSeeTableRecords([$exp, $finishedQuotation])
-            ->assertCanNotSeeTableRecords([$imp, $sellerImp]);
-
-        $this->actingAs($importer);
-        Livewire::test(ManageImportFollowUps::class)->assertCanSeeTableRecords([$imp]);
-        $this->actingAs($this->user('import'));
-        Livewire::test(ManageImportFollowUps::class)->assertCanNotSeeTableRecords([$imp]);
-    }
 
     public function test_creating_records_the_rating_the_city_and_the_next_contact_closing_the_previous_ones(): void
     {

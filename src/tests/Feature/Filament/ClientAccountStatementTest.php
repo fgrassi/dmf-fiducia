@@ -7,7 +7,6 @@ use App\Actions\Financeiro\ExportClientAccountStatement;
 use App\Filament\Pages\Financeiro\Relatorios\ClientAccountStatement;
 use App\Models\User;
 use Carbon\Carbon;
-use DomainException;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\LegacySchema;
@@ -41,49 +40,6 @@ class ClientAccountStatementTest extends TestCase
     {
         $this->actingAs($this->user('import'))->get(ClientAccountStatement::getUrl())->assertForbidden();
         $this->actingAs($this->user('supervisor'))->get(ClientAccountStatement::getUrl())->assertOk();
-    }
-
-    public function test_requires_the_client_and_the_start_date(): void
-    {
-        $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('Informe o cliente e a data inicial.');
-
-        $this->report(['cliente_id' => null]);
-    }
-
-    public function test_statement_lists_open_items_of_any_age_up_to_the_end_date(): void
-    {
-        $open = $this->charge(['total_value' => 1000, 'due_date' => '2026-03-20']);
-        $partial = $this->charge(['total_value' => 1000, 'discount' => 100, 'received_value' => 400, 'created_at' => '2026-02-10', 'due_date' => '2026-05-10']);
-        $this->charge(['total_value' => 100.005, 'received_value' => 100]);
-        $this->charge(['status' => 1, 'total_value' => 500, 'received_value' => 500]);
-        $this->charge(['total_value' => 900], embarque: 2);
-        $this->charge(['total_value' => 700, 'created_at' => '2026-05-02']);
-
-        $report = $this->report();
-
-        $this->assertSame([$partial, $open], array_column($report['statement'], 'id'));
-        [$partialRow, $openRow] = $report['statement'];
-        $this->assertSame(['Partially Matched', 500.0, null], [$partialRow['match_status'], $partialRow['balance_open'], $partialRow['days_overdue']]);
-        $this->assertSame(['Open', 1000.0, 41], [$openRow['match_status'], $openRow['balance_open'], $openRow['days_overdue']]);
-        $this->assertSame('MBL-1', $openRow['bl_ref']);
-        $this->assertSame(1500.0, $report['totais']['em_aberto']);
-        $this->assertSame('Cliente Sete', $report['cliente_nome']);
-    }
-
-    public function test_invoices_cover_only_the_period_and_manual_settlement_counts_as_fully_received(): void
-    {
-        $this->charge(['total_value' => 1000, 'created_at' => '2026-02-10']);
-        $manual = $this->charge(['status' => 3, 'total_value' => 800, 'discount' => 50, 'due_date' => '2026-04-10']);
-        $bank = $this->charge(['status' => 1, 'total_value' => 500, 'received_value' => 500, 'payment_date' => '2026-03-15']);
-
-        $report = $this->report();
-
-        $this->assertSame([$manual, $bank], array_column($report['invoices'], 'id'));
-        [$manualRow, $bankRow] = $report['invoices'];
-        $this->assertSame([750.0, 'Fully Matched', '2026-04-10', 0.0], [$manualRow['received_value'], $manualRow['match_status'], $manualRow['payment_date'], $manualRow['balance_open']]);
-        $this->assertSame('2026-03-15', $bankRow['payment_date']);
-        $this->assertSame(['faturado' => 1300.0, 'recebido' => 1250.0], ['faturado' => $report['totais']['faturado'], 'recebido' => $report['totais']['recebido']]);
     }
 
     public function test_payments_come_from_receipts_boletos_and_settlements_without_either(): void

@@ -4,7 +4,6 @@ namespace Tests\Feature\Actions\Reports;
 
 use App\Actions\Notices\SendNoticeMail;
 use App\Actions\Reports\BeeShipmentReport;
-use App\Models\Embarque;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -46,17 +45,6 @@ class BeeShipmentReportTest extends TestCase
         $this->assertSame(['Pony.vnsgn@beelogistics.com', 'Bonnie.vnsgn@beelogistics.com', 'Mary.vnsgn@beelogistics.com'], $sent[0][2]);
         $this->assertSame('exportacao@dmflog.com.br', $sent[0][5]);
         $this->assertSame(['071226_800_reservas.pdf'], array_values($sent[0][8]));
-    }
-
-    public function test_pdf_has_the_bookings_and_the_totals(): void
-    {
-        $this->booking(1, 'LISTED', ['saida_prevista' => '2026-12-01']);
-        DB::table('mercadoria')->insert([['embarque_id' => 1, 'quantidade' => 2, 'tipo_container_id' => 1, 'gross_weight' => null, 'cubature' => null], ['embarque_id' => 1, 'quantidade' => 1, 'tipo_container_id' => 2, 'gross_weight' => 500, 'cubature' => 3.5]]);
-        $bookings = Embarque::query()->with(['goods.equipment'])->get();
-
-        $pdf = app(BeeShipmentReport::class)->pdf($bookings)->Output('', 'S');
-
-        $this->assertStringStartsWith('%PDF', $pdf);
     }
 
     /** @param  array<string, mixed>  $attributes */

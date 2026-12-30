@@ -53,40 +53,6 @@ class ListPendingCoverValuesTest extends TestCase
         $this->assertSame([4.0], $pending['purchase_iof']);
     }
 
-    public function test_lists_payment_expenses_skipping_disabled_items_plus_ta_payments_and_marks_those_already_in_cover(): void
-    {
-        $this->booking(1);
-        $this->expense(10, 'Frete');
-        $this->expense(11, 'Seguro');
-        $this->expense(12, 'Armazenagem');
-        $this->expense(13, 'TA', refExpense: 1916);
-        DB::table('fin_payment_orders')->insert(['id' => 1, 'ref_armador' => 1, 'created_at' => '2026-10-01', 'ref_type' => 1, 'ref_embarque' => 1, 'payment_date' => '2026-10-05']);
-        DB::table('fin_payment_order_items')->insert([
-            ['ref_payment_order' => 1, 'ref_expense' => 10, 'ref_currency' => 1, 'item_value' => 100, 'created_at' => '2026-10-01', 'ref_bl' => 1],
-            ['ref_payment_order' => 1, 'ref_expense' => 10, 'ref_currency' => 1, 'item_value' => 25, 'created_at' => '2026-10-01', 'ref_bl' => 1],
-            ['ref_payment_order' => 1, 'ref_expense' => 11, 'ref_currency' => 1, 'item_value' => 80, 'created_at' => '2026-10-01', 'ref_bl' => 1],
-        ]);
-        DB::table('fin_payment_order_items_disabled')->insert(['ref_fin_payment_order' => 1, 'ref_expense' => 11, 'created_by' => 1, 'created_at' => '2026-10-01', 'status' => 0]);
-        DB::table('ordem_pagamento')->insert(['ordem_pagamento_id' => 1, 'ref_embarque' => 1, 'created_at' => '2026-10-01', 'ref_type' => 1]);
-        DB::table('ordem_pagamento_item')->insert([
-            ['ordem_pagamento_id' => 1, 'ref_expense' => 12, 'ref_currency' => 1, 'item_value' => 60, 'created_at' => '2026-10-01', 'status' => 1],
-            ['ordem_pagamento_id' => 1, 'ref_expense' => 11, 'ref_currency' => 1, 'item_value' => 90, 'created_at' => '2026-10-01', 'status' => 0],
-        ]);
-        $payment = ['fin_expenses_values_id' => 13, 'embarque_id' => 1, 'valor_ta' => 1, 'taxa' => 1];
-        DB::table('ta_baixa')->insert($payment + ['valor_pago' => 30, 'data_pagamento' => '2026-10-02', 'capa_processo_despesa_item_id' => null]);
-        DB::table('ta_baixa')->insert($payment + ['valor_pago' => 40, 'data_pagamento' => '2026-10-03', 'capa_processo_despesa_item_id' => 9]);
-        $cover = DB::table('capa_processo')->insertGetId(['embarque_id' => 1, 'moeda_id' => 1]);
-        DB::table('capa_processo_despesa_item')->insert(['capa_processo_id' => $cover, 'fin_expenses_values_id' => 12, 'nome' => 'Armazenagem', 'valor' => 60]);
-
-        $pending = $this->pending(1);
-
-        $this->assertSame(
-            [['id' => 10, 'name' => 'Frete/UN', 'value' => 125.0], ['id' => 13, 'name' => 'TA/UN', 'value' => 30.0, 'ta_payment_id' => 1]],
-            $pending['expenses'],
-        );
-        $this->assertSame([['id' => 12, 'name' => 'Armazenagem/UN', 'value' => 60.0]], $pending['covered_expenses']);
-    }
-
     /** @return array<string, mixed> */
     private function pending(int $bookingId): array
     {

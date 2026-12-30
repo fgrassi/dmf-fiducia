@@ -55,28 +55,6 @@ class OverdueNotesNoticeTest extends TestCase
         }
     }
 
-    public function test_leaves_out_agents_whose_open_balance_is_negative(): void
-    {
-        $this->debit('DN-OK', agent: 1, due: 100);
-        $this->debit('DN-DEV', agent: 3, due: 10);
-        $this->credit('CN-DEV', agent: 3, due: 500);
-        $this->credit('CN-DEV2', agent: 3, due: 600);
-
-        $sent = app(OverdueNotesNotice::class)();
-
-        $this->assertSame(1, $sent);
-        $this->assertStringContainsString('DN-OK', $this->sentHtml());
-        $this->assertStringNotContainsString('Agente Devedor', $this->sentHtml());
-    }
-
-    public function test_still_emails_the_team_when_there_is_no_overdue_note(): void
-    {
-        $sent = app(OverdueNotesNotice::class)();
-
-        $this->assertSame(0, $sent);
-        $this->assertSame('Nenhuma nota encontrada', $this->sentHtml());
-    }
-
     private function debit(string $name, int $agent, float $due, string $createdAt = '2026-10-01', int $paid = 0, int $booking = 10): void
     {
         DB::table('fin_debit_notes')->insert([

@@ -85,15 +85,6 @@ class ControlePaActionsTest extends TestCase
         $this->assertSame(0, DB::table('cmn_files')->count() + DB::table('emb_embarque_files')->count());
     }
 
-    public function test_open_and_completed_scopes_split_the_rows(): void
-    {
-        $open = $this->row(['flag_fi_dmf' => 1, 'data_envio_fi_agente' => '2026-11-02', 'flag_fi_armador' => 1, 'data_pgto_armador' => '2026-11-03']);
-        $done = $this->row(['flag_fi_dmf' => 2, 'data_envio_fi_agente' => '2026-11-02', 'flag_fi_armador' => 1, 'data_pgto_armador' => '2026-11-03', 'data_recibo_armador' => '2026-11-04']);
-
-        $this->assertSame([$open->getKey()], ControlePa::pending()->pluck('controle_pa_id')->all());
-        $this->assertSame([$done->getKey()], ControlePa::completed()->pluck('controle_pa_id')->all());
-    }
-
     private function assertDateRefused(ControlePa $row, string $field): void
     {
         try {

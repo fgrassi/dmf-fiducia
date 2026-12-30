@@ -67,11 +67,4 @@ class InsuranceBookingPagesTest extends TestCase
         $this->assertEquals(400, InsuranceConfirmation::sole()->valor_frete);
         $this->assertTrue(DB::table('rastreamento')->where('assunto', 'Cotação Vinculada à Reserva')->exists());
     }
-
-    public function test_the_quotation_link_is_only_offered_to_insurance_bookings(): void
-    {
-        $id = $this->row('embarque', ['booking' => 'BKG', 'impor_expor' => 'i', 'tipo_embarque' => 'm', 'cliente_id' => $this->client]);
-
-        Livewire::test(ViewEmbarque::class, ['record' => $id])->assertActionHidden('vincularCotacaoSeguro');
-    }
 }

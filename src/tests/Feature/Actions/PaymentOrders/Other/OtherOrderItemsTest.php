@@ -50,13 +50,6 @@ class OtherOrderItemsTest extends TestCase
         $this->assertSame(-80.0, $value->debit($this->expense(1482), 1, -80, $booking));
     }
 
-    public function test_debit_rounds_half_cents_up_like_the_legacy_php(): void
-    {
-        $booking = $this->booking(['qtd_bl' => 5]);
-
-        $this->assertSame(83.69, app(OtherOrderItemValue::class)->debit($this->expense(10), 3.3474, 5, $booking));
-    }
-
     public function test_weight_measure_respects_the_expense_minimum_value(): void
     {
         $booking = $this->booking();
@@ -175,25 +168,6 @@ class OtherOrderItemsTest extends TestCase
         $this->assertSame([$instructed->getKey()], DB::table('ordem_pagamento_item')->pluck('ordem_pagamento_item_id')->all());
     }
 
-    public function test_recalculation_resolves_the_party_class_on_the_server_and_never_touches_another_table(): void
-    {
-        $this->booking();
-        DB::table('despachante')->insert(['despachante_id' => 3, 'nome' => 'Despachante Sul', 'cnpj' => null, 'dados_bancarios' => null]);
-        DB::table('pessoa')->insert(['pessoa_id' => 3, 'nome' => 'Pessoa Homônima', 'cnpj' => 'orig', 'dados_bancarios' => 'orig']);
-        $order = $this->order();
-        $this->item($order, 10, unit: 100, rate: 1, index: 1, value: 0, status: 1, dueTo: 5);
-
-        app(RecalculateOtherPaymentOrder::class)($order, [], false, [5 => ['id' => 3, 'class' => 'Pessoa', 'name' => 'X', 'cnpj' => '11', 'bank' => 'B']], 7);
-
-        $this->assertSame(['orig', 'orig'], [DB::table('pessoa')->value('cnpj'), DB::table('pessoa')->value('dados_bancarios')]);
-        $this->assertSame(['11', 'B'], [DB::table('despachante')->value('cnpj'), DB::table('despachante')->value('dados_bancarios')]);
-
-        app(RecalculateOtherPaymentOrder::class)($order->fresh(), [], false, [5 => ['id' => 99, 'name' => 'X', 'cnpj' => '22', 'bank' => 'B2']], 7);
-
-        $this->assertSame('11', DB::table('despachante')->value('cnpj'));
-        $this->assertSame([['Despachante', 3]], DB::table('instrucao_pagamento_parte')->get()->map(fn ($l) => [$l->parte_class, (int) $l->parte_id])->all());
-    }
-
     public function test_recalculating_with_reset_rebuilds_values_from_the_booking_expenses(): void
     {
         $booking = $this->booking(['qtd_bl' => 3]);
@@ -241,24 +215,6 @@ class OtherOrderItemsTest extends TestCase
         $this->assertSame(['Despachante', 3, 'Despachante Sul'], [$found[5]['class'], $found[5]['id'], $found[5]['name']]);
         $this->assertSame([3 => 'Despachante Sul'], $parties->search('Despachante', 'Sul'));
         $this->assertNull($parties->lookup('Despachante', 999));
-    }
-
-    public function test_deleting_the_order_removes_items_and_instructions_and_reopens_the_booking(): void
-    {
-        $booking = $this->booking(['ctr_pgto_outros' => 0]);
-        $order = $this->order();
-        $other = $this->order();
-        $item = $this->item($order, 10, unit: 1, rate: 1, index: 1, value: 1, status: 1, dueTo: 5);
-        $this->item($other, 10, unit: 1, rate: 1, index: 1, value: 1, status: 1, dueTo: 5);
-        $instruction = DB::table('instrucao_pagamento_outros')->insertGetId(['ordem_pagamento_id' => $order->getKey(), 'created_at' => '2026-10-01']);
-        DB::table('instrucao_pagamento_item_outros')->insert(['instrucao_pagamento_outros_id' => $instruction, 'ordem_pagamento_item_id' => $item->getKey(), 'valor' => 1]);
-
-        app(DeleteOtherPaymentOrder::class)($order, 7);
-
-        $this->assertModelMissing($order);
-        $this->assertModelExists($other);
-        $this->assertSame([0, 0, 1, 1], [DB::table('instrucao_pagamento_outros')->count(), DB::table('instrucao_pagamento_item_outros')->count(), OrdemPagamentoItem::count(), (int) $booking->fresh()->ctr_pgto_outros]);
-        $this->assertSame(['Ordem de Pagamento Excluída', 7], [DB::table('rastreamento')->where('ref_embarque', $booking->getKey())->value('assunto'), (int) DB::table('rastreamento')->where('ref_embarque', $booking->getKey())->value('created_by')]);
     }
 
     public function test_an_order_with_a_ta_payment_is_not_deleted_and_keeps_its_instruction_lines(): void

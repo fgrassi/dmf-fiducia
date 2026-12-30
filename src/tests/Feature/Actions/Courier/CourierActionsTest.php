@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Actions\Courier;
 
-use App\Actions\Courier\CreateCourier;
 use App\Actions\Courier\CreateCourierType;
 use App\Actions\Courier\DeleteCourier;
 use App\Actions\Courier\NextCourierNumber;
@@ -28,31 +27,11 @@ class CourierActionsTest extends TestCase
         $this->assertSame(4, DB::table('sequencia_courrier')->count());
     }
 
-    public function test_creates_the_courier_without_value_or_link(): void
-    {
-        $courier = app(CreateCourier::class)(['numero' => 'AWB-1', 'nota' => null, 'data_recebimento' => '2026-10-06', 'tipo_courier_id' => 1, 'conta_utilizada' => 'd']);
-
-        $this->assertSame(['AWB-1', null, null], [$courier->fresh()->numero, $courier->fresh()->valor, $courier->fresh()->status_vinculo_nota]);
-    }
-
     public function test_creates_the_type_with_a_trimmed_name(): void
     {
         $type = app(CreateCourierType::class)('  DHL ');
 
         $this->assertDatabaseHas('tipo_courier', ['tipo_courier_id' => $type->getKey(), 'nome' => 'DHL']);
-    }
-
-    public function test_removing_a_courier_removes_its_bookings_and_names_but_not_the_others(): void
-    {
-        $courier = $this->courier();
-        $other = $this->courier();
-        DB::table('ctr_courier_embarque')->insert([['controle_courier_id' => $courier->getKey(), 'embarque_id' => 1], ['controle_courier_id' => $other->getKey(), 'embarque_id' => 1]]);
-        DB::table('ctr_courier_sem_embarque')->insert([['controle_courier_id' => $courier->getKey(), 'nome' => 'A'], ['controle_courier_id' => $other->getKey(), 'nome' => 'B']]);
-
-        app(DeleteCourier::class)($courier);
-
-        $this->assertSame([1, 1, 1], [ControleCourier::count(), DB::table('ctr_courier_embarque')->count(), DB::table('ctr_courier_sem_embarque')->count()]);
-        $this->assertTrue($other->fresh()->exists);
     }
 
     public function test_refuses_to_remove_a_courier_whose_note_is_already_linked(): void

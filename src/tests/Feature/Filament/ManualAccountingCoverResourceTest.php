@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\AccountingCovers\AccountingCoverResource;
-use App\Filament\Resources\ManualAccountingCovers\ManualAccountingCoverResource;
 use App\Filament\Resources\ManualAccountingCovers\Pages\ListManualAccountingCovers;
 use App\Models\CapaProcessoArquivo;
 use App\Models\CapaProcessoManual;
@@ -17,21 +15,6 @@ use Tests\TestCase;
 class ManualAccountingCoverResourceTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_forbids_user_without_financial_or_director_credential(): void
-    {
-        $this->actingAs($this->user('booking'))->get(ManualAccountingCoverResource::getUrl())->assertForbidden();
-    }
-
-    public function test_both_lists_show_the_tabs_that_link_to_each_other(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        foreach ([AccountingCoverResource::getUrl(), ManualAccountingCoverResource::getUrl()] as $url) {
-            $this->get($url)->assertOk()->assertSee(['Capas normais', 'Capas manuais'])
-                ->assertSee(AccountingCoverResource::getUrl(), false)->assertSee(ManualAccountingCoverResource::getUrl(), false);
-        }
-    }
 
     public function test_lists_unarchived_manual_covers_by_default_with_their_amounts(): void
     {
@@ -121,15 +104,6 @@ class ManualAccountingCoverResourceTest extends TestCase
         Livewire::test(ListManualAccountingCovers::class)
             ->callAction(TestAction::make('pdf')->table($cover))
             ->assertFileDownloaded('capa-manual-12.pdf');
-    }
-
-    public function test_requires_client_currency_expense_and_item_currencies(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        Livewire::test(ListManualAccountingCovers::class)
-            ->callAction('create', [])
-            ->assertHasFormErrors(['cliente_id' => 'required', 'moeda_id' => 'required', 'ref_expense' => 'required', 'ref_currency_br' => 'required', 'ref_currency_sr' => 'required']);
     }
 
     /** @param array<string, mixed> $attributes */

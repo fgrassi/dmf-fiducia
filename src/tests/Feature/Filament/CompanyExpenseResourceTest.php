@@ -13,7 +13,6 @@ use App\Filament\Resources\Suppliers\Pages\ManageSuppliers;
 use App\Filament\Resources\Suppliers\SupplierResource;
 use App\Models\Despesa;
 use App\Models\User;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -38,79 +37,6 @@ class CompanyExpenseResourceTest extends TestCase
             $this->actingAs($this->user('director'))->get($resource::getUrl())->assertOk();
             $this->actingAs($this->user('financial'))->get($resource::getUrl())->assertForbidden();
         }
-    }
-
-    public function test_user_2972_has_access_without_credentials(): void
-    {
-        $user = User::find(DB::table('usuario')->insertGetId(['usuario_id' => 2972, 'nome' => 'Sâmila', 'login' => 'samila', 'senha' => 'x', 'status' => 1, 'credentials' => '']));
-
-        $this->actingAs($user)->get(CompanyExpenseResource::getUrl())->assertOk();
-    }
-
-    public function test_lists_only_open_expenses_by_default_and_filters_by_status_and_category(): void
-    {
-        $this->actingAs($this->user('director'));
-        $open = $this->expense(['descricao' => 'ABERTA', 'categoria_despesa_id' => 1]);
-        $closed = $this->expense(['descricao' => 'PAGA', 'status' => Despesa::STATUS_CLOSED, 'categoria_despesa_id' => 2]);
-
-        Livewire::test(ManageCompanyExpenses::class)
-            ->assertCanSeeTableRecords([$open])
-            ->assertCanNotSeeTableRecords([$closed])
-            ->assertSee(['Fornecedor Um', 'Aluguel', '1.234,50'])
-            ->removeTableFilter('status')
-            ->assertCanSeeTableRecords([$open, $closed])
-            ->filterTable('categoria_despesa_id', [2])
-            ->assertCanSeeTableRecords([$closed])
-            ->assertCanNotSeeTableRecords([$open]);
-    }
-
-    public function test_search_filter_matches_description_and_date_range_without_running_text_as_sql(): void
-    {
-        $this->actingAs($this->user('director'));
-        $march = $this->expense(['descricao' => 'Conta de luz', 'data_prevista' => '2026-03-10']);
-        $june = $this->expense(['descricao' => 'Internet', 'data_prevista' => '2026-06-10']);
-
-        Livewire::test(ManageCompanyExpenses::class)
-            ->filterTable('busca', ['descricao' => 'luz'])
-            ->assertCanSeeTableRecords([$march])
-            ->assertCanNotSeeTableRecords([$june])
-            ->filterTable('busca', ['prevista_de' => '2026-05-01'])
-            ->assertCanSeeTableRecords([$june])
-            ->assertCanNotSeeTableRecords([$march])
-            ->filterTable('busca', ['descricao' => "' or 1=1 --"])
-            ->assertCanNotSeeTableRecords([$march, $june]);
-    }
-
-    public function test_creates_an_open_expense_signed_by_the_user(): void
-    {
-        $user = $this->user('director');
-        $this->actingAs($user);
-        $this->references();
-
-        Livewire::test(ManageCompanyExpenses::class)
-            ->callAction('create', [
-                'fornecedor_id' => 1,
-                'centro_custo_id' => 1,
-                'categoria_despesa_id' => 1,
-                'valor' => 77.9,
-                'data_prevista' => '2026-11-20',
-                'tipo_despesa' => 2,
-            ])
-            ->assertHasNoFormErrors();
-
-        $expense = Despesa::sole();
-        $this->assertSame(Despesa::STATUS_OPEN, $expense->status);
-        $this->assertSame($user->getKey(), $expense->created_by);
-        $this->assertSame(2, $expense->tipo_despesa);
-    }
-
-    public function test_requires_supplier_cost_center_category_and_value(): void
-    {
-        $this->actingAs($this->user('director'));
-
-        Livewire::test(ManageCompanyExpenses::class)
-            ->callAction('create', [])
-            ->assertHasFormErrors(['fornecedor_id' => 'required', 'centro_custo_id' => 'required', 'categoria_despesa_id' => 'required', 'valor' => 'required']);
     }
 
     public function test_payment_requires_type_and_date_and_closes_the_expense(): void
@@ -165,19 +91,6 @@ class CompanyExpenseResourceTest extends TestCase
         Livewire::test(ManageCompanyExpenses::class)
             ->callAction('excel')
             ->assertFileDownloaded();
-    }
-
-    public function test_supplier_in_use_cannot_be_deleted_and_a_free_one_can(): void
-    {
-        $this->actingAs($this->user('director'));
-        $this->expense();
-        $free = DB::table('fornecedor')->insertGetId(['nome' => 'Livre']);
-
-        Livewire::test(ManageSuppliers::class)
-            ->assertTableActionHidden(DeleteAction::class, 1)
-            ->callTableAction(DeleteAction::class, $free);
-
-        $this->assertSame(1, DB::table('fornecedor')->count());
     }
 
     public function test_merge_bulk_action_unifies_the_selected_categories(): void

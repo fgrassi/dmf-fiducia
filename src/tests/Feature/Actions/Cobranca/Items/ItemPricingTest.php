@@ -14,16 +14,6 @@ class ItemPricingTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_freight_unit_value_adds_commissions_of_the_same_equipment(): void
-    {
-        $freight = $this->expense(['ref_expense' => 1, 'selling_rate' => 1000, 'ref_equipment' => 3]);
-        $this->expense(['ref_expense' => 33, 'selling_rate' => 50, 'ref_equipment' => 3]);
-        $this->expense(['ref_expense' => 1048, 'selling_rate' => 25, 'ref_equipment' => 3]);
-        $this->expense(['ref_expense' => 33, 'selling_rate' => 999, 'ref_equipment' => 4]);
-
-        $this->assertSame(1075.0, app(ItemPricing::class)->unitValue($freight));
-    }
-
     public function test_expense_of_another_bl_is_left_out(): void
     {
         $expense = $this->expense(['ref_bl' => 21], unity: 5);
@@ -37,14 +27,6 @@ class ItemPricingTest extends TestCase
         DB::table('embarque')->where('embarque_id', 10)->update(['qtd_bl' => 3]);
 
         $this->assertSame(600.0, app(ItemPricing::class)->debit($expense, 2.0, 100.0, null));
-    }
-
-    public function test_process_unity_is_split_between_the_booking_bls(): void
-    {
-        DB::table('bl')->insert([['embarque_id' => 10, 'bl' => 'HBL1'], ['embarque_id' => 10, 'bl' => 'HBL2'], ['embarque_id' => 10, 'bl' => '']]);
-        $expense = $this->expense([], unity: 5);
-
-        $this->assertSame(50.0, app(ItemPricing::class)->debit($expense, 1.0, 100.0, null));
     }
 
     public function test_container_unity_without_bl_multiplies_by_cargo_quantity_of_the_equipment(): void

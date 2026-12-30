@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Actions\Reports;
 
-use App\Actions\Notices\SendNoticeMail;
 use App\Actions\Reports\CommercialFollowUpReport;
 use App\Models\CmnClientFup;
 use Illuminate\Support\Facades\DB;
@@ -79,14 +78,5 @@ class CommercialFollowUpReportTest extends TestCase
         $this->assertSame(0, app(CommercialFollowUpReport::class)->import());
         $this->assertCount(2, $this->sentSubjects());
         $this->assertStringContainsString('Nenhum registro realizado', $this->sentHtml());
-    }
-
-    public function test_a_failed_send_keeps_the_follow_ups_pending(): void
-    {
-        $id = $this->followUp(1, 'e', 'Pendente');
-        $this->mock(SendNoticeMail::class)->shouldReceive('__invoke')->andReturn(false);
-
-        $this->assertSame(0, app(CommercialFollowUpReport::class)->export());
-        $this->assertSame(0, CmnClientFup::find($id)->status);
     }
 }

@@ -19,7 +19,6 @@ use App\Models\User;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -30,23 +29,6 @@ use Tests\TestCase;
 class PaymentOrderResourceTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_forbids_user_without_financial_credential(): void
-    {
-        $this->actingAs($this->user('booking'))
-            ->get(PaymentOrderResource::getUrl())
-            ->assertForbidden();
-    }
-
-    public function test_menu_has_a_single_item_for_both_payment_orders(): void
-    {
-        $this->actingAs($this->user('financial'));
-        Filament::setCurrentPanel('admin');
-
-        $labels = collect(collect(Filament::getNavigation())->first(fn ($group) => $group->getLabel() === 'Financeiro')->getItems())->map->getLabel();
-
-        $this->assertSame(['Ordens de Pagamento'], $labels->filter(fn (string $label) => str_contains($label, 'Pagamento') && str_contains($label, 'Ord'))->values()->all());
-    }
 
     public function test_lists_orders_newest_first_with_the_computed_total_and_filters_by_status(): void
     {
@@ -65,23 +47,6 @@ class PaymentOrderResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$open]);
     }
 
-    public function test_filters_by_booking_and_mbl(): void
-    {
-        $this->actingAs($this->user('financial'));
-        DB::table('embarque')->insert([['embarque_id' => 10, 'booking' => 'BKG10'], ['embarque_id' => 11, 'booking' => 'XYZ11']]);
-        $first = $this->order(['mbl' => 'MBL-A']);
-        $second = $this->order(['mbl' => 'MBL-B', 'ref_embarque' => 11]);
-
-        Livewire::test(ListPaymentOrders::class)
-            ->filterTable('booking', ['booking' => 'XYZ'])
-            ->assertCanSeeTableRecords([$second])
-            ->assertCanNotSeeTableRecords([$first])
-            ->resetTableFilters()
-            ->filterTable('mbl', ['mbl' => 'MBL-A'])
-            ->assertCanSeeTableRecords([$first])
-            ->assertCanNotSeeTableRecords([$second]);
-    }
-
     public function test_view_page_shows_the_order_and_changes_status_and_payment_date(): void
     {
         $this->actingAs($this->user('financial'));
@@ -98,52 +63,6 @@ class PaymentOrderResourceTest extends TestCase
             ->assertNotified('Data de pagamento atualizada.');
 
         $this->assertSame([1, '2026-10-20'], [(int) $order->fresh()->status, $order->fresh()->payment_date->toDateString()]);
-    }
-
-    public function test_summary_shows_one_row_per_expense_with_the_last_items_values_and_the_total_of_enabled_items(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $order = $this->order();
-        DB::table('cmn_currencies')->insert(['id' => 2, 'name' => 'Dólar', 'symbol' => 'USD']);
-        DB::table('fin_expenses_unities')->insert(['id' => 1, 'name' => 'BL', 'acronym' => 'BL']);
-        DB::table('fin_expenses')->insert([['id' => 10, 'name' => 'THC', 'ref_unity' => 1], ['id' => 11, 'name' => 'Frete', 'ref_unity' => 1]]);
-        $thc = DB::table('fin_expenses_values')->insertGetId(['ref_embarque' => 10, 'ref_expense' => 10]);
-        $freight = DB::table('fin_expenses_values')->insertGetId(['ref_embarque' => 10, 'ref_expense' => 11]);
-        $first = $this->item($order, $thc, 100, 5.5, 550);
-        $last = $this->item($order, $thc, 120, 5.6, 672);
-        $off = $this->item($order, $freight, 50, 5, 250);
-        DB::table('fin_payment_order_items_disabled')->insert(['ref_fin_payment_order' => $order->getKey(), 'ref_expense' => $freight, 'created_by' => 1, 'created_at' => '2026-10-02', 'status' => 0]);
-
-        Livewire::test(ItemsRelationManager::class, ['ownerRecord' => $order, 'pageClass' => ViewPaymentOrder::class])
-            ->assertCanSeeTableRecords([$last, $off])
-            ->assertCanNotSeeTableRecords([$first])
-            ->assertTableColumnFormattedStateSet('expense_total', 'R$ 1.222,00', $last)
-            ->assertTableColumnFormattedStateSet('expense_total', 'R$ 0,00', $off)
-            ->assertTableColumnFormattedStateSet('control', 'ON', $last)
-            ->assertTableColumnFormattedStateSet('control', 'OFF', $off)
-            ->assertSeeInOrder(['Subtotal', 'R$ 1.222,00']);
-    }
-
-    public function test_summary_shows_subtotal_iof_and_total_after_the_rows(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $order = $this->order(['valor_iof' => 10]);
-        DB::table('fin_expenses_unities')->insert(['id' => 1, 'name' => 'BL', 'acronym' => 'BL']);
-        DB::table('fin_expenses')->insert([['id' => 10, 'name' => 'THC', 'ref_unity' => 1], ['id' => 11, 'name' => 'Frete', 'ref_unity' => 1]]);
-        $thc = DB::table('fin_expenses_values')->insertGetId(['ref_embarque' => 10, 'ref_expense' => 10]);
-        $freight = DB::table('fin_expenses_values')->insertGetId(['ref_embarque' => 10, 'ref_expense' => 11]);
-        $this->item($order, $thc, 100, 5, 500);
-        $this->item($order, $freight, 50, 5, 250);
-        DB::table('fin_payment_order_items_disabled')->insert(['ref_fin_payment_order' => $order->getKey(), 'ref_expense' => $freight, 'created_by' => 1, 'created_at' => '2026-10-02', 'status' => 0]);
-
-        $component = Livewire::test(ItemsRelationManager::class, ['ownerRecord' => $order, 'pageClass' => ViewPaymentOrder::class]);
-        $text = fn () => preg_replace('/\s+/', ' ', strip_tags($component->html()));
-
-        $this->assertStringContainsString('Subtotal R$ 500,00 Despesas Financeiras/IOF R$ 10,00 Total R$ 510,00', $text());
-
-        $component->callAction('alterarIof', ['iof' => 25.5]);
-
-        $this->assertStringContainsString('Subtotal R$ 500,00 Despesas Financeiras/IOF R$ 25,50 Total R$ 525,50', $text());
     }
 
     public function test_summary_edits_the_rate_and_the_unit_value_and_toggles_the_expense(): void

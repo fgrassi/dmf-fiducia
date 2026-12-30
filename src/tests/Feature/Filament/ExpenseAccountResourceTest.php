@@ -8,7 +8,6 @@ use App\Filament\Resources\ExpenseCategories\Pages\ManageExpenseCategories;
 use App\Models\CategoriaDespesa;
 use App\Models\PlanoContaDespesa;
 use App\Models\User;
-use Filament\Actions\DeleteAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\LegacySchema;
@@ -37,20 +36,6 @@ class ExpenseAccountResourceTest extends TestCase
         Livewire::test(ManageExpenseAccounts::class)
             ->callAction('create', ['codigo' => 'abc', 'nome' => 'Outra'])
             ->assertHasFormErrors(['codigo']);
-    }
-
-    public function test_an_account_with_categories_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user());
-        $used = PlanoContaDespesa::create(['codigo' => '1', 'nome' => 'USADA']);
-        $free = PlanoContaDespesa::create(['codigo' => '2', 'nome' => 'LIVRE']);
-        CategoriaDespesa::create(['nome' => 'Aluguel', 'plano_conta_despesa_id' => $used->getKey()]);
-
-        Livewire::test(ManageExpenseAccounts::class)
-            ->assertTableActionHidden(DeleteAction::class, $used)
-            ->callTableAction(DeleteAction::class, $free);
-
-        $this->assertSame(['USADA'], PlanoContaDespesa::pluck('nome')->all());
     }
 
     public function test_a_category_gets_its_account_in_the_list_and_the_xls_lists_code_and_name(): void

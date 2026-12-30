@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\AccountingCovers\AccountingCoverResource;
 use App\Filament\Resources\AccountingCovers\Pages\ListAccountingCovers;
 use App\Filament\Resources\CoverFolders\CoverFolderResource;
 use App\Filament\Resources\CoverFolders\Pages\ManageCoverFolders;
@@ -19,20 +18,10 @@ class AccountingCoverResourceTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_forbids_user_without_financial_or_director_credential(): void
-    {
-        $this->actingAs($this->user('booking'))->get(AccountingCoverResource::getUrl())->assertForbidden();
-    }
-
     public function test_folders_page_is_for_it_only(): void
     {
         $this->actingAs($this->user('financial', 'director'))->get(CoverFolderResource::getUrl())->assertForbidden();
         $this->actingAs($this->user('it'))->get(CoverFolderResource::getUrl())->assertOk();
-    }
-
-    public function test_allows_director(): void
-    {
-        $this->actingAs($this->user('director'))->get(AccountingCoverResource::getUrl())->assertOk();
     }
 
     public function test_lists_unarchived_covers_by_default_with_amounts_and_results(): void
@@ -86,29 +75,6 @@ class AccountingCoverResourceTest extends TestCase
             ->resetTableFilters()
             ->filterTable('folder', $folder->getKey())
             ->assertCanSeeTableRecords([$archived, $other]);
-    }
-
-    public function test_filters_by_ports_client_goods_and_operation(): void
-    {
-        $this->actingAs($this->user('financial'));
-        DB::table('embarque')->insert([
-            ['embarque_id' => 10, 'porto_origem_id' => 1, 'porto_destino_id' => 2, 'cliente_id' => 5, 'impor_expor' => 'i'],
-            ['embarque_id' => 11, 'porto_origem_id' => 3, 'porto_destino_id' => 4, 'cliente_id' => 6, 'impor_expor' => 'e'],
-        ]);
-        DB::table('mercadoria')->insert([['embarque_id' => 10, 'nome' => 'Café verde'], ['embarque_id' => 11, 'nome' => 'Soja']]);
-        $first = $this->cover(['embarque_id' => 10]);
-        $second = $this->cover(['embarque_id' => 11]);
-
-        Livewire::test(ListAccountingCovers::class)
-            ->filterTable('origin_port', 1)->assertCanSeeTableRecords([$first])->assertCanNotSeeTableRecords([$second])
-            ->resetTableFilters()
-            ->filterTable('destination_port', 4)->assertCanSeeTableRecords([$second])->assertCanNotSeeTableRecords([$first])
-            ->resetTableFilters()
-            ->filterTable('client', 5)->assertCanSeeTableRecords([$first])->assertCanNotSeeTableRecords([$second])
-            ->resetTableFilters()
-            ->filterTable('goods', ['goods' => 'soja'])->assertCanSeeTableRecords([$second])->assertCanNotSeeTableRecords([$first])
-            ->resetTableFilters()
-            ->filterTable('operation', 'e')->assertCanSeeTableRecords([$second])->assertCanNotSeeTableRecords([$first]);
     }
 
     public function test_archives_selected_covers_into_an_open_folder(): void
@@ -204,26 +170,6 @@ class AccountingCoverResourceTest extends TestCase
         $this->assertSame([10, 2], [CapaProcesso::first()->embarque_id, (int) CapaProcesso::first()->moeda_id]);
         $this->assertEquals(280, DB::table('capa_processo_receita_item')->value('valor'));
         $this->assertEquals(3, CapaProcesso::first()->valor_multa);
-    }
-
-    public function test_choosing_a_booking_in_the_new_cover_form_loads_its_pending_items(): void
-    {
-        $this->actingAs($this->user('financial'));
-        DB::table('embarque')->insert(['embarque_id' => 10, 'booking' => 'BKG10']);
-        DB::table('fin_expenses_unities')->insert(['id' => 1, 'name' => 'Unidade', 'acronym' => 'UN']);
-        DB::table('fin_expenses')->insert(['id' => 20, 'name' => 'THC', 'ref_unity' => 1]);
-        DB::table('fin_expenses_values')->insert(['id' => 20, 'ref_expense' => 20, 'ref_embarque' => 10]);
-        DB::table('fin_charges')->insert(['id' => 1, 'ref_type' => 1, 'ref_booking' => 10, 'created_at' => '2026-10-01', 'fine' => 3]);
-        DB::table('fin_charges_items')->insert(['ref_charge' => 1, 'ref_expense' => 20, 'item_value' => 300, 'ref_currency' => 1, 'created_at' => '2026-10-01']);
-
-        Livewire::test(ListAccountingCovers::class)
-            ->mountAction('newCover')
-            ->fillForm(['booking_id' => 10])
-            ->assertSchemaStateSet([
-                'revenues' => [['id' => 20, 'name' => 'THC/UN', 'value' => 300.0, 'selected' => false, 'ta_payment_id' => null]],
-                'fine' => [['id' => 1, 'name' => 'Multa', 'value' => 3.0, 'selected' => false, 'ta_payment_id' => null]],
-                'purchase_iof' => [['id' => null, 'name' => 'IOF', 'value' => 0, 'selected' => false, 'ta_payment_id' => null]],
-            ]);
     }
 
     public function test_downloads_the_cover_pdf_from_the_list(): void

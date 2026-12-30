@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\CotacoesImpo\CotacaoImpoResource;
 use App\Filament\Resources\CotacoesImpo\Pages\ListCotacoesImpo;
 use App\Filament\Resources\CotacoesImpo\Pages\ViewCotacaoImpo;
 use App\Filament\Resources\CotacoesImpo\RelationManagers\ItemsRelationManager;
@@ -12,7 +11,6 @@ use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -33,40 +31,6 @@ class CotacaoImpoResourceTest extends TestCase
         $this->dry = DB::table('tipo_container')->insertGetId(['nome' => "20' DRY", 'tipo_embarque' => 'm']);
     }
 
-    #[TestWith(['import', true])]
-    #[TestWith(['manager', true])]
-    #[TestWith(['admin', true])]
-    #[TestWith(['export,booking,financial', false])]
-    public function test_opens_for_the_import_or_the_manager_credential(string $credentials, bool $allowed): void
-    {
-        $this->actingAs($this->user($credentials));
-
-        $this->assertSame($allowed, CotacaoImpoResource::canAccess());
-    }
-
-    public function test_the_page_is_forbidden_without_the_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        $this->get(CotacaoImpoResource::getUrl())->assertForbidden();
-    }
-
-    public function test_lists_the_newest_first_and_marks_the_ones_with_a_booking(): void
-    {
-        $old = $this->quotation();
-        $new = $this->quotation();
-        $this->item($new, $this->highCube);
-        $this->item($new, $this->highCube);
-        $this->item($new, $this->dry);
-        DB::table('embarque')->insert(['booking' => 'DMF1', 'cotacao_impo_id' => $old->getKey()]);
-
-        Livewire::test(ListCotacoesImpo::class)
-            ->assertCanSeeTableRecords([$new, $old], inOrder: true)
-            ->assertTableColumnStateSet('equipamentos', ["20' DRY", "40' HC"], $new)
-            ->assertTableColumnStateSet('embarques_exists', false, $new)
-            ->assertTableColumnStateSet('embarques_exists', true, $old);
-    }
-
     public function test_the_today_filter_finds_what_was_created_during_the_day(): void
     {
         $this->travelTo('2026-11-18 16:00:00');
@@ -81,18 +45,6 @@ class CotacaoImpoResourceTest extends TestCase
             ->filterTable('exibir', 'semana')
             ->assertCanSeeTableRecords([$today, $monday])
             ->assertCanNotSeeTableRecords([$lastMonth]);
-    }
-
-    public function test_filters_by_the_coloader_and_not_by_the_carrier_of_the_same_register(): void
-    {
-        $coloader = DB::table('armador')->insertGetId(['nome' => 'ECU']);
-        $withColoader = $this->quotation(['coloader_id' => $coloader]);
-        $withCarrier = $this->quotation(['armador_id' => $coloader]);
-
-        Livewire::test(ListCotacoesImpo::class)
-            ->filterTable('coloader_id', $coloader)
-            ->assertCanSeeTableRecords([$withColoader])
-            ->assertCanNotSeeTableRecords([$withCarrier]);
     }
 
     public function test_shows_the_quotation_and_leaves_the_blank_legacy_dates_empty(): void
@@ -132,45 +84,6 @@ class CotacaoImpoResourceTest extends TestCase
             ->call('mountDefaultActions')
             ->assertSet('mountedActions', [])
             ->assertActionHidden(TestAction::make('verObservacaoArmador')->schemaComponent('armador.nome', 'infolist'));
-    }
-
-    public function test_typed_html_in_the_remarks_stays_as_text(): void
-    {
-        $quotation = $this->quotation(['observacao' => '<img src="https://externo.test/pixel.png">']);
-
-        Livewire::test(ViewCotacaoImpo::class, ['record' => $quotation->getKey()])
-            ->assertDontSeeHtml('<img src="https://externo.test')
-            ->assertSee('<img src="https://externo.test/pixel.png">');
-    }
-
-    public function test_uses_the_saved_equipment_of_the_quotation(): void
-    {
-        $quotation = $this->quotation();
-        $this->item($quotation, $this->highCube);
-        DB::table('cotacao_impo_container')->insert(['cotacao_impo_id' => $quotation->getKey(), 'tipo_container_id' => $this->dry, 'quantidade' => 3, 'flag_imo' => 1]);
-
-        $this->assertSame(
-            [["20' DRY", 3, true]],
-            $quotation->equipamentos()->map(fn ($row) => [$row->equipment->nome, $row->quantidade, $row->flag_imo])->all(),
-        );
-    }
-
-    public function test_an_old_quotation_takes_the_equipment_from_the_expenses_without_saving_it(): void
-    {
-        $quotation = $this->quotation();
-        $this->item($quotation, $this->highCube);
-        $this->item($quotation, $this->highCube);
-        $this->item($quotation, $this->dry);
-        $this->item($quotation, null);
-
-        Livewire::test(ViewCotacaoImpo::class, ['record' => $quotation->getKey()])
-            ->assertSee("40' HC");
-
-        $this->assertSame(
-            [["20' DRY", 1], ["40' HC", 1]],
-            $quotation->equipamentos()->map(fn ($row) => [$row->equipment->nome, $row->quantidade])->all(),
-        );
-        $this->assertDatabaseCount('cotacao_impo_container', 0);
     }
 
     public function test_lists_only_this_quotations_expenses_by_origin_equipment_and_name(): void

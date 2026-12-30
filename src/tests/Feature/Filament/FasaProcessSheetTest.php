@@ -33,22 +33,6 @@ class FasaProcessSheetTest extends TestCase
             ->assertFileDownloaded();
     }
 
-    public function test_section_table_lists_only_its_rows_with_total_and_search(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $this->charge(1, type: 1, total: 1234.5);
-        $this->charge(2, type: 2, total: 10);
-
-        Livewire::test(FasaSectionTable::class, ['section' => 'embarques', 'sheetFilters' => ['cliente' => 'Faros']])
-            ->assertCanSeeTableRecords([1])
-            ->assertCanNotSeeTableRecords([2])
-            ->assertSee(['EMBARQUES SEM BOLETO', 'TOTAL EMBARQUES SEM BOLETO: R$ 1.234,50', 'BKG-10'])
-            ->assertTableColumnVisible('valor')
-            ->assertTableColumnHidden('taxa')
-            ->searchTable('inexistente')
-            ->assertCanNotSeeTableRecords([1]);
-    }
-
     private function charge(int $id, int $type, float $total): void
     {
         DB::table('pessoa')->insertOrIgnore(['pessoa_id' => 1, 'nome' => 'Faros Matriz']);

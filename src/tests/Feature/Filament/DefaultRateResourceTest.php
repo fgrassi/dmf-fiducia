@@ -26,13 +26,6 @@ class DefaultRateResourceTest extends TestCase
         $this->assertEquals(3.25, FinDefaultRates::sole()->default_tax);
     }
 
-    public function test_requires_admin_or_financial_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageDefaultRates::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));

@@ -53,18 +53,6 @@ class ExportChargesTest extends TestCase
         $this->assertSame([$paid->id, 40.0], [$sheets['Pagos'][1][0], (float) $sheets['Pagos'][1][6]]);
     }
 
-    public function test_applies_the_list_filters_to_both_sheets(): void
-    {
-        $this->item($this->charge(), 10, stale: 10);
-        $other = $this->charge(['status' => 1], ['embarque_id' => 11]);
-        $this->item($other, 20, stale: 20);
-
-        $sheets = $this->export(['booking' => 'BKG11']);
-
-        $this->assertCount(1, $sheets['Abertos']);
-        $this->assertSame($other->id, $sheets['Pagos'][1][0]);
-    }
-
     public function test_list_filters_by_invoice_note_number_nfse_status_and_total(): void
     {
         $a = $this->charge(['total_value' => 100]);

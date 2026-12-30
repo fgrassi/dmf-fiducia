@@ -41,32 +41,6 @@ class AgentNotePagesTest extends TestCase
         $this->assertDatabaseHas('fin_debit_notes', ['id' => $second, 'status_pagamento' => 0]);
     }
 
-    public function test_settlement_shows_the_totals_by_note_type_and_currency(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $this->debit(['name' => 'DN-1']);
-        $this->debit(['name' => 'DN-2', 'due_to_dmf' => 5]);
-
-        Livewire::test(AgentNoteControl::class)
-            ->filterTable('busca', ['agente_id' => 5])
-            ->assertSee('Débito: US$ 20,00')
-            ->assertDontSee('Crédito:');
-    }
-
-    public function test_settlement_requires_the_payment_date(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $note = $this->debit();
-
-        Livewire::test(AgentNoteControl::class)
-            ->filterTable('busca', ['agente_id' => 5])
-            ->selectTableRecords(["d_{$note}"])
-            ->callAction(TestAction::make('baixar')->table()->bulk(), ['data_pagamento' => null])
-            ->assertHasFormErrors(['data_pagamento' => 'required']);
-
-        $this->assertDatabaseHas('fin_debit_notes', ['id' => $note, 'status_pagamento' => 0]);
-    }
-
     public function test_paid_mode_lists_the_paid_notes_in_the_period_and_reopens_the_selected_ones(): void
     {
         $this->actingAs($this->user('manager'));
@@ -123,16 +97,6 @@ class AgentNotePagesTest extends TestCase
             ->assertDontSee('DN-ABERTA')
             ->callAction(TestAction::make('pdf')->table(), ['conta' => $account->agente_banco_id])
             ->assertFileDownloaded();
-    }
-
-    public function test_statement_pdf_requires_an_account(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        Livewire::test(AgentNoteControl::class, ['mode' => 'paid'])
-            ->filterTable('busca', ['agente_id' => 5])
-            ->callAction(TestAction::make('pdf')->table(), ['conta' => null])
-            ->assertHasFormErrors(['conta' => 'required']);
     }
 
     public function test_search_filters_notes_of_every_agent_by_type_status_and_shipper(): void

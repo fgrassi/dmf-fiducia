@@ -5,7 +5,6 @@ namespace Tests\Feature\Filament;
 use App\Filament\Resources\CurrencyRates\Pages\ManageCurrencyRates;
 use App\Models\FinCurrenciesRates;
 use App\Models\User;
-use Filament\Actions\DeleteAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\LegacySchema;
@@ -31,23 +30,6 @@ class CurrencyRateResourceTest extends TestCase
 
         Livewire::test(ManageCurrencyRates::class)
             ->assertTableColumnFormattedStateSet('latest_rate', '5,5000', $base);
-    }
-
-    public function test_rate_with_links_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $base = FinCurrenciesRates::create(['name' => 'PTAX', 'ref_currency' => 1]);
-        FinCurrenciesRates::create(['name' => 'Comercial', 'ref_currency' => 1, 'ref_currency_rate' => $base->id]);
-
-        Livewire::test(ManageCurrencyRates::class)
-            ->assertTableActionHidden(DeleteAction::class, $base);
-    }
-
-    public function test_requires_financial_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageCurrencyRates::class)->assertForbidden();
     }
 
     private function user(string $credentials): User

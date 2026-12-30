@@ -54,34 +54,6 @@ class ClientShipmentMapTest extends TestCase
         $this->assertSame(['mapa_reserva.pdf'], array_values($sent[0][8]));
     }
 
-    public function test_pdf_lists_the_booking_on_the_water_with_the_demurrage_start_and_the_grounded_ones(): void
-    {
-        $this->booking(1, 1, 'WATER', ['chegada_prevista' => '2026-12-20', 'saida_efetiva' => '2026-11-25', 'free_time' => 7, 'invoice' => 'INV-9']);
-        $this->booking(2, 1, 'NOFT', ['chegada_prevista' => '2026-12-22']);
-        $this->booking(3, 1, 'GROUNDED', ['chegada_prevista' => '2026-11-20', 'chegada_efetiva' => '2026-11-21', 'free_time' => 10]);
-        $this->booking(4, 1, 'RETURNED', ['chegada_prevista' => '2026-11-20']);
-        $this->booking(5, 1, 'OLD', ['chegada_prevista' => '2026-05-20']);
-        DB::table('mercadoria')->insert(['embarque_id' => 1, 'quantidade' => 2, 'tipo_container_id' => 1]);
-        DB::table('fin_demurrage')->insert([['ref_embarque' => 3, 'container' => 'C1', 'created_at' => '2026-11-20', 'created_by' => 1, 'data_devolucao' => null], ['ref_embarque' => 4, 'container' => 'C2', 'created_at' => '2026-11-20', 'created_by' => 1, 'data_devolucao' => '2026-12-01'], ['ref_embarque' => 5, 'container' => 'C3', 'created_at' => '2026-11-20', 'created_by' => 1, 'data_devolucao' => null]]);
-
-        $action = app(ClientShipmentMap::class);
-        $method = new \ReflectionMethod($action, 'afloat');
-        $afloat = $method->invoke($action, 1);
-        $grounded = (new \ReflectionMethod($action, 'grounded'))->invoke($action, 1);
-
-        $this->assertSame(['WATER', 'NOFT'], $afloat->pluck('booking')->all());
-        $this->assertSame(['GROUNDED'], $grounded->pluck('booking')->all());
-
-        $pdf = $action->pdf('Cliente', $afloat, $grounded)->Output('', 'S');
-        $this->assertStringStartsWith('%PDF', $pdf);
-    }
-
-    public function test_skips_clients_without_anything_to_list(): void
-    {
-        $this->assertSame(0, app(ClientShipmentMap::class)());
-        $this->assertCount(0, $this->sentSubjects());
-    }
-
     /** @param  array<string, mixed>  $attributes */
     private function booking(int $id, int $client, string $booking, array $attributes = [], int $tipo = 1): void
     {

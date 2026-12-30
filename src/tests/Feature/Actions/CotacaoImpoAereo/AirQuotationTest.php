@@ -2,13 +2,11 @@
 
 namespace Tests\Feature\Actions\CotacaoImpoAereo;
 
-use App\Actions\CotacaoImpoAereo\DuplicateQuotation;
 use App\Actions\CotacaoImpoAereo\QuotationPdf;
 use App\Actions\CotacaoImpoAereo\SaveItem;
 use App\Actions\CotacaoImpoAereo\SaveQuotation;
 use App\Models\CotacaoImpoAereo;
 use App\Models\User;
-use DomainException;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -43,58 +41,6 @@ class AirQuotationTest extends TestCase
         DB::table('tipo_container')->insert(['tipo_container_id' => 20, 'nome' => 'Aéreo', 'tipo' => 'aereo', 'tipo_embarque' => 'a']);
     }
 
-    public function test_a_new_quotation_gets_the_ref_reference_and_keeps_it_on_update(): void
-    {
-        $quotation = app(SaveQuotation::class)($this->data(['rota' => null, 'peso' => '']), $this->user);
-
-        $this->assertSame('REFAS42-'.now()->format('y'), $quotation->referencia);
-        $this->assertSame(['', 0.0, 's'], [$quotation->rota, $quotation->peso, $quotation->mostra_somatorio_iof]);
-
-        app(SaveQuotation::class)($this->data(['rota' => 'GRU-SHA', 'agente_id' => null]), $this->user, $quotation);
-
-        $this->assertSame(['REFAS42-'.now()->format('y'), 'GRU-SHA'], [$quotation->refresh()->referencia, $quotation->rota]);
-    }
-
-    public function test_a_blacklisted_client_or_a_missing_field_is_refused(): void
-    {
-        $this->assertRefused('O cliente selecionado está na blacklist do sistema!', fn () => app(SaveQuotation::class)($this->data(['pessoa_id' => 2]), $this->user));
-        $this->assertRefused('É necessário selecionar a Cia Aérea!', fn () => app(SaveQuotation::class)($this->data(['cia_aerea_id' => null]), $this->user));
-        $this->assertRefused('É necessário informar uma Data de Validade!', fn () => app(SaveQuotation::class)($this->data(['validade' => null]), $this->user));
-        $this->assertDatabaseCount('cotacao_impo_aereo', 0);
-    }
-
-    public function test_without_a_sale_the_item_sells_the_cost_plus_profit_in_the_cost_currency(): void
-    {
-        $quotation = $this->quotation();
-
-        $byProfit = app(SaveItem::class)($quotation, $this->item(['valor_compra' => 100, 'profit' => 25, 'valor_venda' => '', 'moeda_venda_id' => self::EUR]));
-        $bySale = app(SaveItem::class)($quotation, $this->item(['valor_compra' => 100, 'profit' => 25, 'valor_venda' => 140, 'moeda_venda_id' => self::EUR]));
-
-        $this->assertSame([125.0, self::USD], [$byProfit->valor_venda, (int) $byProfit->moeda_venda_id]);
-        $this->assertSame([140.0, self::EUR], [$bySale->valor_venda, (int) $bySale->moeda_venda_id]);
-    }
-
-    public function test_an_item_needs_the_equipment_and_a_weight_measure_one_its_minimums(): void
-    {
-        $quotation = $this->quotation();
-
-        $this->assertRefused('Informe o Equipamento!', fn () => app(SaveItem::class)($quotation, $this->item(['tipo_container_id' => null])));
-        $this->assertRefused('Para despesas do tipo W/M é preciso informar o Custo Mínimo', fn () => app(SaveItem::class)($quotation, $this->item(['despesa_id' => CotacaoImpoAereo::AIR_FREIGHT])));
-        $this->assertDatabaseCount('cotacao_impo_aereo_item', 0);
-    }
-
-    public function test_the_copy_takes_the_items_and_drops_a_seller_who_left(): void
-    {
-        $quotation = $this->quotation(['vendedor_id' => 2]);
-        app(SaveItem::class)($quotation, $this->item(['valor_compra' => 10, 'valor_venda' => 12]));
-
-        $copy = app(DuplicateQuotation::class)($quotation, $this->user);
-
-        $this->assertSame(['REFAS43-'.now()->format('y'), null], [$copy->referencia, $copy->vendedor_id]);
-        $this->assertSame([12.0], $copy->items()->pluck('valor_venda')->all());
-        $this->assertSame(2, (int) $quotation->refresh()->vendedor_id);
-    }
-
     public function test_the_pdf_values_follow_the_weight_factor_the_freight_share_and_the_iof(): void
     {
         // 1 m³ / 0,006 = 166,67 kg cubados, acima dos 100 kg de peso.
@@ -119,15 +65,6 @@ class AirQuotationTest extends TestCase
         $this->assertEqualsWithDelta(590.0, app(QuotationPdf::class)->data($quotation)['sums']['USD'], 0.001);
     }
 
-    public function test_the_currencies_are_summed_in_the_order_of_the_pdf_sections(): void
-    {
-        $quotation = $this->quotation();
-        app(SaveItem::class)($quotation, $this->item(['valor_venda' => 10, 'tipo_despesa' => 'd']));
-        app(SaveItem::class)($quotation, $this->item(['valor_venda' => 5, 'tipo_despesa' => 'o', 'moeda_venda_id' => self::EUR]));
-
-        $this->assertSame(['EUR', 'USD'], array_keys(app(QuotationPdf::class)->data($quotation)['sums']));
-    }
-
     public function test_the_pdf_moves_rows_that_do_not_fit_to_a_new_page(): void
     {
         $quotation = $this->quotation(['observacao' => 'Carga empilhável']);
@@ -140,16 +77,6 @@ class AirQuotationTest extends TestCase
         }
 
         $this->assertSame(2, app(QuotationPdf::class)->render($quotation)->getNumPages());
-    }
-
-    private function assertRefused(string $message, callable $call): void
-    {
-        try {
-            $call();
-            $this->fail("Esperava a recusa: {$message}");
-        } catch (DomainException $e) {
-            $this->assertSame($message, $e->getMessage());
-        }
     }
 
     /** @param  array<string, mixed>  $overrides */

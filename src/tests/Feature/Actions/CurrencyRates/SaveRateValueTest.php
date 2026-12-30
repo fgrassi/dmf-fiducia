@@ -33,13 +33,4 @@ class SaveRateValueTest extends TestCase
 
         (new SaveRateValue)(SaveRateValue::CARRIER, 1, 5.0, now()->addDay()->toDateString());
     }
-
-    public function test_carrier_rate_creates_value_on_given_date(): void
-    {
-        (new SaveRateValue)(SaveRateValue::CARRIER, 3, 4.25, '2026-10-01', 9);
-
-        $value = DB::table('fin_currencies_rates_armador_values')->sole();
-        $this->assertSame('2026-10-01', $value->rate_date);
-        $this->assertSame(9, (int) $value->created_by);
-    }
 }

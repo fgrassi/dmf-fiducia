@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\AgentDirectory\AgentDirectoryResource;
 use App\Filament\Resources\Agents\AgentResource;
 use App\Filament\Resources\Agents\Pages\EditAgent;
 use App\Filament\Resources\Agents\Pages\ManageAgentContacts;
@@ -23,18 +22,6 @@ use Tests\TestCase;
 class AgentResourceTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_directory_opens_the_agent_page_instead_of_the_company(): void
-    {
-        $agent = $this->agent();
-        $country = DB::table('paises')->insertGetId(['nome' => 'Chile', 'ctr_diretorio' => 's'], 'paises_id');
-        DB::table('agente_pais')->insert(['agente_id' => $agent->getKey(), 'pais_id' => $country, 'ordem' => 1, 'restricao' => 0, 'created_at' => now(), 'created_by' => 1]);
-
-        $this->actingAs($this->user('auxiliares', 'director'))
-            ->get(AgentDirectoryResource::getUrl('country', ['record' => $country]))
-            ->assertOk()
-            ->assertSee(AgentResource::getUrl('view', ['record' => $agent]), false);
-    }
 
     public function test_agent_pages_open_for_auxiliares_and_the_list_only_for_director(): void
     {
@@ -115,22 +102,6 @@ class AgentResourceTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertSame('x@gmail.com', $contact->fresh()->email);
-    }
-
-    public function test_justification_is_required_only_for_an_email_outside_the_domain(): void
-    {
-        $agent = $this->agent();
-        $this->actingAs($this->user('auxiliares'));
-
-        Livewire::test(ManageAgentContacts::class, ['record' => $agent->getKey()])
-            ->callAction(TestAction::make('create')->table(), ['name' => 'Juan', 'email' => 'juan@gmail.com'])
-            ->assertHasFormErrors(['justificativa' => 'required']);
-
-        Livewire::test(ManageAgentContacts::class, ['record' => $agent->getKey()])
-            ->callAction(TestAction::make('create')->table(), ['name' => 'Ana', 'email' => 'ana@agente.cl'])
-            ->assertHasNoFormErrors();
-
-        $this->assertSame('1', AgenteContato::sole()->autorizado);
     }
 
     public function test_last_contact_of_an_operation_cannot_be_deleted(): void

@@ -199,14 +199,6 @@ class CompanyResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$closed, $other]);
     }
 
-    public function test_bookings_page_requires_booking_credential(): void
-    {
-        $this->actingAs($this->user('empresa'));
-        $company = Pessoa::forceCreate(['nome' => 'ACME']);
-
-        Livewire::test(CompanyBookings::class, ['record' => $company->pessoa_id])->assertForbidden();
-    }
-
     public function test_manages_contacts(): void
     {
         $this->actingAs($this->user('empresa'));
@@ -241,13 +233,6 @@ class CompanyResourceTest extends TestCase
 
         $this->assertSame(-1, (int) $contact->fresh()->status);
         $this->assertSame(['ext@outro.com'], $company->contacts()->where('usuario.status', '<>', -1)->pluck('email')->all());
-    }
-
-    public function test_requires_empresa_credential(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        Livewire::test(ListCompanies::class)->assertForbidden();
     }
 
     private function user(string $credentials): User

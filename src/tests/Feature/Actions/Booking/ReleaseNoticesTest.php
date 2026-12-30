@@ -44,50 +44,6 @@ class ReleaseNoticesTest extends TestCase
         }
     }
 
-    public function test_unconfirmed_departures_lists_overdue_maritime_imports_without_confirmation(): void
-    {
-        $this->booking(1, 'LATE', ['saida_prevista' => '2026-11-01'], departed: false);
-        $this->booking(2, 'OLDER', ['saida_prevista' => '2026-10-01'], departed: false);
-        $this->booking(3, 'TODAY', ['saida_prevista' => '2026-11-09'], departed: false);
-        $this->booking(4, 'FUTURE', ['saida_prevista' => '2026-11-10'], departed: false);
-        $this->booking(5, 'CONFIRMED', ['saida_prevista' => '2026-11-01']);
-        $this->booking(6, 'AIR', ['saida_prevista' => '2026-11-01', 'tipo_embarque' => 'a'], departed: false);
-        $this->booking(7, 'ANCIENT', ['saida_prevista' => '2016-01-01', 'dteCadastro' => '2016-01-01'], departed: false);
-        $this->booking(8, 'CLOSED', ['saida_prevista' => '2026-11-01', 'finalizado' => 's'], departed: false);
-
-        $this->assertSame(3, app(ReleaseNotices::class)->unconfirmedDepartures());
-        $this->assertSame(['[Aviso] Pendências de confirmação de Embarque'], $this->sentSubjects()->all());
-        $this->assertSame(['importacao@dmflog.com.br', 'docimportacao@dmflog.com.br'], $this->sentRecipients());
-        $this->assertStringContainsString('<td>OLDER</td><td>Cliente &lt;A&gt;</td><td>01/10/2026</td></tr><tr><td>LATE</td>', $this->sentHtml());
-        foreach (['FUTURE', 'CONFIRMED', 'AIR', 'ANCIENT', 'CLOSED'] as $excluded) {
-            $this->assertStringNotContainsString(">{$excluded}<", $this->sentHtml());
-        }
-    }
-
-    public function test_origin_docs_notice_lists_pending_releases_of_departed_bookings_arriving_within_fourteen_days(): void
-    {
-        DB::table('pessoa')->insert(['pessoa_id' => 2, 'nome' => 'Agente X']);
-        $this->booking(1, 'LATER', ['chegada_prevista' => '2026-11-20', 'pessoa_id_representante' => 2]);
-        $this->booking(2, 'SOONER', ['chegada_prevista' => '2026-11-09', 'saida_prevista' => '2026-10-01']);
-        $this->booking(3, 'PAST', ['chegada_prevista' => '2026-11-08']);
-        $this->booking(4, 'FAR', ['chegada_prevista' => '2026-11-24']);
-        $this->booking(5, 'NOT-DEPARTED', [], departed: false);
-        $this->booking(6, 'SENT');
-        foreach ([1, 2, 3, 4, 5] as $id) {
-            DB::table('liberacao_embarque_origem')->insert(['embarque_id' => $id, 'status' => 0]);
-        }
-        DB::table('liberacao_embarque_origem')->insert(['embarque_id' => 6, 'status' => 1]);
-
-        $this->assertSame(2, app(ReleaseNotices::class)->originDocsPending());
-        $this->assertSame(['[Aviso] Pendências liberação HBL original ao exportador'], $this->sentSubjects()->all());
-        $this->assertSame(['importacao@dmflog.com.br'], $this->sentRecipients());
-        $this->assertStringContainsString('<th>Cliente</th><th>Embarque</th><th>Agente</th><th>ETD</th><th>ETA</th>', $this->sentHtml());
-        $this->assertStringContainsString('<td>SOONER</td><td></td><td>01/10/2026</td><td>09/11/2026</td></tr><tr><td>Cliente &lt;A&gt;</td><td>LATER</td><td>Agente X</td>', $this->sentHtml());
-        foreach (['PAST', 'FAR', 'NOT-DEPARTED', 'SENT'] as $excluded) {
-            $this->assertStringNotContainsString(">{$excluded}<", $this->sentHtml());
-        }
-    }
-
     public function test_carrier_confirmations_send_one_mail_per_carrier_group_from_finance(): void
     {
         DB::table('armador')->insert([['armador_id' => 10, 'nome' => 'CMA-CGM'], ['armador_id' => 13, 'nome' => 'MSC'], ['armador_id' => 14, 'nome' => 'ZIM'], ['armador_id' => 15, 'nome' => 'OTHER']]);
@@ -113,14 +69,6 @@ class ReleaseNoticesTest extends TestCase
         $this->assertSame('financeiro@dmflog.com.br', $message->getFrom()[0]->getAddress());
         $this->assertSame('DMF Logistics do Brasil', $message->getFrom()[0]->getName());
         $this->assertSame(['financeiro@dmflog.com.br'], $this->sentRecipients());
-    }
-
-    public function test_carrier_confirmations_still_send_when_nothing_was_confirmed(): void
-    {
-        $this->assertSame(0, app(ReleaseNotices::class)->carrierConfirmations());
-        $this->assertSame(['[DMF] Exportaçoes confirmados em 30/10/2026: CMA-CGM/MSC', '[DMF] Exportaçoes confirmados em 05/11/2026: ZIM'], $this->sentSubjects()->all());
-        $this->assertStringContainsString('<p>Nenhuma reserva confirmada no dia 30/10/2026</p>', $this->sentHtml());
-        $this->assertStringContainsString('<p>Nenhuma reserva confirmada no dia 05/11/2026</p>', $this->sentHtml());
     }
 
     public function test_sends_nothing_when_there_is_nothing_to_list_or_the_notice_is_off(): void

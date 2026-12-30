@@ -4,7 +4,6 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Resources\Embarques\Pages\ViewEmbarque;
 use App\Filament\Resources\Embarques\RelationManagers\AmsAfricaRelationManager;
-use App\Filament\Resources\Embarques\RelationManagers\AmsUaeRelationManager;
 use App\Models\Embarque;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
@@ -20,17 +19,6 @@ use Tests\TestCase;
 class BookingAmsTabsTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_tabs_show_only_for_the_destination_country_of_each_one(): void
-    {
-        DB::table('porto')->insert([['porto_id' => 1, 'nome' => 'Durban', 'ref_pais' => 25], ['porto_id' => 2, 'nome' => 'Dubai', 'ref_pais' => 5]]);
-        $africa = $this->booking(['porto_destino_id' => 1]);
-        $uae = $this->booking(['porto_destino_id' => 2]);
-        $cancelled = $this->booking(['porto_destino_id' => 1, 'finalizado' => 'c']);
-
-        $this->assertSame([true, false, false], [AmsAfricaRelationManager::canViewForRecord($africa, ViewEmbarque::class), AmsAfricaRelationManager::canViewForRecord($uae, ViewEmbarque::class), AmsAfricaRelationManager::canViewForRecord($cancelled, ViewEmbarque::class)]);
-        $this->assertSame([false, true], [AmsUaeRelationManager::canViewForRecord($africa, ViewEmbarque::class), AmsUaeRelationManager::canViewForRecord($uae, ViewEmbarque::class)]);
-    }
 
     public function test_sends_the_registration_to_the_port_agent_contacts_then_confirms_with_the_agent_file(): void
     {

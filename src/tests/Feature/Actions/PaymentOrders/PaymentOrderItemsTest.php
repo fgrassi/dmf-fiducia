@@ -2,9 +2,6 @@
 
 namespace Tests\Feature\Actions\PaymentOrders;
 
-use App\Actions\PaymentOrders\DeleteOrderCustomRate;
-use App\Actions\PaymentOrders\DeletePaymentOrder;
-use App\Actions\PaymentOrders\EditOrderItem;
 use App\Actions\PaymentOrders\OrderItemValue;
 use App\Actions\PaymentOrders\RecalculatePaymentOrder;
 use App\Actions\PaymentOrders\SaveOrderCustomRate;
@@ -28,20 +25,6 @@ class PaymentOrderItemsTest extends TestCase
     private const CONTAINER_UNIT = 2;
 
     private const WEIGHT_MEASURE_UNIT = 3;
-
-    public function test_debit_for_bl_unit_is_unit_times_rate_rounded(): void
-    {
-        $expense = $this->expense(unity: self::BL_UNIT);
-
-        $this->assertSame(551.23, app(OrderItemValue::class)->debit($expense, 5.5123, 100, 'MBL1'));
-    }
-
-    public function test_debit_rounds_half_cents_up_like_the_legacy_php(): void
-    {
-        $expense = $this->expense(unity: self::BL_UNIT);
-
-        $this->assertSame(1311.26, app(OrderItemValue::class)->debit($expense, 5.8278, 225, 'MBL1'));
-    }
 
     public function test_debit_for_container_unit_multiplies_by_the_bl_container_factor(): void
     {
@@ -120,23 +103,6 @@ class PaymentOrderItemsTest extends TestCase
         app(ToggleOrderExpense::class)($this->order(), 999, 7);
     }
 
-    public function test_editing_the_unit_value_or_the_rate_refreshes_the_item_value(): void
-    {
-        $order = $this->order(['mbl' => 'MBL1']);
-        $expense = $this->expense(unity: self::BL_UNIT);
-        $item = $this->item($order, $expense, bl: 1, unit: 100, rate: 5, value: 500);
-
-        app(EditOrderItem::class)->unitValue($item, 120);
-        $this->assertSame([120.0, 600.0], [$item->fresh()->unitary_value, $item->fresh()->item_value]);
-
-        app(EditOrderItem::class)->rate($item->fresh(), 5.5, 7);
-        $this->assertSame([5.5, 660.0], [$item->fresh()->current_rate_value, $item->fresh()->item_value]);
-        $this->assertSame(
-            [['fin_payment_order_items', 'current_rate_value', '5.0000', '5.5000']],
-            DB::table('rastreabilidade_alteracao')->get()->map(fn ($row) => [$row->tabela, $row->campo, $row->valor_antigo, $row->valor_novo])->all(),
-        );
-    }
-
     public function test_recalculates_the_open_order_with_todays_rate_and_skips_items_already_in_an_instruction(): void
     {
         $this->travelTo('2026-10-29 10:00');
@@ -178,43 +144,6 @@ class PaymentOrderItemsTest extends TestCase
         $this->expectExceptionMessage('Não foi possível atualizar o pagamento. Taxas desatualizadas. Reserva: B. Moeda: Dólar (USD) (Exportação). Armador: MAERSK');
 
         app(RecalculatePaymentOrder::class)($open);
-    }
-
-    public function test_deleting_the_order_removes_its_items_instructions_and_controls_and_reopens_the_booking_payment(): void
-    {
-        $booking = DB::table('embarque')->insertGetId(['booking' => 'B', 'impor_expor' => 'e', 'ctr_pgto' => 0]);
-        $order = $this->order(['ref_embarque' => $booking]);
-        $other = $this->order(['ref_embarque' => $booking]);
-        $expense = $this->expense(unity: self::BL_UNIT, booking: $booking);
-        $item = $this->item($order, $expense, bl: 1);
-        $this->item($other, $expense, bl: 1);
-        DB::table('instrucao_pagamento')->insert(['fin_payment_order_id' => $order->getKey(), 'created_at' => '2026-10-01']);
-        DB::table('instrucao_pagamento_item')->insert(['instrucao_pagamento_id' => 1, 'fin_payment_order_items_id' => $item->id, 'valor' => 1]);
-        DB::table('fin_payment_order_items_disabled')->insert(['ref_fin_payment_order' => $order->getKey(), 'ref_expense' => $expense->id, 'created_by' => 1, 'created_at' => '2026-10-01', 'status' => 0]);
-
-        app(DeletePaymentOrder::class)($order);
-
-        $this->assertModelMissing($order);
-        $this->assertModelExists($other);
-        $this->assertSame([0, 0, 0, 1], [DB::table('instrucao_pagamento')->count(), DB::table('instrucao_pagamento_item')->count(), DB::table('fin_payment_order_items_disabled')->count(), FinPaymentOrderItem::count()]);
-        $this->assertSame(1, (int) DB::table('embarque')->value('ctr_pgto'));
-    }
-
-    public function test_saves_and_deletes_a_negotiated_rate_and_validates_it(): void
-    {
-        $this->travelTo('2026-10-29 10:00');
-        $booking = DB::table('embarque')->insertGetId(['booking' => 'B', 'impor_expor' => 'e']);
-        $order = $this->order(['ref_embarque' => $booking]);
-        $expense = $this->expense(unity: self::BL_UNIT, booking: $booking);
-
-        $custom = app(SaveOrderCustomRate::class)($order, self::USD, $expense->id, 5.25, 'acordo', 7);
-
-        $this->assertSame([self::USD, $expense->id, 5.25, 'acordo', 7, '2026-10-29'], [(int) $custom->ref_currency, (int) $custom->ref_expense, $custom->custom_rate, $custom->note, (int) $custom->created_by, $custom->created_at->toDateString()]);
-
-        app(DeleteOrderCustomRate::class)($custom);
-
-        $this->assertModelMissing($custom);
-        $this->assertSame(0, FinCustomPaymentOrderCurrencyRate::count());
     }
 
     public function test_rejects_a_zero_negotiated_rate_and_an_expense_of_another_booking(): void

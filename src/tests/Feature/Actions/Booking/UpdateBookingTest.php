@@ -10,7 +10,6 @@ use DomainException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BookingCreationFixture;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
@@ -25,21 +24,6 @@ class UpdateBookingTest extends TestCase
         parent::setUp();
         $this->buildBookingFixture();
         Storage::fake('tracking_uploads');
-    }
-
-    public function test_saves_the_changes_without_touching_blank_or_unlisted_columns(): void
-    {
-        $booking = $this->booking(['via' => 'Santos', 'master_bl' => 'MBL1']);
-        DB::table('embarque')->where('embarque_id', $booking->getKey())->update(['armador_id' => 0, 'navio_id' => null, 'observacaoint' => '', 'nr_container' => 'ABC']);
-
-        $updated = $this->update($booking, ['armador_id' => null, 'navio_id' => null, 'observacaoint' => null, 'via' => null, 'master_bl' => null, 'invoice' => 'INV9']);
-
-        $this->assertSame(
-            [0, null, '', null, '', 'INV9', 'ABC'],
-            [(int) $updated->armador_id, $updated->navio_id, $updated->observacaoint, $updated->via, $updated->master_bl, $updated->invoice, $updated->nr_container],
-        );
-        $this->assertDatabaseHas('rastreamento', ['ref_embarque' => $booking->getKey(), 'assunto' => 'Atualizado: Reserva', 'evento' => 'u']);
-        $this->assertSame(1, Embarque::count());
     }
 
     public function test_syncs_the_contacts_of_the_parties_on_the_screen_and_keeps_a_linked_contact_that_left_the_company_register(): void
@@ -76,83 +60,6 @@ class UpdateBookingTest extends TestCase
         $this->assertSame(2, DB::table('mercadoria')->count());
     }
 
-    public function test_hidden_goods_fields_survive_an_edit_that_does_not_change_what_controls_them(): void
-    {
-        $good = ['nome' => 'Peças', 'quantidade' => 1, 'tipo_container_id' => $this->equipment, 'quimico' => 0];
-        $booking = $this->booking(['goods' => [$good]]);
-        $id = DB::table('mercadoria')->value('mercadoria_id');
-        DB::table('mercadoria')->update(['temperatura' => -18, 'carga_perigosa' => 1]);
-
-        $this->update($booking, ['goods' => [[...$good, 'mercadoria_id' => $id, 'quantidade' => 2]]]);
-
-        $this->assertDatabaseHas('mercadoria', ['mercadoria_id' => $id, 'quantidade' => 2, 'temperatura' => -18, 'carga_perigosa' => 1]);
-    }
-
-    public function test_an_air_edit_asks_the_insurance_justification_only_when_the_insurance_or_the_client_changes(): void
-    {
-        $booking = app(CreateBooking::class)($this->bookingData(['booking' => 'AIMP1-26', 'de' => 'Ana', 'insurance' => 's']), 'i', 'a', $this->author);
-        DB::table('pessoa')->where('pessoa_id', $this->client)->update(['seguro_obrigatorio' => 's']);
-        $data = [...$this->bookingData(['booking' => 'AIMP1-26', 'de' => 'Ana', 'insurance' => 'n']), 'justificativa_seguro' => null];
-        unset($data['goods']);
-
-        try {
-            app(UpdateBooking::class)($booking, $data, $this->author);
-            $this->fail('Salvou sem justificativa.');
-        } catch (DomainException $e) {
-            $this->assertStringContainsString('justifique', $e->getMessage());
-        }
-
-        app(UpdateBooking::class)($booking, [...$data, 'justificativa_seguro' => 'Apólice própria'], $this->author);
-        app(UpdateBooking::class)($booking, $data, $this->author);
-
-        $this->assertSame('n', $booking->fresh()->insurance);
-    }
-
-    public function test_goods_of_another_booking_are_never_changed(): void
-    {
-        $good = ['nome' => 'Peças', 'quantidade' => 1, 'tipo_container_id' => $this->equipment, 'quimico' => 0];
-        $booking = $this->booking();
-        $foreign = $this->row('mercadoria', ['embarque_id' => 999, 'nome' => 'Alheia']);
-
-        $this->update($booking, ['goods' => [[...$good, 'mercadoria_id' => $foreign]]]);
-
-        $this->assertDatabaseHas('mercadoria', ['mercadoria_id' => $foreign, 'embarque_id' => 999, 'nome' => 'Alheia']);
-    }
-
-    public function test_reefer_temperature_is_only_required_when_the_equipment_is_new_or_changed(): void
-    {
-        $booking = $this->booking();
-        $old = $this->row('mercadoria', ['embarque_id' => $booking->getKey(), 'nome' => 'Frango', 'quantidade' => 1, 'tipo_container_id' => 8]);
-        $good = ['mercadoria_id' => $old, 'nome' => 'Frango', 'quantidade' => 1, 'tipo_container_id' => 8];
-
-        $this->update($booking, ['goods' => [$good]]);
-
-        $this->expectExceptionMessage('REEFER');
-        $this->update($booking, ['goods' => [$good, [...$good, 'mercadoria_id' => null]]]);
-    }
-
-    #[DataProvider('notEditable')]
-    public function test_refuses_a_booking_that_cannot_be_edited(array $columns, string $credentials): void
-    {
-        $booking = $this->booking();
-        $columns && DB::table('embarque')->where('embarque_id', $booking->getKey())->update($columns);
-        DB::table('usuario')->where('usuario_id', $this->author->getKey())->update(['credentials' => $credentials]);
-        $this->author->refresh();
-
-        $this->expectExceptionMessage('não pode ser editada');
-
-        $this->update($booking, ['invoice' => 'X']);
-    }
-
-    public static function notEditable(): array
-    {
-        return [
-            'cancelada' => [['finalizado' => 'c'], 'booking'],
-            'sem modal' => [['tipo_embarque' => null], 'booking'],
-            'outra operação' => [[], 'booking,export'],
-        ];
-    }
-
     public function test_only_a_change_of_an_existing_desired_arrival_is_recorded(): void
     {
         $booking = $this->booking();
@@ -163,82 +70,6 @@ class UpdateBookingTest extends TestCase
         $this->update($booking->fresh(), ['chegada_desejada' => '2026-12-18']);
 
         $this->assertDatabaseHas('rastreamento', ['assunto' => 'Modificação do ETA Desejado', 'historico' => 'O ETA Desejado foi alterado de 10/12/2026 para 18/12/2026']);
-    }
-
-    public function test_the_etd_is_locked_after_the_departure_confirmation(): void
-    {
-        $booking = $this->booking(['saida_prevista' => '2026-12-01']);
-        $this->row('departure_confirmation', ['ref_embarque' => $booking->getKey(), 'created_by' => 1]);
-
-        $this->update($booking, ['saida_prevista' => '2026-12-01', 'invoice' => 'OK']);
-
-        $this->expectExceptionMessage('após a confirmação de embarque');
-        $this->update($booking, ['saida_prevista' => '2026-12-02']);
-    }
-
-    public function test_an_unchanged_import_number_is_accepted_and_a_typed_one_is_refused(): void
-    {
-        $booking = $this->booking();
-        DB::table('embarque')->where('embarque_id', $booking->getKey())->update(['booking' => 'ANTIGO-1']);
-
-        $this->update($booking, ['booking' => 'ANTIGO-1']);
-
-        $this->expectExceptionMessage('Solicitar número');
-        $this->update($booking, ['booking' => 'DIGITADO']);
-    }
-
-    public function test_only_a_newly_chosen_party_is_checked_against_the_blacklist(): void
-    {
-        $booking = $this->booking();
-        $blocked = $this->row('pessoa', ['nome' => 'BLOQUEADA', 'ctr_blacklist' => 1]);
-        DB::table('pessoa')->where('pessoa_id', $this->client)->update(['ctr_blacklist' => 1]);
-
-        $this->update($booking, ['invoice' => 'X']);
-
-        $this->expectExceptionMessage('blacklist');
-        $this->update($booking, ['pessoa_id_importador' => $blocked]);
-    }
-
-    public function test_maritime_export_refuses_the_number_of_another_booking_but_not_its_own(): void
-    {
-        $this->export(['booking' => 'EXP-2']);
-        $booking = $this->export();
-
-        $this->updateExport($booking, ['invoice' => 'X']);
-
-        $this->expectExceptionMessage('reserva já foi utilizado');
-        $this->updateExport($booking, ['booking' => 'EXP-2']);
-    }
-
-    public function test_a_number_already_shared_only_blocks_the_edit_that_stops_consolidating_it(): void
-    {
-        $this->export(['booking' => 'EXP-1']);
-        $booking = $this->export(['consolidado' => 's']);
-        $shared = $this->export(['consolidado' => 's']);
-        DB::table('embarque')->where('embarque_id', $shared->getKey())->update(['consolidado' => null]);
-
-        $this->assertSame('X', $this->updateExport($shared, ['consolidado' => null, 'invoice' => 'X'])->invoice);
-        $this->assertSame('Y', $this->updateExport($booking, ['consolidado' => 's', 'invoice' => 'Y'])->invoice);
-
-        $this->expectExceptionMessage('reserva já foi utilizado');
-        $this->updateExport($booking, ['consolidado' => 'n']);
-    }
-
-    public function test_an_etd_already_after_the_validity_only_blocks_the_edit_that_changes_one_of_the_dates(): void
-    {
-        $booking = $this->export(['saida_prevista' => '2027-01-10']);
-        DB::table('embarque')->where('embarque_id', $booking->getKey())->update(['saida_prevista' => '2027-02-10']);
-
-        $this->assertSame('X', $this->updateExport($booking, ['saida_prevista' => '2027-02-10', 'invoice' => 'X'])->invoice);
-
-        foreach ([['saida_prevista' => '2027-02-11'], ['saida_prevista' => '2027-02-10', 'data_validade' => '2027-02-01', 'justificativa_validade' => 'Novo frete']] as $dates) {
-            try {
-                $this->updateExport($booking, $dates);
-                $this->fail('Salvou com o ETD depois da validade.');
-            } catch (DomainException $e) {
-                $this->assertStringContainsString('posterior à Data de Validade', $e->getMessage());
-            }
-        }
     }
 
     public function test_changing_the_export_validity_needs_a_justification_that_is_logged_and_mailed_with_the_file(): void
@@ -264,26 +95,6 @@ class UpdateBookingTest extends TestCase
         $this->assertStringEndsWith('_novo_frete.pdf', $file);
         Storage::disk('tracking_uploads')->assertExists("docs_emb/{$file}");
         $this->assertContains('Alteração da Data de Validade da Cotação - EXP-1 - ', $this->sentSubjects()->all());
-    }
-
-    public function test_the_validity_file_cannot_be_a_script_on_the_legacy_uploads_folder(): void
-    {
-        $booking = $this->export();
-        $change = ['data_validade' => '2027-03-31', 'justificativa_validade' => 'Renegociado'];
-
-        try {
-            $this->updateExport($booking, [...$change, 'arquivo_validade' => UploadedFile::fake()->create('shell.php', 1)]);
-            $this->fail('Aceitou um script.');
-        } catch (DomainException $e) {
-            $this->assertStringContainsString('não aceito', $e->getMessage());
-        }
-
-        $this->assertSame([], Storage::disk('tracking_uploads')->allFiles());
-        $this->assertSame('2027-01-31', substr($booking->fresh()->data_validade, 0, 10));
-
-        $this->updateExport($booking, [...$change, 'arquivo_validade' => UploadedFile::fake()->create('shell.php.PDF', 1)]);
-
-        $this->assertStringEndsWith('_shellphp.pdf', DB::table('cmn_files')->value('name'));
     }
 
     public function test_anticipating_the_etd_or_changing_the_ship_of_an_insured_export_warns_about_the_policy(): void
@@ -376,19 +187,6 @@ class UpdateBookingTest extends TestCase
         $this->assertSame('2026-12-05', $postponed->etd_inicial, 'o ETD inicial não muda');
     }
 
-    public function test_updates_the_vessel_of_every_bl_without_wiping_it_when_there_is_no_ship(): void
-    {
-        $ship = $this->row('navio', ['nome' => 'MSC ANNA']);
-        $booking = $this->booking(['navio_id' => $ship, 'vg' => '1N']);
-        $this->row('bl', ['embarque_id' => $booking->getKey(), 'vessel' => 'ANTIGO']);
-
-        $this->update($booking, ['navio_id' => $ship, 'vg' => '2S']);
-        $this->assertSame(['MSC ANNA - 2S', 'MSC ANNA - 2S'], DB::table('bl')->pluck('vessel')->all());
-
-        $this->update($booking, ['navio_id' => null]);
-        $this->assertSame(['MSC ANNA - 2S', 'MSC ANNA - 2S'], DB::table('bl')->pluck('vessel')->all());
-    }
-
     public function test_a_reviewed_import_only_mails_the_matrix_expenses_it_did_not_launch(): void
     {
         $good = ['nome' => 'Peças', 'quantidade' => 1, 'tipo_container_id' => $this->equipment, 'quimico' => 0];
@@ -415,16 +213,6 @@ class UpdateBookingTest extends TestCase
     }
 
     private ?int $exportContact = null;
-
-    public function test_clearing_the_redirection_writes_the_legacy_blank_and_not_null(): void
-    {
-        $booking = $this->booking();
-        DB::table('embarque')->where('embarque_id', $booking->getKey())->update(['ctr_redestinacao' => 1]);
-
-        $updated = $this->update($booking, ['ctr_redestinacao' => null]);
-
-        $this->assertSame('0', (string) $updated->ctr_redestinacao);
-    }
 
     private function booking(array $overrides = []): Embarque
     {

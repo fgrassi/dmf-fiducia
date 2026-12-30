@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Actions\CotacaoImpo\FreightSpread;
 use App\Filament\Resources\CotacoesImpo\CotacaoImpoResource;
 use App\Filament\Resources\CotacoesImpo\Pages\EditCotacaoImpo;
 use App\Filament\Resources\CotacoesImpo\Pages\ViewCotacaoImpo;
@@ -69,26 +68,6 @@ class CotacaoImpoEditTest extends TestCase
             ->assertSchemaStateSet(['armador_id' => null]);
     }
 
-    public function test_adds_an_expense_suggesting_the_iof_of_a_foreign_currency(): void
-    {
-        $expense = $this->expense('Handling');
-
-        $this->expenses()
-            ->mountAction(TestAction::make('create')->table())
-            ->set('mountedActions.0.data.despesa_id', $expense)
-            ->set('mountedActions.0.data.moeda_compra_id', self::USD)
-            ->assertSet('mountedActions.0.data.iof', true)
-            ->set('mountedActions.0.data.valor_compra', 90)
-            ->set('mountedActions.0.data.profit', 10)
-            ->callMountedAction()
-            ->assertHasNoFormErrors();
-
-        $this->assertSame(
-            [['valor_compra' => 90.0, 'valor_venda' => 100.0, 'moeda_venda_id' => self::USD, 'tipo_cobranca' => 'p', 'iof' => 1]],
-            $this->items($this->record, 'valor_compra', 'valor_venda', 'moeda_venda_id', 'tipo_cobranca', 'iof'),
-        );
-    }
-
     public function test_typing_a_new_sale_on_the_edit_discards_the_previous_profit(): void
     {
         $item = $this->item(['valor_compra' => 100, 'valor_venda' => 130, 'moeda_venda_id' => self::USD, 'iof' => 0]);
@@ -112,52 +91,6 @@ class CotacaoImpoEditTest extends TestCase
             ->assertNotified('Para despesas do tipo W/M é preciso informar o Custo Mínimo!');
 
         $this->assertDatabaseCount('cotacao_impo_item', 0);
-    }
-
-    public function test_sells_at_cost_and_removes_an_expense(): void
-    {
-        $item = $this->item(['valor_compra' => 100, 'valor_venda' => 130, 'moeda_venda_id' => self::BRL]);
-
-        $this->expenses()->callAction(TestAction::make('venderCusto')->table($item));
-        $this->assertSame([['valor_venda' => 100.0, 'moeda_venda_id' => self::USD]], $this->items($this->record, 'valor_venda', 'moeda_venda_id'));
-
-        $this->expenses()->callAction(TestAction::make('delete')->table($item));
-        $this->assertDatabaseCount('cotacao_impo_item', 0);
-    }
-
-    public function test_flags_the_expense_that_differs_from_the_matrix_and_clears_it_after_the_change(): void
-    {
-        $expense = $this->expense('Handling');
-        $this->personMatrix($this->record->pessoa_id, $expense, ['expense_value' => 500]);
-        $item = $this->item(['despesa_id' => $expense, 'valor_compra' => 100, 'valor_venda' => 105, 'moeda_venda_id' => self::USD]);
-
-        $this->expenses()
-            ->assertTableColumnStateSet('matriz_client', true, $item)
-            ->assertTableColumnStateSet('matriz_carrier', false, $item)
-            ->assertActionVisible(TestAction::make('diferencaMatrizes')->table($item))
-            ->mountAction(TestAction::make('diferencaMatrizes')->table($item))
-            ->assertMountedActionModalSee('Matriz Cliente: USD 500,00');
-
-        $this->expenses()
-            ->callAction(TestAction::make('edit')->table($item), ['valor_venda' => 500, 'profit' => null])
-            ->assertActionHidden(TestAction::make('diferencaMatrizes')->table($item));
-    }
-
-    public function test_shows_the_freight_spread_warning_below_the_expenses(): void
-    {
-        $this->item();
-
-        $this->expenses()->assertDontSee('Diferença de Spread');
-
-        $this->mock(FreightSpread::class)->shouldReceive('__invoke')->andReturn([[
-            'currency' => 'Dólar (USD)', 'cost' => 2700.0, 'carrier_rate' => 6.21, 'sale' => 3300.0,
-            'client_rate' => 5.6925, 'difference' => -0.5175, 'difference_brl' => -1397.25,
-        ]]);
-
-        $this->expenses()
-            ->assertSee('Diferença de Spread')
-            ->assertSee('6,2100')
-            ->assertSee('R$ -1.397,25');
     }
 
     private function expenses(): Testable

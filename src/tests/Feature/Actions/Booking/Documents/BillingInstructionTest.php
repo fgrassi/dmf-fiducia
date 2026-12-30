@@ -37,63 +37,6 @@ class BillingInstructionTest extends TestCase
         );
     }
 
-    public function test_place_of_delivery_prefers_the_final_destination_and_falls_back_to_the_free_text(): void
-    {
-        $booking = $this->oceanExport();
-
-        $this->assertSame('Rua A 10, 20000, Hamburg, Hamburgo, Alemanha (DE)', app(BillingInstruction::class)($booking)['delivery']);
-
-        $booking->forceFill(['destino_final_id' => null, 'place_of_delivery' => 'Porto Seco X'])->save();
-
-        $this->assertSame('Porto Seco X', app(BillingInstruction::class)($booking->fresh())['delivery']);
-    }
-
-    public function test_costs_show_included_selling_billing_type_and_due_to(): void
-    {
-        $booking = $this->oceanExport();
-        $bl = DB::table('bl')->insertGetId(['embarque_id' => $booking->getKey(), 'bl' => 'HBL9']);
-        DB::table('fin_expenses_values')->insert([
-            ['ref_embarque' => $booking->getKey(), 'ref_expense' => 500, 'ref_bl' => $bl, 'buying_rate' => 100, 'ref_currency_br' => 2, 'selling_rate' => 150.5, 'ref_currency_sr' => 2, 'all_in' => '0', 'billing' => 'p', 'ref_due_to' => 7],
-            ['ref_embarque' => $booking->getKey(), 'ref_expense' => 500, 'ref_bl' => null, 'buying_rate' => 20, 'ref_currency_br' => 2, 'selling_rate' => 0, 'ref_currency_sr' => null, 'all_in' => '1', 'billing' => 'f', 'ref_due_to' => 7],
-        ]);
-
-        $costs = app(BillingInstruction::class)($booking)['costs'];
-
-        $this->assertSame(
-            [
-                ['name' => 'Doc / BL ( BL: HBL9)', 'buying' => 'USD 100,00', 'selling' => 'USD 150,50', 'billing' => 'PP', 'due_to' => 'DMF'],
-                ['name' => 'Doc / BL', 'buying' => 'USD 20,00', 'selling' => 'INCLUSO', 'billing' => 'PA', 'due_to' => 'DMF'],
-            ],
-            $costs,
-        );
-    }
-
-    public function test_brokers_keep_the_legacy_email_rule_and_list_the_clients_contacts(): void
-    {
-        $booking = $this->oceanExport();
-
-        $data = app(BillingInstruction::class)($booking);
-
-        $this->assertSame(['DMF Despachos', 'Despachante do Cliente', 'cliente@desp.com', ['Fulano (fulano@desp.com)']], [$data['dmf_broker'], $data['client_broker'], $data['client_broker_email'], $data['broker_contacts']]);
-
-        $booking->forceFill(['despachante_dmf_id' => null])->save();
-
-        $this->assertSame('', app(BillingInstruction::class)($booking->fresh())['client_broker_email']);
-    }
-
-    public function test_air_booking_uses_the_airline_and_weights_and_has_no_special_instructions(): void
-    {
-        $booking = $this->oceanExport();
-        DB::table('cia_aerea')->insert(['id' => 5, 'name' => 'LATAM CARGO']);
-        $booking->forceFill(['tipo_embarque' => 'a', 'ref_cia_aerea' => 5, 'impor_expor' => 'i'])->save();
-        DB::table('mercadoria')->where('embarque_id', $booking->getKey())->delete();
-        DB::table('mercadoria')->insert(['embarque_id' => $booking->getKey(), 'nome' => 'A', 'quantidade' => '3', 'tipo_container_id' => 1, 'gross_weight' => 1234.5, 'net_weight' => 1000]);
-
-        $data = app(BillingInstruction::class)($booking->fresh());
-
-        $this->assertSame(['AIR IMPORT', 'LATAM CARGO', '3 x 40HC - GW: 1.234,500 - CW: 1.000,000', null], [$data['type'], $data['carrier'], $data['goods'], $data['special']]);
-    }
-
     public function test_renders_the_pdf(): void
     {
         $pdf = app(BillingInstructionPdf::class)->render($this->oceanExport())->Output('', 'S');

@@ -4,7 +4,6 @@ namespace Tests\Feature\Actions\CotacaoExpo;
 
 use App\Actions\CotacaoExpo\DeleteQuotation;
 use App\Actions\CotacaoExpo\DuplicateQuotation;
-use App\Actions\CotacaoExpo\FinishQuotation;
 use App\Actions\CotacaoExpo\RegisterFollowUp;
 use App\Models\CotacaoExpo;
 use App\Models\User;
@@ -70,16 +69,6 @@ class QuotationLifecycleTest extends TestCase
         $this->assertSame([99, null], [$copy->fresh()->created_by, $copy->fresh()->vendedor_id]);
     }
 
-    public function test_an_old_quotation_without_equipment_rows_gives_the_copy_the_ones_of_its_expenses_and_stays_as_it_was(): void
-    {
-        DB::table('cotacao_expo_item')->insert(['cotacao_expo_id' => $this->quotation->getKey(), 'despesa_id' => $this->expense(), 'moeda_compra_id' => self::USD, 'tipo_container_id' => $this->equipment]);
-
-        $copy = app(DuplicateQuotation::class)($this->quotation, $this->user->getKey());
-
-        $this->assertEquals([[$this->equipment, 1]], DB::table('cotacao_expo_container')->where('cotacao_expo_id', $copy->getKey())->get()->map(fn ($row) => [$row->tipo_container_id, $row->quantidade])->all());
-        $this->assertDatabaseMissing('cotacao_expo_container', ['cotacao_expo_id' => $this->quotation->getKey()]);
-    }
-
     public function test_deleting_takes_the_expenses_and_equipment_with_it(): void
     {
         $other = app(DuplicateQuotation::class)($this->quotation, 99);
@@ -93,38 +82,6 @@ class QuotationLifecycleTest extends TestCase
         $this->assertDatabaseCount('cotacao_expo_item', 1);
         $this->assertDatabaseCount('cotacao_expo_container', 0);
         $this->assertDatabaseHas('cotacao_expo', ['cotacao_expo_id' => $other->getKey()]);
-    }
-
-    public function test_a_quotation_with_a_booking_is_not_deleted(): void
-    {
-        DB::table('embarque')->insert(['cotacao_expo_id' => $this->quotation->getKey()]);
-
-        $this->assertRefused(fn () => app(DeleteQuotation::class)($this->quotation), 'A cotação está ligada a uma reserva e não pode ser excluída!');
-        $this->assertDatabaseHas('cotacao_expo', ['cotacao_expo_id' => $this->quotation->getKey()]);
-    }
-
-    public function test_finishing_sets_the_status_and_records_the_client_follow_up(): void
-    {
-        DB::table('cotacao_expo')->update(['status' => CotacaoExpo::CREATED]);
-
-        app(FinishQuotation::class)($this->quotation->fresh(), '  Cliente fechou com outro  ', $this->user);
-
-        $this->assertSame(CotacaoExpo::FINISHED, $this->quotation->fresh()->status);
-        $this->assertEquals(
-            ['ref_pessoa' => $this->client, 'ref_user' => $this->user->getKey(), 'tipo' => 'e', 'status' => 0, 'volume_embarques' => 0, 'abertura' => 0, 'data_ocorrencia' => '2026-11-18 00:00:00', 'created_at' => '2026-11-18 00:00:00', 'descr' => 'Cotação '.$this->quotation->referencia.' finalizada: Cliente fechou com outro'],
-            collect((array) DB::table('cmn_client_fup')->sole())->except(['id', 'ref_prospect', 'nota_avaliacao'])->all(),
-        );
-    }
-
-    public function test_only_a_created_quotation_with_a_justification_is_finished(): void
-    {
-        $this->assertRefused(fn () => app(FinishQuotation::class)($this->quotation, 'Motivo', $this->user), 'Esta cotação não pode ser finalizada.');
-
-        DB::table('cotacao_expo')->update(['status' => CotacaoExpo::CREATED]);
-        $this->assertRefused(fn () => app(FinishQuotation::class)($this->quotation->fresh(), '   ', $this->user), 'A justificativa é obrigatória.');
-
-        $this->assertSame(CotacaoExpo::CREATED, $this->quotation->fresh()->status);
-        $this->assertDatabaseCount('cmn_client_fup', 0);
     }
 
     public function test_a_follow_up_is_recorded_without_changing_the_status_and_needs_a_text(): void

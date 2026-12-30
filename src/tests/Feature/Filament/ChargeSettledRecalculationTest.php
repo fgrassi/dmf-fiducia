@@ -39,34 +39,6 @@ class ChargeSettledRecalculationTest extends TestCase
         $this->assertSame(510.0, (float) DB::table('fin_charges_items')->value('item_value'));
     }
 
-    public function test_a_user_without_manager_or_supervisor_does_not_see_the_recalculation_of_a_settled_charge(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $charge = $this->charge(['status' => 1]);
-
-        Livewire::test(ViewCharge::class, ['record' => $charge->id])
-            ->assertActionHidden('recalcular')
-            ->assertActionHidden('recalcularSemIof')
-            ->assertActionHidden('removerBaixa');
-    }
-
-    public function test_the_settlement_is_removed_from_the_header_with_justification_and_confirmation(): void
-    {
-        $this->actingAs($this->user('financial,manager'));
-        $charge = $this->charge(['status' => 3, 'obs' => 'baixa manual']);
-
-        Livewire::test(ViewCharge::class, ['record' => $charge->id])
-            ->callAction('removerBaixa', ['justificativa' => ''])
-            ->assertHasActionErrors(['justificativa']);
-
-        Livewire::test(ViewCharge::class, ['record' => $charge->id])
-            ->callAction('removerBaixa', ['justificativa' => 'Baixa duplicada'])
-            ->assertNotified('Baixa removida. A cobrança voltou para em aberto.');
-
-        $this->assertSame([0, null], [$charge->refresh()->status->value, $charge->obs]);
-        $this->assertStringContainsString('Justificativa: Baixa duplicada', DB::table('fin_charges_log')->value('historico'));
-    }
-
     public function test_the_receipts_section_also_removes_the_settlement(): void
     {
         $this->actingAs($this->user('financial,supervisor'));

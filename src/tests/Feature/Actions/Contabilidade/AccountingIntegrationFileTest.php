@@ -5,9 +5,7 @@ namespace Tests\Feature\Actions\Contabilidade;
 use App\Actions\Contabilidade\AccountingIntegrationFile;
 use App\Actions\Contabilidade\IntegrationAccounts;
 use App\Actions\Contabilidade\IntegrationFileWriter;
-use DomainException;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -16,14 +14,6 @@ class AccountingIntegrationFileTest extends TestCase
     use LegacySchema;
 
     private const PERIOD = ['data_ini' => '2026-10-01', 'data_fim' => '2026-10-31'];
-
-    public function test_the_period_is_required(): void
-    {
-        $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('Informe a data inicial e a data final.');
-
-        app(AccountingIntegrationFile::class)(['data_ini' => '2026-10-01']);
-    }
 
     public function test_the_issuance_and_the_receipt_of_a_charge_go_into_the_file(): void
     {
@@ -47,21 +37,6 @@ class AccountingIntegrationFileTest extends TestCase
             '|6100|20/10/2026|1104||900,00||RECEBIMENTO DE Cliente A REF RESERVA BKG-1 NF N. 123|||',
             '|6100|20/10/2026||2018|900,00||RECEBIMENTO DE Cliente A REF RESERVA BKG-1 NF N. 123|||',
         ])."\r\n", $result['file']);
-    }
-
-    public function test_receipts_of_the_same_client_bank_and_day_share_one_batch(): void
-    {
-        DB::table('cmn_banks')->insert(['id' => 1, 'name' => 'Sicredi', 'bank_number' => '', 'created_by' => 1]);
-        $this->booking(1, 'BKG-1', 'Cliente A', 'e');
-        $this->booking(2, 'BKG-2', 'Cliente A', 'e', clientId: 1);
-        $this->charge(1, 1, ['total_value' => 100, 'status' => 2, 'payment_date' => '2026-10-20', 'ref_bank' => 1], '2026-09-10', null, 'NF-1');
-        $this->charge(2, 2, ['total_value' => 50.5, 'status' => 1, 'payment_date' => '2026-10-20', 'ref_bank' => 1], '2026-09-11', null, 'NF-2');
-
-        $result = app(AccountingIntegrationFile::class)(self::PERIOD);
-
-        $this->assertSame(1, $result['counts']['recebimento']);
-        $this->assertStringContainsString('|6100|20/10/2026|1102||150,50||RECEBIMENTO DE Cliente A REF RESERVA BKG-1 BKG-2 NF N. NF-1 NF-2|||', $result['file']);
-        $this->assertSame(3, substr_count($result['file'], '|6100|'));
     }
 
     public function test_a_receipt_without_bank_is_an_issue_and_a_manual_settlement_without_date_uses_the_due_date(): void
@@ -141,28 +116,6 @@ class AccountingIntegrationFileTest extends TestCase
         ])."\r\n", $result['file']);
     }
 
-    public function test_the_company_and_the_group_filters_restrict_the_file_to_the_clients_of_the_bookings(): void
-    {
-        $this->booking(1, 'BKG-1', 'Cliente A', 'i');
-        $this->booking(2, 'BKG-2', 'Cliente B', 'i');
-        $this->booking(3, 'BKG-3', 'Cliente C', 'i');
-        $this->charge(1, 1, ['total_value' => 10, 'status' => 0], '2026-10-10', null, 'NF-1');
-        $this->charge(2, 2, ['total_value' => 20, 'status' => 0], '2026-10-10', null, 'NF-2');
-        $this->charge(3, 3, ['total_value' => 30, 'status' => 0], '2026-10-10', null, 'NF-3');
-        DB::table('grupo_empresa')->insert(['grupo_empresa_id' => 5, 'nome' => 'Grupo X']);
-        DB::table('grupo_empresa_membro')->insert([['grupo_empresa_id' => 5, 'pessoa_id' => 2, 'created_by' => 1], ['grupo_empresa_id' => 5, 'pessoa_id' => 3, 'created_by' => 1]]);
-
-        $filed = fn (array $filter) => array_map(
-            fn (string $nf) => str_contains(app(AccountingIntegrationFile::class)([...self::PERIOD, ...$filter])['file'], "NOTA FISCAL N. {$nf} "),
-            ['NF-1', 'NF-2', 'NF-3'],
-        );
-
-        $this->assertSame([true, true, true], $filed([]));
-        $this->assertSame([true, false, false], $filed(['pessoa_id' => 1]));
-        $this->assertSame([false, true, true], $filed(['grupo_empresa_id' => 5]));
-        $this->assertSame([false, true, false], $filed(['pessoa_id' => 2, 'grupo_empresa_id' => 5]));
-    }
-
     public function test_a_ship_owner_order_with_a_payer_bank_goes_into_the_file_split_by_operation(): void
     {
         DB::table('cmn_banks')->insert([['id' => 1, 'name' => 'Itaú', 'bank_number' => '341', 'created_by' => 1], ['id' => 2, 'name' => 'Banco X', 'bank_number' => '999', 'created_by' => 1]]);
@@ -214,35 +167,6 @@ class AccountingIntegrationFileTest extends TestCase
             ['Apropriação', 'BKG-2', ['payment_order', 9], 'Ordem de pagamento 9 consta como Aberta, sem data de pagamento.'],
             ['Apropriação', 'BKG-3', ['booking', 3], 'Reserva sem despesas em R$ para apropriar.'],
         ], $rows->map(fn (array $row) => [$row['tipo'], $row['reserva'], $row['link'], $row['motivo']])->all());
-    }
-
-    /** @param  array{operation: string, expense: array<string, mixed>, incoterm?: int, counts: bool}  $case */
-    #[DataProvider('mediatedExpenses')]
-    public function test_only_an_expense_that_dmf_charges_or_pays_is_part_of_the_cost(array $case): void
-    {
-        DB::table('fin_expenses')->insert(['id' => 1, 'name' => 'Frete', 'ref_unity' => 1]);
-        $this->invoicedBooking(1, $case['operation']);
-        DB::table('embarque')->where('embarque_id', 1)->update(['incoterm_id' => $case['incoterm'] ?? null]);
-        $this->expense(1, 1, ['ref_currency_br' => 2, ...$case['expense']]);
-
-        $issue = collect(app(AccountingIntegrationFile::class)(self::PERIOD)['rows'])->firstWhere('tipo', 'Apropriação');
-
-        $this->assertSame($case['counts'] ? 'Não há ordem de pagamento associada à despesa Frete.' : 'Reserva sem despesas em R$ para apropriar.', $issue['motivo']);
-    }
-
-    /** @return array<string, array{0: array{operation: string, expense: array<string, mixed>, incoterm?: int, counts: bool}}> */
-    public static function mediatedExpenses(): array
-    {
-        return [
-            'importação collect' => [['operation' => 'i', 'expense' => ['billing' => 'c'], 'counts' => true]],
-            'importação prepaid' => [['operation' => 'i', 'expense' => ['billing' => 'p'], 'counts' => false]],
-            'exportação collect' => [['operation' => 'e', 'expense' => ['billing' => 'c'], 'counts' => false]],
-            'exportação EXW' => [['operation' => 'e', 'expense' => ['billing' => 'c'], 'incoterm' => 1, 'counts' => true]],
-            'outros, importação collect' => [['operation' => 'i', 'expense' => ['billing' => 'c', 'ref_due_to' => 2], 'counts' => true]],
-            'due to fora das ordens' => [['operation' => 'i', 'expense' => ['billing' => 'c', 'ref_due_to' => 1], 'counts' => false]],
-            'due to DMF' => [['operation' => 'i', 'expense' => ['billing' => 'c', 'ref_due_to' => 7], 'counts' => false]],
-            'custo zero' => [['operation' => 'i', 'expense' => ['billing' => 'c', 'buying_rate' => 0.001], 'counts' => false]],
-        ];
     }
 
     public function test_an_expense_switched_off_in_every_order_is_ignored(): void

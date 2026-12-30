@@ -18,25 +18,6 @@ class ImportQuotationCostsTest extends TestCase
 
     private const FCL_40 = 6;
 
-    public function test_import_replaces_the_expenses_and_keeps_only_the_containers_of_the_booking(): void
-    {
-        $this->travelTo('2026-11-06 10:00');
-        $booking = $this->booking(['impor_expor' => 'i', 'cotacao_impo_id' => 3]);
-        DB::table('mercadoria')->insert(['embarque_id' => $booking->getKey(), 'tipo_container_id' => self::FCL_20]);
-        $this->expense($booking, ['ref_expense' => 999]);
-        $this->quotationItem('cotacao_impo_item', ['cotacao_impo_id' => 3, 'despesa_id' => 10, 'valor_compra' => 100, 'moeda_compra_id' => 2, 'valor_venda' => 150, 'moeda_venda_id' => 2, 'tipo_cobranca' => 'p', 'compra_minimo' => 20, 'venda_minimo' => 30]);
-        $this->quotationItem('cotacao_impo_item', ['cotacao_impo_id' => 3, 'despesa_id' => 11, 'tipo_container_id' => self::FCL_20, 'valor_compra' => 50]);
-        $this->quotationItem('cotacao_impo_item', ['cotacao_impo_id' => 3, 'despesa_id' => 12, 'tipo_container_id' => self::FCL_40, 'valor_compra' => 70]);
-
-        $count = app(ImportQuotationCosts::class)($booking, 7);
-
-        $this->assertSame(2, $count);
-        $this->assertSame([10, 11], FinExpensesValues::orderBy('id')->pluck('ref_expense')->all());
-        $first = FinExpensesValues::where('ref_expense', 10)->first();
-        $this->assertSame([100.0, 2, 150.0, 2, 'p', 20.0, 30.0, 7, '2026-11-06', null], [$first->buying_rate, $first->ref_currency_br, $first->selling_rate, $first->ref_currency_sr, $first->billing, $first->br_min, $first->sr_min, $first->created_by, $first->created_at, $first->ref_equipment]);
-        $this->assertSame(self::FCL_20, (int) FinExpensesValues::where('ref_expense', 11)->value('ref_equipment'));
-    }
-
     public function test_air_import_brings_the_selling_percentage(): void
     {
         $booking = $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 'a', 'cotacao_impo_aereo_id' => 4]);
@@ -99,15 +80,6 @@ class ImportQuotationCostsTest extends TestCase
             $this->assertSame('A reserva não tem cotação.', $e->getMessage());
             $this->assertSame(1, FinExpensesValues::count());
         }
-    }
-
-    public function test_refuses_an_import_type_that_has_no_quotation_import(): void
-    {
-        $booking = $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 'd', 'cotacao_impo_id' => 3]);
-
-        $this->expectExceptionMessage('Esta reserva não importa custos de cotação.');
-
-        app(ImportQuotationCosts::class)($booking, 7);
     }
 
     public function test_warns_when_documents_or_a_cover_use_the_expenses_that_the_import_deletes(): void

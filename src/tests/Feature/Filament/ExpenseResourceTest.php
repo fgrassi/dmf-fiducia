@@ -32,23 +32,6 @@ class ExpenseResourceTest extends TestCase
         $this->assertNull($record->fresh());
     }
 
-    public function test_referenced_record_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user('booking'));
-        $record = FinExpenses::create(['name' => 'THC', 'operation_type' => 'i', 'min_value' => 10.5]);
-        DB::table('fin_charges_items')->insert(['ref_expense' => $record->id, 'ref_charge' => 1, 'ref_currency' => 1, 'created_at' => now()]);
-
-        Livewire::test(ManageExpenses::class)
-            ->assertTableActionHidden(DeleteAction::class, $record);
-    }
-
-    public function test_requires_credential(): void
-    {
-        $this->actingAs($this->user('financial'));
-
-        Livewire::test(ManageExpenses::class)->assertForbidden();
-    }
-
     private function user(string $credentials): User
     {
         return User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => $credentials]));

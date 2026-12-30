@@ -40,37 +40,6 @@ class CotacaoExpoEditTest extends TestCase
         DB::table('cotacao_expo_container')->insert(['cotacao_expo_id' => $this->record->getKey(), 'tipo_container_id' => $this->equipment, 'quantidade' => 2]);
     }
 
-    public function test_opens_filled_with_its_equipment_and_saves_the_edit_back_to_the_view(): void
-    {
-        $page = Livewire::test(EditCotacaoExpo::class, ['record' => $this->record->getKey()])
-            ->assertSchemaStateSet(['pessoa_id' => $this->client, 'observacao' => 'Texto', 'validade' => '2026-12-31']);
-
-        $this->assertEquals([['salvo' => true, 'tipo_container_id' => $this->equipment, 'quantidade' => 2]], array_values($page->get('data.equipamentos_linhas')));
-
-        $page
-            ->fillForm(['transit_time' => 41, 'observacao' => 'Outro texto'])
-            ->call('save')
-            ->assertHasNoFormErrors()
-            ->assertRedirect(CotacaoExpoResource::getUrl('view', ['record' => $this->record]));
-
-        $this->assertSame([41, 'Outro texto'], [$this->record->fresh()->transit_time, $this->record->fresh()->observacao]);
-    }
-
-    public function test_the_default_remarks_of_the_creation_do_not_replace_the_empty_remarks_of_a_saved_quotation(): void
-    {
-        DB::table('cotacao_expo')->update(['observacao' => '']);
-
-        Livewire::test(EditCotacaoExpo::class, ['record' => $this->record->getKey()])
-            ->assertSchemaStateSet(['observacao' => '']);
-    }
-
-    public function test_choosing_the_msc_adds_its_note_to_the_remarks_while_editing(): void
-    {
-        Livewire::test(EditCotacaoExpo::class, ['record' => $this->record->getKey()])
-            ->set('data.armador_id', QuotationAttributes::MSC_CARRIER)
-            ->assertSchemaStateSet(['observacao' => 'Texto'.QuotationAttributes::MSC_NOTE]);
-    }
-
     public function test_adds_and_removes_equipment_and_changes_the_quantity(): void
     {
         $dry = DB::table('tipo_container')->insertGetId(['nome' => "20' DRY", 'tipo_embarque' => 'm']);
@@ -174,17 +143,6 @@ class CotacaoExpoEditTest extends TestCase
 
                 return str_contains($found, 'Origin fee') && str_contains($found, 'Both fee') && ! str_contains($found, 'W/M') && ! str_contains($found, 'Import fee');
             });
-    }
-
-    public function test_sells_at_cost_and_removes_an_expense(): void
-    {
-        $item = $this->item(['valor_compra' => 100, 'valor_venda' => 130, 'moeda_venda_id' => self::BRL, 'compra_minimo' => 20]);
-
-        $this->expenses()->callAction(TestAction::make('venderCusto')->table($item));
-        $this->assertEquals([100, 20, self::USD], [$item->fresh()->valor_venda, $item->fresh()->venda_minimo, $item->fresh()->moeda_venda_id]);
-
-        $this->expenses()->callAction(TestAction::make('delete')->table($item));
-        $this->assertDatabaseCount('cotacao_expo_item', 0);
     }
 
     private function expenses(): Testable

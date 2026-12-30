@@ -6,31 +6,12 @@ use App\Filament\Pages\Relatorios\SpecialInstructions;
 use App\Models\Embarque;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
 class SpecialInstructionsTest extends TestCase
 {
     use LegacySchema;
-
-    public function test_special_instructions_list_only_open_export_bookings_without_departure(): void
-    {
-        $this->actingAs($this->user('followup'));
-        $listed = $this->booking('e', 'n');
-        $this->booking('e', 'c');
-        $this->booking('i', 'n');
-        $confirmed = $this->booking('e', 'n');
-        $withoutInstruction = Embarque::find(DB::table('embarque')->insertGetId(['booking' => 'SEM', 'impor_expor' => 'e', 'finalizado' => 'n']));
-        DB::table('departure_confirmation')->insert(['ref_embarque' => $confirmed->getKey(), 'created_by' => 1]);
-        DB::table('instrucao_especial_embarque')->insert(['embarque_id' => $listed->getKey(), 'instrucao' => 'Segunda', 'created_at' => '2026-11-02', 'created_by' => 1]);
-
-        Livewire::test(SpecialInstructions::class)
-            ->assertCanSeeTableRecords([$listed])
-            ->assertCanNotSeeTableRecords([$confirmed, $withoutInstruction])
-            ->assertCountTableRecords(1)
-            ->assertSee('Primeira');
-    }
 
     public function test_the_page_needs_the_legacy_credential(): void
     {

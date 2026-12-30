@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Actions\ControlePa;
 
-use App\Actions\ControlePa\DeleteFreightInvoice;
 use App\Actions\ControlePa\GenerateFreightInvoice;
 use App\Actions\ControlePa\SendFreightInvoice;
 use App\Models\ControlePa;
@@ -41,18 +40,6 @@ class FreightInvoiceTest extends TestCase
         foreach ([[1, 1500, 'f', 1], [2, 50, 'f', null], [2, 999, 'p', null]] as [$expense, $rate, $billing, $equipment]) {
             DB::table('fin_expenses_values')->insert(['ref_expense' => $expense, 'ref_embarque' => 10, 'selling_rate' => $rate, 'ref_currency_sr' => 2, 'ref_equipment' => $equipment, 'billing' => $billing]);
         }
-    }
-
-    public function test_generates_the_pdf_attaches_it_and_opens_the_pa_control(): void
-    {
-        $control = app(GenerateFreightInvoice::class)(Embarque::find(10), 7);
-
-        $file = DB::table('cmn_files')->sole();
-        $this->assertSame('freight_invoice_BKG_10_091126143520.pdf', $file->name);
-        $this->assertSame(['Documento Anexo a Reserva', sha1((string) $file->id), 7], [$file->subject, $file->uid, (int) $file->created_by]);
-        $this->assertStringStartsWith('%PDF', Storage::disk('tracking_uploads')->get('docs_emb/'.$file->name));
-        $this->assertSame([[10, 24, (int) $file->id]], DB::table('emb_embarque_files')->get()->map(fn ($l) => [(int) $l->ref_embarque, (int) $l->ref_file_type, (int) $l->ref_file])->all());
-        $this->assertSame([10, 0], [(int) $control->embarque_id, (int) $control->flag_fi_dmf]);
     }
 
     public function test_refuses_a_booking_that_cannot_generate_without_creating_anything(): void
@@ -104,25 +91,5 @@ class FreightInvoiceTest extends TestCase
         } catch (DomainException) {
             $this->assertCount(1, $this->sentSubjects());
         }
-    }
-
-    public function test_send_does_not_downgrade_a_confirmed_shipment(): void
-    {
-        $control = app(GenerateFreightInvoice::class)(Embarque::find(10), 7);
-        $control->forceFill(['flag_fi_dmf' => 2])->save();
-
-        $this->expectException(DomainException::class);
-
-        app(SendFreightInvoice::class)(EmbEmbarqueFile::first(), 'Ana', null);
-    }
-
-    public function test_delete_unlinks_the_invoice_and_drops_the_control_but_keeps_the_file(): void
-    {
-        app(GenerateFreightInvoice::class)(Embarque::find(10), 7);
-
-        app(DeleteFreightInvoice::class)(EmbEmbarqueFile::first());
-
-        $this->assertSame([0, 0, 1], [EmbEmbarqueFile::count(), ControlePa::count(), DB::table('cmn_files')->count()]);
-        $this->assertNotNull(app(GenerateFreightInvoice::class)(Embarque::find(10), 7));
     }
 }

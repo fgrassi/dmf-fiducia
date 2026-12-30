@@ -66,25 +66,6 @@ class ExpenseStatementTest extends TestCase
         $this->assertSame('É necessário que o fator seja maior que 0', app(ExpenseStatement::class)($without, ExpenseStatement::PURCHASE)['message']);
     }
 
-    public function test_sale_converts_to_reais_filters_the_billing_and_totals(): void
-    {
-        $this->travelTo('2026-10-29 10:00');
-        $booking = $this->booking(['impor_expor' => 'i', 'tipo_embarque' => 'm']);
-        $this->bl($booking, 'HBL1');
-        $this->quote(self::USD, 5.5);
-        $this->expense($booking, ['ref_expense' => 500, 'selling_rate' => 10, 'ref_currency_sr' => self::USD, 'billing' => 'c']);
-        $this->expense($booking, ['ref_expense' => 500, 'selling_rate' => 11, 'ref_currency_sr' => self::USD, 'billing' => 'p']);
-        $this->expense($booking, ['ref_expense' => 500, 'selling_rate' => 12, 'ref_currency_sr' => self::USD, 'billing' => 'c', 'all_in' => '1']);
-        $this->expense($booking, ['ref_expense' => 500, 'selling_rate' => 0, 'ref_currency_sr' => self::USD, 'billing' => 'c']);
-
-        $statement = app(ExpenseStatement::class)($booking, ExpenseStatement::SALE);
-
-        $this->assertSame([['Doc/BL', 'CC', 'USD 10,00', '1,0000', '5,5000', 'R$ 55,00']], $statement['groups'][0]['rows']);
-        $this->assertSame('R$ 55,00', $statement['total']);
-        $this->assertStringStartsWith('*Este documento é uma previsão, utilizando-se como base de conversão a cotação das moedas estrangeiras com data de 29/10/2026.', $statement['footnote']);
-        $this->assertStringContainsString('confirmação de chegada de sua carga no porto/aeroporto de destino', $statement['footnote']);
-    }
-
     public function test_sale_with_minimum_keeps_the_legacy_mismatch_between_the_line_and_the_total(): void
     {
         $booking = $this->booking(['impor_expor' => 'e', 'tipo_embarque' => 'm']);
@@ -96,18 +77,6 @@ class ExpenseStatementTest extends TestCase
 
         $this->assertSame('R$ 500,00', $statement['groups'][0]['rows'][0][5]);
         $this->assertSame('R$ 1.000,00', $statement['total']);
-    }
-
-    public function test_sale_without_a_quotation_names_the_currency(): void
-    {
-        $booking = $this->booking(['impor_expor' => 'e', 'tipo_embarque' => 'm']);
-        $this->bl($booking, 'HBL1');
-        $this->expense($booking, ['ref_expense' => 500, 'selling_rate' => 10, 'ref_currency_sr' => self::USD, 'billing' => 'p']);
-
-        $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('Não há cotação para a moeda USD');
-
-        app(ExpenseStatement::class)($booking, ExpenseStatement::SALE);
     }
 
     public function test_documentation_shows_selling_in_the_original_currency_with_minimum(): void

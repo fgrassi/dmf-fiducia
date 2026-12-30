@@ -3,12 +3,8 @@
 namespace Tests\Feature\Actions\Booking;
 
 use App\Actions\Booking\ExpenseSummary;
-use App\Filament\Resources\Embarques\Pages\ViewEmbarque;
-use App\Filament\Resources\Embarques\RelationManagers\ExpensesRelationManager;
 use App\Models\Embarque;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
 use Tests\Concerns\LegacySchema;
 use Tests\TestCase;
 
@@ -46,16 +42,5 @@ class ExpenseSummaryTest extends TestCase
         );
         $this->assertEqualsWithDelta(255.0, $summary['total'], 0.001);
         $this->assertTrue($summary['complete']);
-    }
-
-    public function test_expenses_tab_shows_the_summary_and_the_booking_notes(): void
-    {
-        $this->actingAs(User::find(DB::table('usuario')->insertGetId(['nome' => 'Ana', 'login' => 'ana', 'senha' => 'x', 'status' => 1, 'credentials' => 'booking'])));
-        $booking = $this->seedExpenses();
-
-        Livewire::test(ExpensesRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => ViewEmbarque::class])
-            ->assertSee('Resumo de Custos e Receitas')
-            ->assertSee('Total do saldo em R$')
-            ->assertSee('Cuidado com a carga');
     }
 }

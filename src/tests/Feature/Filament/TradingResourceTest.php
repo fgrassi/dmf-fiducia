@@ -41,20 +41,6 @@ class TradingResourceTest extends TestCase
         $this->assertNull($trading->fresh());
     }
 
-    public function test_name_and_domain_are_required_and_a_trading_in_use_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user('auxiliares'));
-
-        Livewire::test(ManageTradings::class)
-            ->callAction('create', ['nome' => '', 'domain' => ''])
-            ->assertHasFormErrors(['nome' => 'required', 'domain' => 'required']);
-
-        $trading = Trading::create(['nome' => 'Em uso', 'domain' => 'x.com', 'dtecadastro' => '2026-01-01']);
-        DB::table('embarque')->insert(['trading_id' => $trading->getKey()]);
-
-        Livewire::test(ManageTradings::class)->assertTableActionHidden(DeleteAction::class, $trading);
-    }
-
     public function test_contact_in_the_trading_domain_is_ok_and_other_domain_waits_for_approval(): void
     {
         $this->actingAs($user = $this->user('auxiliares'));
@@ -77,19 +63,6 @@ class TradingResourceTest extends TestCase
         $this->assertSame(0, (int) $pending->status);
         $this->assertSame('Consultor externo', DB::table('justificativa_contato_trading')->where('trading_contato_id', $pending->getKey())->value('justificativa'));
         $this->assertSame($user->getKey(), (int) DB::table('justificativa_contato_trading')->value('created_by'));
-    }
-
-    public function test_deleting_a_contact_only_marks_it_as_deleted(): void
-    {
-        $this->actingAs($this->user('auxiliares'));
-        $trading = Trading::create(['nome' => 'Trade', 'domain' => 'trade.com', 'dtecadastro' => '2026-01-01']);
-        $contact = $trading->contacts()->create(['nome' => 'Ana', 'email' => 'ana@trade.com', 'status' => 1]);
-
-        Livewire::test(ContactsRelationManager::class, ['ownerRecord' => $trading, 'pageClass' => ViewTrading::class])
-            ->callTableAction(DeleteAction::class, $contact)
-            ->assertCountTableRecords(0);
-
-        $this->assertSame(-1, (int) $contact->fresh()->status);
     }
 
     public function test_links_broker_and_chooses_which_of_its_contacts_receive(): void

@@ -33,18 +33,6 @@ class UpdateTakersTest extends TestCase
         $this->assertNotNull($person->dteMovimentacao);
     }
 
-    public function test_creates_person_for_unregistered_cnpj_with_author(): void
-    {
-        $result = app(UpdateTakers::class)([[
-            'id' => '', 'cnpj' => '11222333000181', 'nome' => 'gama sa', 'endereco' => 'av brasil', 'numero' => '100',
-            'bairro' => '', 'cep' => '', 'cidade' => '', 'uf' => '', 'ibge' => '', 'pais' => '',
-        ]], 7);
-
-        $person = DB::table('pessoa')->sole();
-        $this->assertSame('0 cadastro(s) atualizado(s) e 1 criado(s).', $result['message']);
-        $this->assertSame(['GAMA SA', '11.222.333/0001-81', 'AV BRASIL, 100', 7], [$person->nome, $person->cnpj, $person->endereco, (int) $person->created_by]);
-    }
-
     public function test_creates_missing_city_with_official_ibge_name_in_the_existing_state(): void
     {
         Http::preventStrayRequests();

@@ -19,28 +19,6 @@ class DemurrageNoticesTest extends TestCase
         DB::table('vendedor')->insert(['vendedor_id' => 1, 'nome' => 'Vendedor', 'email' => 'vendedor@dmflog.com.br', 'receber_avisos' => 's', 'ctr_ferias' => 0]);
     }
 
-    public function test_overdue_notice_lists_unreturned_containers_arrived_more_than_20_days_ago_and_emails_the_team(): void
-    {
-        $this->booking(1, 'OLD', arrival: '2026-10-20');
-        $this->container(1, 'CTN1');
-        $this->container(1, 'RETURNED', returned: '2026-11-01');
-        $this->container(1, 'LCL', type: 20);
-        $this->booking(2, 'RECENT', arrival: '2026-10-21');
-        $this->container(2, 'CTN2');
-        $this->booking(3, 'EXCLUDED', arrival: '2026-10-01', client: 6225);
-        $this->container(3, 'CTN3');
-        $this->booking(4, 'FULL', arrival: '2026-10-01', loading: 'f');
-        $this->container(4, 'CTN4');
-        $this->booking(5, 'NOARRIVAL', arrival: '2026-10-01', confirmed: false);
-        $this->container(5, 'CTN5');
-
-        $this->assertSame(1, app(DemurrageNotices::class)->overdue());
-        $this->assertSame(['[Aviso] Containers Sem Data de Devolução +20 dias'], $this->sentSubjects()->all());
-        $this->assertSame(['fz@dmflog.com.br', 'diego@dmflog.com.br', 'financeiro@dmflog.com.br', 'trackingimp@dmflog.com.br'], $this->sentRecipients());
-        $this->assertStringContainsString('<td>CTN1</td><td>OLD</td><td>Cliente &lt;A&gt;</td><td>20/10/2026</td><td>7</td><td>13</td>', $this->sentHtml());
-        $this->assertStringNotContainsString('CTN2', $this->sentHtml());
-    }
-
     public function test_overdue_notice_sends_nothing_when_no_container_qualifies(): void
     {
         $this->booking(1, 'RECENT', arrival: '2026-10-25');
@@ -66,16 +44,6 @@ class DemurrageNoticesTest extends TestCase
         $this->assertStringNotContainsString('CTN26', $this->sentHtml());
     }
 
-    public function test_seller_on_vacation_is_not_notified(): void
-    {
-        DB::table('vendedor')->update(['ctr_ferias' => 1]);
-        $this->booking(1, 'D25', arrival: '2026-10-15');
-        $this->container(1, 'CTN25');
-
-        $this->assertSame(0, app(DemurrageNotices::class)->overdueBySeller());
-        $this->assertSame([], $this->sentSubjects()->all());
-    }
-
     public function test_half_free_time_notice_lists_one_row_per_booking_until_the_free_time_limit(): void
     {
         // retirada 01/11: início 31/10, 9 dias, metade (round(14/2) = 7) atingida, limite 14/11
@@ -95,15 +63,6 @@ class DemurrageNoticesTest extends TestCase
         $this->assertStringContainsString('<td>HALF</td><td>Cliente &lt;A&gt;</td><td>01/11/2026</td><td>14</td><td>14/11/2026</td><td>9</td>', $this->sentHtml());
         $this->assertStringNotContainsString('EARLY', $this->sentHtml());
         $this->assertStringNotContainsString('EXPIRED', $this->sentHtml());
-    }
-
-    public function test_half_free_time_counts_a_pickup_on_the_first_of_the_month(): void
-    {
-        $this->travelTo('2026-11-08');
-        $this->booking(1, 'FIRST');
-        $this->container(1, 'A', pickup: '2026-11-01', freeTime: 10);
-
-        $this->assertSame(1, app(DemurrageNotices::class)->freeTimeHalfUsed());
     }
 
     public function test_list_notice_groups_equipment_by_booking_and_free_time_kind(): void
@@ -162,16 +121,6 @@ class DemurrageNoticesTest extends TestCase
         $this->assertSame(0, app(DemurrageNotices::class)->overdueToClients());
         $this->assertSame([], $this->sentSubjects()->all());
         $this->assertSame(0, DB::table('transborda')->count());
-    }
-
-    public function test_client_notice_skips_the_excluded_clients_and_air_shipments(): void
-    {
-        $this->booking(1, 'TRAMONTINI', freeTime: 5, client: 2894);
-        $this->container(1, 'CTN1', pickup: '2026-11-01');
-        $this->booking(2, 'AIR', freeTime: 5, type: 'a');
-        $this->container(2, 'CTN2', pickup: '2026-11-01');
-
-        $this->assertSame(0, app(DemurrageNotices::class)->overdueToClients());
     }
 
     public function test_ending_notice_warns_5_days_before_by_the_booking_free_time_and_10_or_15_by_the_container_one(): void

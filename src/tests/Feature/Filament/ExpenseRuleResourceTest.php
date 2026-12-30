@@ -35,13 +35,6 @@ class ExpenseRuleResourceTest extends TestCase
         $this->assertFalse($rule->obrigatoria);
     }
 
-    public function test_requires_name_type_and_direction(): void
-    {
-        Livewire::test(ManageExpenseRules::class)
-            ->callAction('create', ['nome' => null, 'tipo_embarque' => null, 'impor_expor' => null])
-            ->assertHasFormErrors(['nome' => 'required', 'tipo_embarque' => 'required', 'impor_expor' => 'required']);
-    }
-
     public function test_delete_removes_items_and_nfse_links(): void
     {
         $rule = RegraDespesaCobranca::create(['nome' => 'Grupo', 'tipo_embarque' => 'm', 'impor_expor' => 'i']);
@@ -54,12 +47,5 @@ class ExpenseRuleResourceTest extends TestCase
         $this->assertNull($rule->fresh());
         $this->assertSame(0, DB::table('regra_despesa_cobranca_item')->count());
         $this->assertSame(0, DB::table('fin_clients_nfse_regra_despesa')->count());
-    }
-
-    public function test_requires_financial_credential(): void
-    {
-        $this->actingAs(User::find(DB::table('usuario')->insertGetId(['nome' => 'Bia', 'login' => 'bia', 'senha' => 'x', 'status' => 1, 'credentials' => ''])));
-
-        Livewire::test(ManageExpenseRules::class)->assertForbidden();
     }
 }

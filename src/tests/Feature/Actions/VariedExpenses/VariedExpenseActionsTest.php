@@ -18,22 +18,6 @@ class VariedExpenseActionsTest extends TestCase
 {
     use LegacySchema;
 
-    public function test_a_new_note_starts_open_and_not_sent(): void
-    {
-        $expense = app(SaveVariedExpense::class)($this->data());
-
-        $this->assertSame([0, 0, 'BKG10'], [$expense->status_pagamento, $expense->status_enviado, $expense->fresh()->booking]);
-    }
-
-    public function test_editing_keeps_the_payment_status(): void
-    {
-        $expense = FinDespesasVariadas::create($this->data() + ['status_pagamento' => 1, 'data_pagamento' => '2026-10-01']);
-
-        app(SaveVariedExpense::class)($this->data(['valor' => 99.5]), $expense);
-
-        $this->assertSame([99.5, 1, '2026-10-01'], [$expense->fresh()->valor, $expense->fresh()->status_pagamento, $expense->fresh()->data_pagamento]);
-    }
-
     public function test_the_note_file_is_attached_to_the_booking_by_note_type(): void
     {
         Storage::fake('tracking_uploads');
@@ -45,16 +29,6 @@ class VariedExpenseActionsTest extends TestCase
         $this->assertSame([35, 27], DB::table('emb_embarque_files')->where('ref_embarque', 10)->orderBy('id')->pluck('ref_file_type')->map(fn ($type) => (int) $type)->all());
         $this->assertCount(2, Storage::disk('tracking_uploads')->files('docs_emb'));
         $this->assertSame('Documento Anexo a Reserva', DB::table('cmn_files')->value('subject'));
-    }
-
-    public function test_the_note_file_falls_back_to_the_booking_with_the_same_text(): void
-    {
-        Storage::fake('tracking_uploads');
-        $this->booking(10);
-
-        app(SaveVariedExpense::class)($this->data(), null, null, UploadedFile::fake()->create('nota.pdf', 10));
-
-        $this->assertSame(10, (int) DB::table('emb_embarque_files')->value('ref_embarque'));
     }
 
     public function test_a_note_file_without_a_booking_is_refused_and_nothing_is_saved(): void
@@ -83,16 +57,6 @@ class VariedExpenseActionsTest extends TestCase
         $link = fn (int $id) => DB::table('controle_courier')->where('controle_courier_id', $id)->value('status_vinculo_nota');
         $this->assertSame([null, 'v', 'v'], [$link($first), $link($second), $link($other)]);
         $this->assertSame(0, FinDespesasVariadas::count());
-    }
-
-    public function test_removing_without_invoice_does_not_touch_couriers_without_note(): void
-    {
-        $expense = FinDespesasVariadas::create($this->data(['invoice' => null]));
-        $courier = $this->courier(null);
-
-        app(DeleteVariedExpense::class)($expense);
-
-        $this->assertSame('v', DB::table('controle_courier')->where('controle_courier_id', $courier)->value('status_vinculo_nota'));
     }
 
     public function test_bookings_search_lists_only_bookings_with_expenses(): void

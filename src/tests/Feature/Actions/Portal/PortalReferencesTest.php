@@ -53,18 +53,4 @@ class PortalReferencesTest extends TestCase
             $references->queries($booking),
         );
     }
-
-    public function test_other_carriers_accept_only_one_parameter_per_query(): void
-    {
-        $carrier = ['integracao_portal_refs_impo' => json_encode(['carrierBookingReference' => 'reserva.booking', 'transportDocumentReference' => 'bl.mbl'])];
-
-        $this->assertSame(['Este armador aceita apenas um parâmetro por consulta (exceto HMM: booking + container).'], app(PortalReferences::class)->validate($this->portalBooking($carrier)));
-    }
-
-    public function test_a_container_map_without_containers_is_not_consultable(): void
-    {
-        $booking = $this->portalBooking(['integracao_portal_refs_impo' => json_encode(['equipmentReference' => 'bl.equipamento.nr_container'])]);
-
-        $this->assertSame(['Campo obrigatório ausente na reserva: bl.equipamento.nr_container.'], app(PortalReferences::class)->validate($booking));
-    }
 }

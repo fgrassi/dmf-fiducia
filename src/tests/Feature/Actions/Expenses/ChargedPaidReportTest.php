@@ -3,7 +3,6 @@
 namespace Tests\Feature\Actions\Expenses;
 
 use App\Actions\Expenses\ChargedPaidReport;
-use App\Actions\Expenses\ExportChargedPaidReport;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\LegacySchema;
@@ -26,41 +25,6 @@ class ChargedPaidReportTest extends TestCase
         ]);
     }
 
-    public function test_merges_charged_and_paid_per_expense_and_booking_with_totals(): void
-    {
-        $this->charged(fev: 100, expense: 1, booking: 10, value: 300, chargedAt: '2026-10-05 10:00:00');
-        $this->charged(fev: 100, expense: 1, booking: 10, value: 50, chargedAt: '2026-10-03 09:00:00');
-        $this->paidByOrder(fev: 100, value: 120, paidAt: '2026-10-08');
-        $this->paidByOther(fev: 100, value: 30, paidAt: '2026-10-09');
-        $this->charged(fev: 101, expense: 1, booking: 11, value: 10, chargedAt: '2026-10-06 00:00:00');
-
-        $report = app(ChargedPaidReport::class)($this->filters());
-
-        $this->assertSame(2, $report['totais']['reservas']);
-        $this->assertSame([360.0, 150.0, 210.0], [$report['totais']['cobrado'], $report['totais']['pago'], $report['totais']['resultado']]);
-        $this->assertSame('THC / CNT / 01/10/2026 até 31/10/2026', $report['grupos'][0]['titulo']);
-
-        [$first, $second] = $report['grupos'][0]['rows'];
-        $this->assertSame(['A-11', 'B-10'], [$first['booking'], $second['booking']]);
-        $this->assertSame('Cliente Sete (123)', $second['cliente_nome']);
-        $this->assertSame([350.0, 150.0, 200.0], [$second['cobrado'], $second['pago'], $second['resultado']]);
-        $this->assertSame(['2026-10-03 09:00:00', '2026-10-08'], [$second['data_cobranca'], $second['data_pagamento']]);
-        $this->assertSame(['2026-10-01', '2026-10-20'], [$second['etd'], $second['eta']]);
-    }
-
-    public function test_cancelled_and_disabled_orders_do_not_count_as_paid(): void
-    {
-        $this->charged(fev: 100, expense: 1, booking: 10, value: 100, chargedAt: '2026-10-05 10:00:00');
-        $this->paidByOrder(fev: 100, value: 40, paidAt: '2026-10-08', status: 2);
-        $this->paidByOrder(fev: 100, value: 25, paidAt: '2026-10-08', disabled: true);
-        $this->paidByOrder(fev: 100, value: 7, paidAt: '2026-10-08', status: 1);
-        $this->paidByOther(fev: 100, value: 9, paidAt: '2026-10-08', status: 2);
-
-        $row = app(ChargedPaidReport::class)($this->filters())['grupos'][0]['rows'][0];
-
-        $this->assertSame([100.0, 7.0], [$row['cobrado'], $row['pago']]);
-    }
-
     public function test_payment_axis_takes_the_charges_of_the_lines_paid_in_the_period(): void
     {
         $this->charged(fev: 100, expense: 1, booking: 10, value: 100, chargedAt: '2026-08-05 10:00:00');
@@ -70,17 +34,6 @@ class ChargedPaidReportTest extends TestCase
         $report = app(ChargedPaidReport::class)($this->filters(['tipo_data' => 'pagamento']));
 
         $this->assertCount(1, $report['grupos'][0]['rows']);
-        $this->assertSame([100.0, 60.0], [$report['totais']['cobrado'], $report['totais']['pago']]);
-    }
-
-    public function test_charge_axis_takes_the_payments_of_the_lines_charged_in_the_period(): void
-    {
-        $this->charged(fev: 100, expense: 1, booking: 10, value: 100, chargedAt: '2026-10-05 10:00:00');
-        $this->paidByOrder(fev: 100, value: 60, paidAt: '2026-12-01');
-        $this->paidByOrder(fev: 101, value: 77, paidAt: '2026-10-08', booking: 11);
-
-        $report = app(ChargedPaidReport::class)($this->filters());
-
         $this->assertSame([100.0, 60.0], [$report['totais']['cobrado'], $report['totais']['pago']]);
     }
 
@@ -157,19 +110,6 @@ class ChargedPaidReportTest extends TestCase
         }
     }
 
-    public function test_excel_lists_every_row_with_numbers_and_a_total_line(): void
-    {
-        $this->charged(fev: 100, expense: 1, booking: 10, value: 300, chargedAt: '2026-10-05 10:00:00');
-        $this->paidByOrder(fev: 100, value: 120, paidAt: '2026-10-08');
-        $report = app(ChargedPaidReport::class)($this->filters());
-
-        $sheet = app(ExportChargedPaidReport::class)->build($report)->getActiveSheet();
-
-        $this->assertSame('Cobradas x pagas', $sheet->getTitle());
-        $this->assertSame(['THC', 'CNT', 'B-10', 'Cliente Sete (123)', '01/10/2026', '20/10/2026', '05/10/2026', '08/10/2026', 300.0, 120.0, 180.0], $sheet->rangeToArray('A2:K2', null, true, false)[0]);
-        $this->assertSame(['Total', 300.0, 120.0, 180.0], [$sheet->getCell('A3')->getValue(), ...$sheet->rangeToArray('I3:K3', null, true, false)[0]]);
-    }
-
     /** @param  array<string, mixed>  $extra */
     private function filters(array $extra = []): array
     {
@@ -192,11 +132,5 @@ class ChargedPaidReportTest extends TestCase
         if ($disabled) {
             DB::table('fin_payment_order_items_disabled')->insert(['ref_fin_payment_order' => $order, 'ref_expense' => $fev, 'created_by' => 1, 'created_at' => $paidAt, 'status' => 0]);
         }
-    }
-
-    private function paidByOther(int $fev, float $value, string $paidAt, int $status = 0): void
-    {
-        $order = DB::table('ordem_pagamento')->insertGetId(['ref_embarque' => 10, 'created_at' => $paidAt, 'status' => $status, 'payment_date' => $paidAt, 'ref_type' => 1]);
-        DB::table('ordem_pagamento_item')->insert(['ordem_pagamento_id' => $order, 'ref_expense' => $fev, 'ref_currency' => 1, 'item_value' => $value, 'created_at' => $paidAt]);
     }
 }

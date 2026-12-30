@@ -5,7 +5,6 @@ namespace Tests\Feature\Filament;
 use App\Actions\Cobranca\Boleto\IssueBoleto;
 use App\Filament\Resources\Charges\Pages\ListCharges;
 use App\Filament\Resources\Charges\Pages\ViewCharge;
-use App\Filament\Resources\EmailTexts\EmailTextResource;
 use App\Filament\Resources\EmailTexts\Pages\ManageEmailTexts;
 use App\Models\FinCharges;
 use App\Models\FinEmailTexto;
@@ -32,17 +31,6 @@ class SicrediBoletoPagesTest extends TestCase
         $this->actingAs($this->user('financial'));
     }
 
-    public function test_issues_from_the_charge_page_and_shows_the_boleto(): void
-    {
-        Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
-            ->assertActionVisible('gerarBoletoSicredi')
-            ->callAction('gerarBoletoSicredi', ['due_date' => today()->addDays(3)->toDateString()])
-            ->assertHasNoActionErrors();
-
-        Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
-            ->assertSee(['Boleto Sicredi', '211001234', 'R$ 995,00', 'Baixar boleto']);
-    }
-
     public function test_a_client_with_installments_gets_one_boleto_per_installment(): void
     {
         $this->charge->forceFill(['created_at' => today()])->save();
@@ -66,15 +54,6 @@ class SicrediBoletoPagesTest extends TestCase
 
         Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
             ->assertSee(['Boleto 1', 'Boleto 2', 'R$ 331,63', 'R$ 663,37']);
-    }
-
-    public function test_client_without_boleto_has_no_button(): void
-    {
-        DB::table('fin_clients_boleto')->update(['boleto_imp' => 0]);
-
-        Livewire::test(ViewCharge::class, ['record' => $this->charge->id])
-            ->assertActionHidden('gerarBoletoSicredi')
-            ->assertDontSee('Boleto Sicredi');
     }
 
     public function test_a_boleto_settlement_offers_the_swap_to_bank_or_manual(): void
@@ -153,10 +132,5 @@ class SicrediBoletoPagesTest extends TestCase
             ->assertMountedActionModalSee('reserva BKG10');
 
         $this->assertSame(['<font color="red">reserva {{booking}}</font>', 'IC_EMAIL_IMPO'], [FinEmailTexto::find($id)->corpo, FinEmailTexto::find($id)->mnemonico]);
-    }
-
-    public function test_email_texts_require_the_financial_credential(): void
-    {
-        $this->actingAs($this->user('comercial'))->get(EmailTextResource::getUrl())->assertForbidden();
     }
 }

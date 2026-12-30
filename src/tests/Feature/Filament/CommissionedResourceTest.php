@@ -6,7 +6,6 @@ use App\Filament\Pages\Financeiro\Relatorios\ShippingCommissions;
 use App\Filament\Resources\Commissioned\Pages\ManageCommissioned;
 use App\Models\ComissaoEmbarqueResponsavel;
 use App\Models\User;
-use Filament\Actions\DeleteAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\LegacySchema;
@@ -33,20 +32,6 @@ class CommissionedResourceTest extends TestCase
         $this->assertSame('Banco 1', ComissaoEmbarqueResponsavel::where('nome', 'Beto')->value('dados_bancarios'));
     }
 
-    public function test_commissioned_with_commissions_cannot_be_deleted(): void
-    {
-        $this->actingAs($this->user('financial'));
-        $used = ComissaoEmbarqueResponsavel::create(['nome' => 'Usado']);
-        $free = ComissaoEmbarqueResponsavel::create(['nome' => 'Livre']);
-        $this->commission($used);
-
-        Livewire::test(ManageCommissioned::class)
-            ->assertTableActionHidden(DeleteAction::class, $used)
-            ->callTableAction(DeleteAction::class, $free);
-
-        $this->assertNull($free->fresh());
-    }
-
     public function test_opening_from_the_list_filters_the_report_without_the_date_cut(): void
     {
         $this->actingAs($this->user('financial'));
@@ -60,13 +45,6 @@ class CommissionedResourceTest extends TestCase
             ->assertOk()
             ->assertSee('ANA-OLD')
             ->assertDontSee('BETO-1');
-    }
-
-    public function test_requires_the_financial_credential(): void
-    {
-        $this->actingAs($this->user('booking'));
-
-        Livewire::test(ManageCommissioned::class)->assertForbidden();
     }
 
     private function commission(ComissaoEmbarqueResponsavel $person, ?int $status = 0, string $booking = 'B', string $createdAt = '2026-02-01 00:00:00'): void

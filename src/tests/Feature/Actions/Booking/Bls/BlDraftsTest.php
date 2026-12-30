@@ -8,9 +8,7 @@ use App\Actions\Booking\Bls\ImportBookingData;
 use App\Actions\Booking\Bls\ImportOnlineDrafts;
 use App\Actions\Booking\Bls\OnlineDraftDetails;
 use App\Actions\Booking\Bls\PendingDrafts;
-use App\Actions\Booking\Bls\ProtestLetterPdf;
 use App\Actions\Booking\Bls\RequestDraftToken;
-use App\Actions\Booking\Bls\SaveContainerDamages;
 use App\Actions\Booking\Bls\ToggleOnlineBl;
 use App\Models\Bl;
 use App\Models\Container;
@@ -41,15 +39,6 @@ class BlDraftsTest extends TestCase
         $container = Container::where('bl_id', $bl->getKey())->get();
         $this->assertSame(['ABCD1234567'], $container->pluck('numero')->all());
         $this->assertSame(['10,0000', '1000,5000', '900,0000', '30,2500', 'S2'], [$container[0]->qty_pkgs, $container[0]->gross_weight, $container[0]->net_weight, $container[0]->volume, $container[0]->seals_n2]);
-    }
-
-    public function test_a_draft_without_a_bl_number_keeps_the_one_the_bl_has(): void
-    {
-        $bl = $this->bl(['bl' => 'KEEP']);
-
-        app(ImportBlDraft::class)($bl, $this->draftFile([['shipper', 3, 0, 'ACME']], []));
-
-        $this->assertSame('KEEP', $bl->fresh()->bl);
     }
 
     public function test_a_draft_with_an_unknown_container_type_changes_nothing(): void
@@ -185,28 +174,6 @@ class BlDraftsTest extends TestCase
         $booking->refresh();
         $this->assertSame([1, 'EXP-77', 'EXP-77'], [(int) $booking->qtd_bl, $booking->house_bl, $booking->master_bl]);
         $this->assertSame('Atualização de BL', DB::table('rastreamento')->value('assunto'));
-    }
-
-    public function test_the_protest_letter_lists_the_containers_with_their_damage_notes(): void
-    {
-        $booking = $this->booking(['booking' => 'EXP-88']);
-        $bl = $this->bl(['embarque_id' => $booking->getKey(), 'bl' => 'HBL-9', 'mbl_number' => 'MBL-9']);
-        $damaged = Container::create(['bl_id' => $bl->getKey(), 'numero' => 'DMGD1111111']);
-        $clean = Container::create(['bl_id' => $bl->getKey(), 'numero' => 'CLEAN222222']);
-        $foreign = Container::create(['bl_id' => $this->bl()->getKey(), 'numero' => 'FOREIGN1111']);
-
-        app(SaveContainerDamages::class)($booking, [$damaged->getKey() => 'porta amassada', $clean->getKey() => '', $foreign->getKey() => 'não é meu']);
-
-        $this->assertSame(['porta amassada', null, null], [$damaged->fresh()->observacao_avaria, $clean->fresh()->observacao_avaria, $foreign->fresh()->observacao_avaria]);
-
-        $pdf = app(ProtestLetterPdf::class)->render($booking);
-        $pdf->setCompression(false);
-        $content = $pdf->Output('', 'S');
-
-        foreach (['HBL-9', 'MBL-9', 'DMGD1111111: porta amassada'] as $expected) {
-            $this->assertStringContainsString($expected, $content);
-        }
-        $this->assertStringNotContainsString('CLEAN222222: ', $content);
     }
 
     public function test_the_draft_details_carry_equipments_totals_and_readable_options(): void

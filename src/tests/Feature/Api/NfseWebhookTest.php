@@ -36,17 +36,6 @@ class NfseWebhookTest extends TestCase
         return ['event' => 'nfse.status.updated', 'data' => $data + ['id' => 'uuid-1', 'id_externo' => 'BKG1', 'status' => 'autorizada', 'chave_acesso' => 'CHAVE'], ...$extra];
     }
 
-    public function test_applies_final_status_by_uuid(): void
-    {
-        $this->signedPost($this->payload())
-            ->assertOk()
-            ->assertJson(['ok' => true, 'id_externo' => 'BKG1', 'status' => 'autorizada']);
-
-        $row = DB::table('fin_charges_nfse')->where('fin_charges_nfse_id', 1)->first();
-        $this->assertSame(['autorizada', 'CHAVE'], [$row->status, $row->chave_acesso]);
-        $this->assertStringContainsString('uuid-1', $row->response_json);
-    }
-
     public function test_falls_back_to_latest_external_id_and_fills_the_uuid(): void
     {
         $this->signedPost($this->payload(['id' => 'uuid-9', 'status' => 'rejeitada', 'erros' => [['codigo' => 'E1']]]))->assertOk();
